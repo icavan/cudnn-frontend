@@ -1,0 +1,49 @@
+python/cudnn/csa/compressor/api.py
+  s_6257da69414ed9::t_a89d9d32e3f347 328,378-380,444-446,734-736,778-779
+  s_6257da69414ed9::t_418c3af4db3c03 21-23,29,32-34,96,325,327,329-332
+  s_6257da69414ed9::t_b04b594c53fe75 780
+docs/operations/sparse_attention/csa.md
+  s_6257da69414ed9::t_b64fc92bbb2627 203-205
+  s_6257da69414ed9::t_ac6a9f41ae8261 260-267
+python/cudnn/csa/compressor/compressor_sm100.py
+  s_6257da69414ed9::t_418c3af4db3c03 100-103
+test/python/compressed_sparse_attention/cutedsl/test_CSA_compressor.py
+  s_6257da69414ed9::t_1b2abf249640b0 1690
+  s_6257da69414ed9::t_b64fc92bbb2627 41-42
+  s_6257da69414ed9::t_88c6dd70ce3ee8 1033
+  s_6257da69414ed9::t_eb5d06c713c1d7 766,907,1712-1714,1724,1728-1740,1981-1983
+  s_6257da69414ed9::t_730a8b5ad189ba 971
+  s_6257da69414ed9::t_3b2c8fe3cf367f 1781
+  s_6257da69414ed9::t_c515949168ba0e 1939
+  s_6257da69414ed9::t_079110a35d41e6 657
+  s_6257da69414ed9::t_8ea6742660fd9e 1915
+  s_6257da69414ed9::t_fd3e0fd4d43666 1977
+  s_6257da69414ed9::t_a0bcaad9caeee4 1008
+  s_6257da69414ed9::t_07b01090dbce10 868
+  s_6257da69414ed9::t_1a2d25aef66806 634
+  s_6257da69414ed9::t_e9adab854b34f9 1368
+  s_6257da69414ed9::t_babe9a30b39dd6 908-967
+  s_6257da69414ed9::t_d5979edff6c6c6 1322
+  s_6257da69414ed9::t_7926398f4eedf4 73-74,77-82,305,347,361
+  s_6257da69414ed9::t_2154ddd8f849ec 1429
+  s_6257da69414ed9::t_0824c8fd35f940 1722-1723,1726
+  s_6257da69414ed9::t_aa9df49e680918 1799
+  s_6257da69414ed9::t_826558f7767e18 416,537,598,1070,1116,1275,1547,1703,1770,1854
+  s_6257da69414ed9::t_0b2f2bf5d68ca3 1232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "3c76170da8b455a3188cb0417d1d052a3afd7733",
+  "prompts": {},
+  "sessions": {
+    "s_6257da69414ed9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a19b7a-bc9e-7233-bf21-32f8737c2d61",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
