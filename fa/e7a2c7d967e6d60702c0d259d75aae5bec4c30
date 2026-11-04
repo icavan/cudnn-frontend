@@ -1,0 +1,23 @@
+python/cudnn/deepseek_sparse_attention/score_recompute/api.py
+  s_6257da69414ed9::t_b4c50ab922bcc5 170-172,211,220-221,226,230
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_score_recompute.py
+  s_6257da69414ed9::t_b96d733ef54f71 435,488
+  s_6257da69414ed9::t_b4c50ab922bcc5 481-487,489-494
+  s_6257da69414ed9::t_adebc6c278951e 499-502,525-528
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "fae7a2c7d967e6d60702c0d259d75aae5bec4c30",
+  "prompts": {},
+  "sessions": {
+    "s_6257da69414ed9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a19b7a-bc9e-7233-bf21-32f8737c2d61",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
