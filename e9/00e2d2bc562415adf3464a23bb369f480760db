@@ -1,0 +1,49 @@
+python/cudnn/csa/compressor/api.py
+  s_6257da69414ed9::t_8dd7ec391457c2 74,487,503-508,511,522-528,589,594,600,614-617
+  s_6257da69414ed9::t_36ca491972f15d 509
+  s_6257da69414ed9::t_57df4371562e2d 196,342,510
+  s_6257da69414ed9::t_1fc886ebde26e6 596-599,601-613,619-641
+  s_6257da69414ed9::t_0e4fca2403e7ea 595
+benchmark/csa/bench_csa_dape_deterministic.py
+  s_6257da69414ed9::t_fa79b1c3d18a6f 40-47,247-251,267-268
+  s_6257da69414ed9::t_b58c7cc4330c62 222,229
+python/cudnn/csa/compressor/compressor_sm100.py
+  s_6257da69414ed9::t_6634bdd284e440 969-972
+  s_6257da69414ed9::t_09e72a40945107 975,978-983,1147,1231,1299
+  s_6257da69414ed9::t_18cbd25ef2b34a 959,962-967,976-977,985-992,994,997,1143,1145-1146,1225,1229-1230,1289,1297-1298
+  s_6257da69414ed9::t_940804bae61c0e 968,973-974,995-996
+  s_6257da69414ed9::t_8508bca05f37ba 984,993
+test/python/compressed_sparse_attention/cutedsl/test_CSA_compressor.py
+  s_6257da69414ed9::t_858a66619e9b5f 867-868,874-877
+  s_6257da69414ed9::t_469a726577a2f1 851,853,858-859,861-863,866,880-881,890-897,921-924,954-956
+  s_6257da69414ed9::t_e6955c43d132c8 864-865,878-879,898,900
+  s_6257da69414ed9::t_940804bae61c0e 852,854-857,860,869-872,935-936,938-953
+  s_6257da69414ed9::t_2a87ce9b448234 937
+  s_6257da69414ed9::t_8a45bcf82a32a5 1877
+  s_6257da69414ed9::t_e4b3c7930cde0e 912-918
+  s_6257da69414ed9::t_a0ece05e697db1 850,957-974
+  s_6257da69414ed9::t_bd4d97f982b183 873,882-889,899,901-911,919-920,925-934
+  s_6257da69414ed9::t_8199e05ecee837 975-991
+docs/operations/sparse_attention/csa.md
+  s_6257da69414ed9::t_940804bae61c0e 159,163-167
+  s_6257da69414ed9::t_4d45c6c54cf8ed 277-280
+  s_6257da69414ed9::t_5ece78f8016fbb 157-158
+  s_6257da69414ed9::t_7058964ad25b19 168,275-276
+  s_6257da69414ed9::t_6634bdd284e440 160-162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "e900e2d2bc562415adf3464a23bb369f480760db",
+  "prompts": {},
+  "sessions": {
+    "s_6257da69414ed9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a19b7a-bc9e-7233-bf21-32f8737c2d61",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
