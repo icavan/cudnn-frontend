@@ -1,0 +1,50 @@
+python/cudnn/csa/compressor/compressor_sm100_r128.py
+  s_8c73bad44dbe9c::t_79e9edbfa1ad54 41-42,200-201,221-222,231,345-348,371-395
+test/python/determinism_goldens/README.md
+  s_8c73bad44dbe9c::t_d3ab53b07a2a72 22,36-44
+  s_8c73bad44dbe9c::t_bc90760853be26 45
+benchmark/csa/gate_csa_compressor_r128.py
+  s_8c73bad44dbe9c::t_d6ea1d40043c6d 430
+  s_8c73bad44dbe9c::t_c42ab0395c763f 68,71-72,368-370,417-418
+test/python/compressed_sparse_attention/cutedsl/test_CSA_compressor.py
+  s_8c73bad44dbe9c::t_e001aa0717476c 1480-1489,1493
+  s_8c73bad44dbe9c::t_3b1cfe21adc077 1731-1734,1847-1850
+  s_8c73bad44dbe9c::t_66e406f3b22f67 1521,1526-1529,1533-1535
+  s_8c73bad44dbe9c::t_7aaa7b176d2ce2 594-595,600-601,614,627-632,669-670,673,675,682-714
+  s_8c73bad44dbe9c::t_23c54ca6bdb4ec 679-680
+  s_8c73bad44dbe9c::t_5976a2a796057e 671-672,674,676-678,681
+  s_8c73bad44dbe9c::t_196ca246cfe118 1145,1168-1170
+benchmark/csa/bench_csa_compressor.py
+  s_8c73bad44dbe9c::t_8bba2ef65db4a7 414-416,419-421
+docs/operations/determinism.md
+  s_8c73bad44dbe9c::t_15d13821b4d8c7 43-45,81-86
+python/cudnn/csa/compressor/api.py
+  s_8c73bad44dbe9c::t_0a2cc8ae0cb693 796-797,801-802
+  s_8c73bad44dbe9c::t_586d70c61b4118 379-380
+docs/operations/sparse_attention/csa.md
+  s_8c73bad44dbe9c::t_a785f23bd279d1 363-373
+  s_8c73bad44dbe9c::t_e310913c2c93b8 44-47,216-227,243-245,257-264,345-350
+  s_8c73bad44dbe9c::t_54e592eab52afe 351
+benchmark/csa/bench_csa_dape_deterministic.py
+  s_8c73bad44dbe9c::t_8bba2ef65db4a7 48-52,257-261,279-280
+python/cudnn/csa/compressor/compressor_sm100.py
+  s_8c73bad44dbe9c::t_08796f26d1de19 371-373,381-394
+  s_8c73bad44dbe9c::t_7d593e3d2e7ae9 65-68
+  s_8c73bad44dbe9c::t_ba79ae141baf72 379,395-396,405-434,439-460
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "017b3a3d108dc96de06b39d3016b2ccca5ce3d86",
+  "prompts": {},
+  "sessions": {
+    "s_8c73bad44dbe9c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1b16d-9da3-7922-803a-edf2a6ceebb1",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
