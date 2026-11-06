@@ -1,0 +1,22 @@
+docs/operations/determinism.md
+  s_8c73bad44dbe9c::t_c467e6b8d47cde 43-44
+test/python/determinism_goldens/README.md
+  s_8c73bad44dbe9c::t_b84d0513e9caf4 47-49
+  s_8c73bad44dbe9c::t_c467e6b8d47cde 44-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "9e08ec2c82a560018969a8fb173a4fa5740e090a",
+  "prompts": {},
+  "sessions": {
+    "s_8c73bad44dbe9c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1b16d-9da3-7922-803a-edf2a6ceebb1",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
