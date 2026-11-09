@@ -1,0 +1,19 @@
+docs/operations/sparse_attention/dsa.md
+  s_8c73bad44dbe9c::t_efc60966fab4ae 1392-1394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "3cfb8bf1950646ff2133a374c9c7d6ad34cbc156",
+  "prompts": {},
+  "sessions": {
+    "s_8c73bad44dbe9c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1b16d-9da3-7922-803a-edf2a6ceebb1",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

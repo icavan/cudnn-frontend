@@ -1,0 +1,134 @@
+test/python/determinism_goldens/README.md
+  s_8c73bad44dbe9c::t_812692ff019b83 875
+  s_8c73bad44dbe9c::t_8da2bcef059987 866
+  s_8c73bad44dbe9c::t_e3c7592f1c2a65 861,864-865,867
+  s_8c73bad44dbe9c::t_f1a35812c50aa8 876-883
+  s_8c73bad44dbe9c::t_44c6143d8b02c9 856,862-863
+  s_8c73bad44dbe9c::t_47eb4e792c20a0 855,857-860,868-874
+  s_8c73bad44dbe9c::t_31dccbdb42d02a 854
+python/cudnn/deepseek_sparse_attention/indexer_top_k/compress_top_k_sm100.py
+  s_8c73bad44dbe9c::t_dc435da03458db 53,816,988,1009-1030,1034-1039
+  s_8c73bad44dbe9c::t_60d26c9d3d9694 924-925
+  s_8c73bad44dbe9c::t_4235782deb6b7e 981-982
+  s_8c73bad44dbe9c::t_270fca29235304 54,978,989,1008
+  s_8c73bad44dbe9c::t_09123fcef39be4 975-977
+  s_8c73bad44dbe9c::t_4c5a8d5108e040 58,999-1000
+python/cudnn/deepseek_sparse_attention/utils/runtime.py
+  s_8c73bad44dbe9c::t_c2f14fa663081e 73,76-77
+docs/operations/determinism.md
+  s_8c73bad44dbe9c::t_47eb4e792c20a0 52,115-116
+  s_8c73bad44dbe9c::t_2fe4b24b1b6729 112-114,124
+  s_8c73bad44dbe9c::t_f1a35812c50aa8 51
+python/cudnn/deepseek_sparse_attention/indexer_forward/_interface_sm90.py
+  s_8c73bad44dbe9c::t_4c5a8d5108e040 33,277-278
+  s_8c73bad44dbe9c::t_2be010cfd15fab 48
+  s_8c73bad44dbe9c::t_9a3da4c9d9650e 224
+  s_8c73bad44dbe9c::t_6748c8c262fb05 21,145-146,148,257,303-323,328
+  s_8c73bad44dbe9c::t_be626e804f3ea5 227,235,326
+  s_8c73bad44dbe9c::t_48f5a56f50e94d 39-47,109-110,140-141,173,209-222,225,229,247-252,268,284,289,300,325,327,344
+  s_8c73bad44dbe9c::t_a0482235a7f466 23,142-144,258
+  s_8c73bad44dbe9c::t_4c613fcb7ea9fc 223
+  s_8c73bad44dbe9c::t_270fca29235304 302
+python/cudnn/deepseek_sparse_attention/README.md
+  s_8c73bad44dbe9c::t_89c40cc8469fa6 4
+benchmark/dsa/benchmark_dsa_indexer_compressed_sm90.py
+  s_8c73bad44dbe9c::t_0a64aa37f1a911 1-23,26-135
+  s_8c73bad44dbe9c::t_093c171fde4591 24-25
+python/cudnn/deepseek_sparse_attention/indexer_forward/indexer_fwd_sm90.py
+  s_8c73bad44dbe9c::t_0a25b7da5c55a5 1004
+  s_8c73bad44dbe9c::t_c9dcfd0850deb8 420,422
+  s_8c73bad44dbe9c::t_5b8ab18441b850 31,70,84-85
+  s_8c73bad44dbe9c::t_6f413a847b444d 352,399-401,438,477-479,508,549-551,871,892,914,935,1118,1137,1155
+  s_8c73bad44dbe9c::t_e2286d209179ea 445,487-489,564-566
+  s_8c73bad44dbe9c::t_8a103aa76ba195 770
+  s_8c73bad44dbe9c::t_800d67c2b4625e 1030
+  s_8c73bad44dbe9c::t_0c75609745747a 1514
+  s_8c73bad44dbe9c::t_bc877dc71ca7a6 1144
+  s_8c73bad44dbe9c::t_6dc0c11ad7d75f 261-267
+  s_8c73bad44dbe9c::t_f1c8e94092cfbe 1205,1227-1231,1319,1350
+  s_8c73bad44dbe9c::t_5e00505d9892af 1487,1542
+  s_8c73bad44dbe9c::t_bb211645b1d20f 398,421
+  s_8c73bad44dbe9c::t_ea942cacb1942b 744
+  s_8ba2a16863ed4e::t_0998aab3e67c0f 260
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_indexer_forward_compressed.py
+  s_8c73bad44dbe9c::t_1d9b049600531e 938
+  s_8c73bad44dbe9c::t_8e833052006fc4 937,939
+  s_8c73bad44dbe9c::t_a3cb98823893ff 936
+python/cudnn/deepseek_sparse_attention/indexer_forward/api.py
+  s_8c73bad44dbe9c::t_7b0b55aef5fe02 409-415,431-436
+  s_8c73bad44dbe9c::t_3a250953b8e7c4 417
+  s_8c73bad44dbe9c::t_bcf544fc50c86e 23,449-451,499
+  s_8c73bad44dbe9c::t_02f28bf2bb0e37 418-419
+  s_8c73bad44dbe9c::t_1f4b994dfbcfed 437-439
+  s_8c73bad44dbe9c::t_2be010cfd15fab 458,502-538
+  s_8c73bad44dbe9c::t_c24bf777946e13 8-11,399,452-457,459-468,470-498,500-501,539-540
+  s_8c73bad44dbe9c::t_60bf5b274a69eb 440
+python/cudnn/deepseek_sparse_attention/indexer_forward/_compressed_top_k_sm90.py
+  s_8c73bad44dbe9c::t_48baaa2355a7dc 122-123
+  s_8c73bad44dbe9c::t_9f2f2ac3a79f92 1-14,16-23,26-27,53-83,85-117,126-128,139-143,152,154,157-170,195-196,198-207,209,212,222,228-236,245-260,262-267,271-304
+  s_8c73bad44dbe9c::t_4c5a8d5108e040 15,156
+  s_8c73bad44dbe9c::t_4da5bdb8b75658 28-32,118,129,138,153,176
+  s_8c73bad44dbe9c::t_0da2b7fee6fd55 171-175,177-194,224-225
+  s_8c73bad44dbe9c::t_c2f14fa663081e 155
+  s_8c73bad44dbe9c::t_eac5e6b6757490 219,221
+  s_8c73bad44dbe9c::t_1eb97de24fae8c 119-121,124-125
+  s_8c73bad44dbe9c::t_fad08dbd7c78e0 268-270
+  s_8c73bad44dbe9c::t_862277238a3b18 84
+  s_8c73bad44dbe9c::t_b705adcbe5f0a9 33-52,223,226
+  s_8c73bad44dbe9c::t_ac0a4eea15436d 208
+  s_8c73bad44dbe9c::t_1f4b994dfbcfed 24-25
+  s_8c73bad44dbe9c::t_d49c0a9b30c8d1 211
+  s_8c73bad44dbe9c::t_c32217fdb06d17 237-244
+  s_8c73bad44dbe9c::t_d8903dad6252e2 130-137,197,210,227
+  s_8c73bad44dbe9c::t_2be010cfd15fab 144-151,213-218,220
+  s_8c73bad44dbe9c::t_bcf544fc50c86e 261
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_indexer_compressed_sm90_determinism.py
+  s_8c73bad44dbe9c::t_381c330b193438 286,306-314
+  s_8c73bad44dbe9c::t_4f98b471c31ed0 316-319,321
+  s_8c73bad44dbe9c::t_e0e3b57f8c2713 68,90-91,94-95,97-105,303
+  s_8c73bad44dbe9c::t_5ec5afc3f04d93 277-279,281
+  s_8c73bad44dbe9c::t_1f14f8f7afd2ea 179-181
+  s_8c73bad44dbe9c::t_6dacc19c2f9f8c 202-213
+  s_8c73bad44dbe9c::t_c68889f2e45643 322-323,337,344-356,359-364
+  s_8c73bad44dbe9c::t_02f28bf2bb0e37 24
+  s_8c73bad44dbe9c::t_5b1c7cc2a35dec 32-33
+  s_8c73bad44dbe9c::t_8d77a7689ed865 67,86,182-187,189-190,200-201,214-230
+  s_8c73bad44dbe9c::t_b73a4d254436e9 149,158
+  s_8c73bad44dbe9c::t_02b6a487133f08 232-254
+  s_8c73bad44dbe9c::t_44c6143d8b02c9 45,57-58,83,92-93,109,113,117-118,120-121,128,192-199,271-274,276,280
+  s_8c73bad44dbe9c::t_86c472337ef057 188,191
+  s_8c73bad44dbe9c::t_d2fe466538296e 320
+  s_8c73bad44dbe9c::t_b419781edee7a1 1-23,25-31,34-44,46-56,59-66,69-82,84-85,87-89,106-108,110-112,114-116,119,122-127,129-148,150-157,159-178,231,255-270,275,282-285,287-302,304-305,315,324-336,338-343,357-358,365-370
+  s_8c73bad44dbe9c::t_f67a99666932b5 96
+docs/operations/sparse_attention/dsa.md
+  s_8c73bad44dbe9c::t_02f28bf2bb0e37 881-882
+  s_8c73bad44dbe9c::t_a1caa6534fe890 19-20,39
+  s_8c73bad44dbe9c::t_fc4d7c010a0787 809-813,886-893,903-907,913-919
+  s_8c73bad44dbe9c::t_80cc514a02975d 880
+  s_8c73bad44dbe9c::t_6f8462e84d8d73 897-899
+  s_8c73bad44dbe9c::t_de1def1210d6cb 920
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "b499e2e12d0a3e85f729870b96d6eac26f7af45d",
+  "prompts": {},
+  "sessions": {
+    "s_8ba2a16863ed4e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1c04d-2aac-79b2-a5b4-1354ff20c3a6",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    },
+    "s_8c73bad44dbe9c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1b16d-9da3-7922-803a-edf2a6ceebb1",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
