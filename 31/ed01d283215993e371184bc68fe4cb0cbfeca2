@@ -1,0 +1,23 @@
+test/python/compressed_sparse_attention/cutedsl/test_CSA_compressor.py
+  s_5c90e1a848fd03::t_90f8724569febc 345,348-357
+test/python/determinism_goldens/README.md
+  s_5c90e1a848fd03::t_3dd938adb0dd52 49-53,60-70
+docs/operations/determinism.md
+  s_5c90e1a848fd03::t_90f8724569febc 43,84-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "31ed01d283215993e371184bc68fe4cb0cbfeca2",
+  "prompts": {},
+  "sessions": {
+    "s_5c90e1a848fd03": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1c56a-1fce-7e13-9b67-abc3f1a44983",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
