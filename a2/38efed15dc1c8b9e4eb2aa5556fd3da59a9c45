@@ -1,0 +1,19 @@
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_fb48bce843e0fa::t_a9830fa76f55c9 4408-4410,5208-5218,5279-5289,5531,5591-5592,5640,5701
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "a238efed15dc1c8b9e4eb2aa5556fd3da59a9c45",
+  "prompts": {},
+  "sessions": {
+    "s_fb48bce843e0fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a19c8a-6128-76c3-a82e-983c277b2bc6",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

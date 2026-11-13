@@ -1,0 +1,41 @@
+benchmark/linear_attention/results/kda/h20_fp32_p/optimized-precision.json
+  s_d4826b35da75c5::t_f707334ababdd4 1-270
+benchmark/linear_attention/results/kda/h20_fp32_p/performance-optimized.json
+  s_d4826b35da75c5::t_f707334ababdd4 1-771
+benchmark/linear_attention/sm90_kda_fp32_p_results.md
+  s_d4826b35da75c5::t_f707334ababdd4 3-8,10-12,16-37,55-58,60,62-134,138-140,144-146,149-151,160-163,167-189
+benchmark/linear_attention/results/kda/h20_fp32_p/optimized-sass-audit.json
+  s_d4826b35da75c5::t_f707334ababdd4 1-186
+test/python/determinism_goldens/README.md
+  s_d4826b35da75c5::t_529b3420fa264e 39-54
+python/cudnn/linear_attention/hopper/cuda_bwd_host.py
+  s_d4826b35da75c5::t_b3c3863f046087 53
+python/cudnn/linear_attention/hopper/cuda_kernels/kda_bwd_sm90.cu
+  s_d4826b35da75c5::t_b3c3863f046087 995-997,1008-1009,1012,1030-1033,1035-1036,1166-1174,1277-1284,1287
+  s_d4826b35da75c5::t_012806908fe91f 1044,1285-1286
+benchmark/linear_attention/benchmark_sm90_kda_precision.py
+  s_d4826b35da75c5::t_12c781444fadb5 7
+  s_d4826b35da75c5::t_2acc54456767d8 8-9,129,157-161,201,214,251,255-256,262-269,276,279
+benchmark/linear_attention/results/kda/h20_fp32_p/optimized-memory.json
+  s_d4826b35da75c5::t_f707334ababdd4 1-46
+benchmark/linear_attention/results/kda/h20_fp32_p/ncu-summary.json
+  s_d4826b35da75c5::t_f707334ababdd4 1-105
+docs/operations/determinism.md
+  s_d4826b35da75c5::t_529b3420fa264e 127-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "03606651cb7e0ae44d928762dbdc9b10f3087cb9",
+  "prompts": {},
+  "sessions": {
+    "s_d4826b35da75c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a187dd-d76f-7323-b91d-cb37785b22d1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

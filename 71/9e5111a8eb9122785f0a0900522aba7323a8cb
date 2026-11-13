@@ -1,0 +1,61 @@
+benchmark/linear_attention/results/kda/h20_fp32_p/fp32-memory.json
+  s_d4826b35da75c5::t_4380980c15dc58 1-46
+test/python/linear_attention/hopper/test_kda_sm90_precision.py
+  s_d4826b35da75c5::t_053619b90dcd5a 120,127
+  s_d4826b35da75c5::t_3fe0abf28df984 15-16
+  s_d4826b35da75c5::t_7614e9e1bc78c1 80-82,89
+  s_d4826b35da75c5::t_e0db8a05d75ccb 1-14,17-21,23-24,32-33,36-55,57-69,73-79,83-88,90-119,122-124,126,128-131
+  s_d4826b35da75c5::t_404dcd04fa583f 22,34-35,121,125
+  s_d4826b35da75c5::t_3f56e3e3ee9e12 25-31,56
+  s_d4826b35da75c5::t_efe25f1a2f0c03 70-72
+python/cudnn/linear_attention/hopper/cuda_bwd_host.py
+  s_d4826b35da75c5::t_c8420393f33f81 319-323
+  s_d4826b35da75c5::t_9007a1961a04e6 53,273-277,294
+python/cudnn/linear_attention/ops/kda.py
+  s_d4826b35da75c5::t_c8420393f33f81 1422-1428
+benchmark/linear_attention/sm90_kda_fp32_p_results.md
+  s_d4826b35da75c5::t_2f913693e2575d 44-45
+  s_d4826b35da75c5::t_4380980c15dc58 1-43,46-77
+benchmark/linear_attention/results/kda/h20_fp32_p/performance-final.json
+  s_d4826b35da75c5::t_4380980c15dc58 1-546
+test/python/determinism_goldens/32cb2f58db95235f/kda-sm90-fp32-p-fwd-bwd-bf16.json
+  s_d4826b35da75c5::t_8f7353c37ff563 1-174
+docs/operations/determinism.md
+  s_d4826b35da75c5::t_4186662553002e 128
+  s_d4826b35da75c5::t_d29b8d16151f07 42,120-127,129
+  s_d4826b35da75c5::t_966fa9b5886985 130
+test/python/determinism_goldens/README.md
+  s_d4826b35da75c5::t_851ad93535c5e2 37-87
+python/cudnn/linear_attention/hopper/cuda_kernels/kda_bwd_sm90.cu
+  s_d4826b35da75c5::t_c39fa50cd1c0d4 552,992-995,1005,1008-1009,1026-1029,1031-1032,1038,1059,1206
+  s_d4826b35da75c5::t_a14fa5f24fc07c 1208-1219
+  s_d4826b35da75c5::t_a5d748e074ab6a 1139-1146,1187,1189-1192
+benchmark/linear_attention/results/kda/h20_fp32_p/fp32-precision.json
+  s_d4826b35da75c5::t_4380980c15dc58 1-270
+benchmark/linear_attention/benchmark_sm90_kda_precision.py
+  s_d4826b35da75c5::t_cc9d60833b175b 1-267
+benchmark/linear_attention/check_sm90_kda_workspace.py
+  s_d4826b35da75c5::t_1043eab9b7e336 1-52
+benchmark/linear_attention/results/kda/h20_fp32_p/baseline-memory.json
+  s_d4826b35da75c5::t_d997ecf3ae4079 1-40
+benchmark/linear_attention/results/kda/h20_fp32_p/baseline-precision.json
+  s_d4826b35da75c5::t_5689e8cb0c9ac6 1-260
+benchmark/linear_attention/results/kda/h20_fp32_p/seed_release_audit.json
+  s_d4826b35da75c5::t_359c8d479ef277 1-147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "719e5111a8eb9122785f0a0900522aba7323a8cb",
+  "prompts": {},
+  "sessions": {
+    "s_d4826b35da75c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a187dd-d76f-7323-b91d-cb37785b22d1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

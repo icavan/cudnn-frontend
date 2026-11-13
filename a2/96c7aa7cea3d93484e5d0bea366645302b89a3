@@ -1,0 +1,35 @@
+benchmark/linear_attention/sm90_bt64_precision.md
+  s_d4826b35da75c5::t_a4560ea6b9a7f3 54,59,69-150
+  s_d4826b35da75c5::t_953c3c8db481dc 1-53,55-58,60-68
+benchmark/linear_attention/benchmark_sm90_bt64_precision.py
+  s_d4826b35da75c5::t_ca3d862fdef7e5 96-196,218-219,222-224,232-247
+  s_d4826b35da75c5::t_91389662ee6eb2 197-217,220-221,225-231
+  s_d4826b35da75c5::t_3330ac2da3b3b4 93-95
+test/python/determinism_goldens/README.md
+  s_d4826b35da75c5::t_9d3210d1e85a39 20,38-93
+  s_d4826b35da75c5::t_d2ab606211d1f0 94
+python/cudnn/linear_attention/hopper/cuda_kernels/kda_bwd_sm90.cu
+  s_d4826b35da75c5::t_ca3d862fdef7e5 1383-1384,1412-1416,1497-1499,1518-1519,1670-1671,1673-1674,1676,1678-1682,1702-1703,1710-1711,1724-1728,1730-1733,1736,1742-1745,1855-1857,1878,1882-1883,1887,1889,1891,1893,1902-1903,1922,1926-1927,1933,1935,1937,1939
+docs/operations/determinism.md
+  s_d4826b35da75c5::t_91389662ee6eb2 158-164
+test/python/determinism_goldens/32cb2f58db95235f/kda-sm90-bt64-local-fwd-bwd-bf16.json
+  s_d4826b35da75c5::t_8851b9a2736d06 1-174
+test/python/linear_attention/hopper/test_kda_sm90_local_precision.py
+  s_d4826b35da75c5::t_8e234219d4fd5f 1-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "a296c7aa7cea3d93484e5d0bea366645302b89a3",
+  "prompts": {},
+  "sessions": {
+    "s_d4826b35da75c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a187dd-d76f-7323-b91d-cb37785b22d1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

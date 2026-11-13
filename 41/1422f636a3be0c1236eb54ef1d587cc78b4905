@@ -1,0 +1,45 @@
+test/python/determinism_goldens/4e05d04e8e72ed1b/csa-compressor-r2-c1-fprop.json
+  s_5c90e1a848fd03::t_4e9f99cac36e44 1-77
+test/python/determinism_goldens/4e05d04e8e72ed1b/csa-compressor-r4-c2-fprop.json
+  s_5c90e1a848fd03::t_be6d7bfcc402a4 1-77
+test/python/determinism_goldens/842e0ee8788d6de6/csa-compressor-r4-c2-fprop.json
+  s_5c90e1a848fd03::t_8465264c1e6db8 1-77
+test/python/determinism_goldens/842e0ee8788d6de6/csa-compressor-r2-c1-bprop-deterministic.json
+  s_5c90e1a848fd03::t_5f8b4663718401 1-103
+test/python/determinism_goldens/4e05d04e8e72ed1b/csa-compressor-r128-c1-fprop.json
+  s_5c90e1a848fd03::t_faa2418b83e123 1-77
+test/python/determinism_goldens/842e0ee8788d6de6/csa-compressor-r4-c2-bprop-deterministic.json
+  s_5c90e1a848fd03::t_8c2ab91e6ae85f 1-103
+test/python/determinism_goldens/842e0ee8788d6de6/csa-compressor-r128-c1-bprop-deterministic.json
+  s_5c90e1a848fd03::t_aab9078d8ef20c 1-103
+test/python/determinism_goldens/842e0ee8788d6de6/csa-compressor-r128-c1-fprop.json
+  s_5c90e1a848fd03::t_61e20bee6cb9ce 1-77
+test/python/determinism_goldens/842e0ee8788d6de6/csa-compressor-r2-c1-fprop.json
+  s_5c90e1a848fd03::t_280542a7bff6f5 1-77
+test/python/determinism_goldens/4e05d04e8e72ed1b/csa-compressor-r2-c1-bprop-deterministic.json
+  s_5c90e1a848fd03::t_4fb51d7e314c53 1-103
+test/python/determinism_goldens/4e05d04e8e72ed1b/csa-compressor-r4-c2-bprop-deterministic.json
+  s_5c90e1a848fd03::t_a62dfa1c4cc361 1-103
+docs/operations/determinism.md
+  s_5c90e1a848fd03::t_f738fd567de9d6 43-44,84-87
+test/python/determinism_goldens/README.md
+  s_5c90e1a848fd03::t_f738fd567de9d6 12-13,42-60
+test/python/determinism_goldens/4e05d04e8e72ed1b/csa-compressor-r128-c1-bprop-deterministic.json
+  s_5c90e1a848fd03::t_aa8ec11d8136f0 1-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "411422f636a3be0c1236eb54ef1d587cc78b4905",
+  "prompts": {},
+  "sessions": {
+    "s_5c90e1a848fd03": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1c56a-1fce-7e13-9b67-abc3f1a44983",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

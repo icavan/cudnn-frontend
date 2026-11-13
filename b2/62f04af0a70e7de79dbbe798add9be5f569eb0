@@ -1,0 +1,30 @@
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_forward_sm90.py
+  s_0d6a9aefcd9bf1::t_e411a10a5c7266 82-122
+  s_6257da69414ed9::t_d51625b04339ea 81
+python/cudnn/deepseek_sparse_attention/sparse_attention_forward/dsa_fwd_sm90.py
+  s_0d6a9aefcd9bf1::t_e411a10a5c7266 174-179,189,200-201,204-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "b262f04af0a70e7de79dbbe798add9be5f569eb0",
+  "prompts": {},
+  "sessions": {
+    "s_0d6a9aefcd9bf1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a4c0-c50a-7650-9238-71f8413fc68b",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    },
+    "s_6257da69414ed9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a19b7a-bc9e-7233-bf21-32f8737c2d61",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

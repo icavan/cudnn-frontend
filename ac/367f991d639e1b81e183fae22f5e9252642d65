@@ -1,0 +1,23 @@
+docs/operations/sparse_attention/csa.md
+  s_8c73bad44dbe9c::t_49c246d88e0023 374-387
+docs/operations/determinism.md
+  s_8c73bad44dbe9c::t_4e7d6033fa29a0 43-44
+test/python/determinism_goldens/README.md
+  s_8c73bad44dbe9c::t_79f1f8a3563aec 42-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "ac367f991d639e1b81e183fae22f5e9252642d65",
+  "prompts": {},
+  "sessions": {
+    "s_8c73bad44dbe9c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1b16d-9da3-7922-803a-edf2a6ceebb1",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

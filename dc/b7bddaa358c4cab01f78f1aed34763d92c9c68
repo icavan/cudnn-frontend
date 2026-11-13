@@ -1,0 +1,19 @@
+test/python/compressed_sparse_attention/cutedsl/test_CSA_compressor.py
+  s_5c90e1a848fd03::t_b16a602517e87b 328-333,336-338,344-345
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "dcb7bddaa358c4cab01f78f1aed34763d92c9c68",
+  "prompts": {},
+  "sessions": {
+    "s_5c90e1a848fd03": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1c56a-1fce-7e13-9b67-abc3f1a44983",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

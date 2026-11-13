@@ -1,0 +1,44 @@
+python/cudnn/deepseek_sparse_attention/score_recompute/api.py
+  s_6257da69414ed9::t_c8ad2e95adb2b9 30,126-142,149-151,262-269,449-457,685-693
+  s_6257da69414ed9::t_881e0916306db3 196-204,222,232,249,253
+  s_6257da69414ed9::t_fed6cb190ef716 115-125,143,146
+  s_6257da69414ed9::t_4abf6cac616e93 175,250-251,257-258,260,448,684
+  s_6257da69414ed9::t_9f9a275c9ec2c0 218
+  s_6257da69414ed9::t_83dc0d792ceaf9 223-231,233-248,254-256,259
+  s_6257da69414ed9::t_bbd25702458037 31,169-174,192-195
+  s_6257da69414ed9::t_1652ee9d63f35d 548-566,790-808
+  s_6257da69414ed9::t_1782f1ccad35ea 16,185-191,205-217,219-221,252
+  s_6257da69414ed9::t_ea2fa612f2d28d 144-145,147-148
+  s_6257da69414ed9::t_99f899ff7babbc 176,409-410,547,643-644,789
+  s_6257da69414ed9::t_0c36747f6f9f42 261,567,809
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_score_recompute.py
+  s_6257da69414ed9::t_ea6e1a495d4fa0 424,428
+  s_6257da69414ed9::t_fdb8918180ed2a 540-553
+  s_6257da69414ed9::t_61e193010f5f7a 422-423,425-427,538-539,554-573,576-577,579-598,686,689,704-706,708,712,714-718,720-724,726,728-746
+  s_6257da69414ed9::t_83dc0d792ceaf9 453-455
+  s_6257da69414ed9::t_881e0916306db3 449-452,456-457
+  s_6257da69414ed9::t_2a8d8351d76de6 496-506,509,534-537
+  s_6257da69414ed9::t_8dc3c0a610d0b7 719
+  s_6257da69414ed9::t_bbd25702458037 6,464-465,482,484,486,491-494
+  s_6257da69414ed9::t_a0663f2e384883 4,7,429-435,443-448,458-463,466-481,483,485,487-490,495,508,510-513,521,523-533
+  s_6257da69414ed9::t_cf7f46539ff2c5 436-442,507,514-520,522
+  s_6257da69414ed9::t_646d7e3505a54b 574-575,578
+docs/operations/sparse_attention/dsa.md
+  s_6257da69414ed9::t_812b947bf2ce90 820-824,854-855
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "b9ef5f2a08a41f1f1aaaa02410623157549160d5",
+  "prompts": {},
+  "sessions": {
+    "s_6257da69414ed9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a19b7a-bc9e-7233-bf21-32f8737c2d61",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

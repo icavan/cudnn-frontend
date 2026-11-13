@@ -1,0 +1,21 @@
+docs/operations/linear_attention/kda_sm90_tensor_core_summary.md
+  s_d4826b35da75c5::t_6fd7f957c5af73 38-41
+test/python/determinism_goldens/README.md
+  s_d4826b35da75c5::t_6fd7f957c5af73 94-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "8e7de4da8f1b7c6ecce7c5c887fd37fa02708b10",
+  "prompts": {},
+  "sessions": {
+    "s_d4826b35da75c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a187dd-d76f-7323-b91d-cb37785b22d1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
