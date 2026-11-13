@@ -1,0 +1,19 @@
+python/cudnn/deepseek_sparse_attention/indexer_backward/indexer_backward_sm100.py
+  s_75c867200d8b63::t_069e3936e186c4 1754,1756-1761
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "d08d6545d0f401107d072b6990e667861c844edf",
+  "prompts": {},
+  "sessions": {
+    "s_75c867200d8b63": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1d436-e6cd-7300-a079-f3bf14cac60f",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
