@@ -46,6 +46,7 @@ python/cudnn/linear_attention/frost/kernel/kda_summary_f16.py
   s_d4826b35da75c5::t_523bc52c4a189e 87-88,198,200,279,283,413-415,418,978-979,1193,1289,1291
 python/cudnn/linear_attention/frost/kda_engine.py
   s_d4826b35da75c5::t_cf615b3554bdaf 225,236,587,698,1071,1125,1140,1422,1502,1528
+  s_d4826b35da75c5::t_e579ebc57462a8 141
 python/cudnn/linear_attention/frost/kernel/kda_prefill_f16.py
   s_d4826b35da75c5::t_901486338d8561 204-208,212-221,233-235,237-239,256-258,263-265,271,278-280
   s_d4826b35da75c5::t_4eaf8a4f5c24ef 211,245,252,471,670,1012,1246-1247,1258,1421,1499,1503
