@@ -1,0 +1,51 @@
+docs/operations/determinism.md
+  s_d4826b35da75c5::t_b35affba86b873 247-253
+test/python/core/frost/test_frost_kernel_name_prefix.py
+  s_d4826b35da75c5::t_edc5860207f3c8 111-117
+python/cudnn/linear_attention/frost/kernel/kda_chain_forward_f16.py
+  s_d4826b35da75c5::t_fb7e245c5b80bd 44,83,100,140,182-270,338-339,392,413-415,431,475,523
+  s_d4826b35da75c5::t_471b9a1502ea71 18-30,341-347
+python/cudnn/linear_attention/frost/kernel/kda_prefill_f16.py
+  s_d4826b35da75c5::t_fb7e245c5b80bd 1763,2359,2366-2368,3105
+  s_d4826b35da75c5::t_471b9a1502ea71 3009-3011
+python/cudnn/linear_attention/frost/common/head_wave.py
+  s_d4826b35da75c5::t_fb7e245c5b80bd 1-92,96-113,116-130
+  s_d4826b35da75c5::t_edc5860207f3c8 93-95,131-133
+  s_d4826b35da75c5::t_3d5488eaa20638 114-115
+python/cudnn/linear_attention/frost/kda_engine.py
+  s_d4826b35da75c5::t_fb7e245c5b80bd 40,258,260-262,282-284,506,527
+  s_d4826b35da75c5::t_a4903652317e4d 31,35-37,43-44,49-59,259
+  s_d4826b35da75c5::t_471b9a1502ea71 471-473
+python/cudnn/linear_attention/frost/kernel/kda_chain_backward_f16.py
+  s_d4826b35da75c5::t_fb7e245c5b80bd 37
+test/python/linear_attention/frost/test_kda_checkpoint_waves.py
+  s_d4826b35da75c5::t_e342275567aa29 35-36,38-39,41,47-48
+test/python/linear_attention/frost/test_kda_forward_waves.py
+  s_d4826b35da75c5::t_02350dfee62ace 1-22,25-26,28-32,38-51,53-57,59-74,77-78,80-89
+  s_d4826b35da75c5::t_cec3894738cccd 52,58,108,111,159,161
+  s_d4826b35da75c5::t_7ce2d6cd93f091 163-203
+  s_d4826b35da75c5::t_b33cfadc1a5a59 75-76,79
+  s_d4826b35da75c5::t_f191d7bf93eff5 23-24,27,33-37,90-107,109-110,112-158,160,162
+test/python/determinism_goldens/README.md
+  s_d4826b35da75c5::t_1e02444b65a5a5 719-732
+  s_d4826b35da75c5::t_dd09c09df95570 629
+  s_d4826b35da75c5::t_907add4ab33a66 709-718
+  s_d4826b35da75c5::t_f0562a49c5ac37 733-744
+  s_d4826b35da75c5::t_96b899a94ae776 624-628,630-708,745-751
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "a1de8974cad366a1c736ac4dba02be96a5dfa56f",
+  "prompts": {},
+  "sessions": {
+    "s_d4826b35da75c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a187dd-d76f-7323-b91d-cb37785b22d1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
