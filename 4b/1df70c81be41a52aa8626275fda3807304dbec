@@ -1,0 +1,28 @@
+test/python/determinism_goldens/README.md
+  s_d4826b35da75c5::t_6a4e6a25495548 1010-1049,1051-1108
+  s_d4826b35da75c5::t_4ae12276b13f6e 1050
+python/cudnn/linear_attention/frost/kda_engine.py
+  s_d4826b35da75c5::t_d0c3dd2ebffb91 1030-1033
+python/cudnn/linear_attention/frost/kernel/kda_chain_backward_f16.py
+  s_d4826b35da75c5::t_d0c3dd2ebffb91 492-499
+test/python/linear_attention/frost/test_kda_state_reuse.py
+  s_d4826b35da75c5::t_8a2904820be162 32-33,50,63,72,80
+python/cudnn/linear_attention/frost/common/piece_chain.py
+  s_d4826b35da75c5::t_d0c3dd2ebffb91 1223-1229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "4b1df70c81be41a52aa8626275fda3807304dbec",
+  "prompts": {},
+  "sessions": {
+    "s_d4826b35da75c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a187dd-d76f-7323-b91d-cb37785b22d1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
