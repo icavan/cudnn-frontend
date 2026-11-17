@@ -1,0 +1,38 @@
+python/cudnn/linear_attention/ops/kda.py
+  s_3adb794d7d5863::t_db61a54a1b01c3 2789-2790,2843-2847,2853-2884
+  s_3adb794d7d5863::t_2f50fe15f325c3 2201,2223-2224,2347-2350,2357,2360,2378-2381,2383,2386,2388-2389,2396-2498
+  s_3adb794d7d5863::t_c26c3d83fc0d3d 1756,1774-1775,1882-1885,1887,1890,1907-1910,1912,1915,1917-1918,1924-2009
+  s_3adb794d7d5863::t_4b7ed8b9561470 2052-2096,2098,2100-2104
+  s_3adb794d7d5863::t_89e3fddf010a7a 2548-2600,2602,2604-2608
+  s_3adb794d7d5863::t_91df1372fecf8d 2351-2356
+  s_3adb794d7d5863::t_f4bb3d0ead0c78 1888-1889,1913-1914,2099,2358-2359,2384-2385,2603
+  s_3adb794d7d5863::t_75c7c32f79bd47 2649-2650,2712-2716,2720-2743
+  s_3adb794d7d5863::t_8e4d378dbf3102 1886,1911,2097,2382,2601
+  s_3adb794d7d5863::t_800dbc9ca1382e 2681-2685
+  s_3adb794d7d5863::t_5c05244088a4fe 2010-2011,2499-2500
+docs/operations/LinearAttention.md
+  s_3adb794d7d5863::t_d50fe1482a0876 86-96
+test/python/linear_attention/hopper/test_kda_summary_sm90.py
+  s_3adb794d7d5863::t_9dd971296af441 379
+  s_3adb794d7d5863::t_e15087f6ca33c4 327-334,336-362,365-366
+  s_3adb794d7d5863::t_4eb3b4fec5667b 363-364
+  s_3adb794d7d5863::t_45dbbb6bfff908 335
+  s_3adb794d7d5863::t_0965d82776abc5 367-371,374-375,378,380-384
+  s_3adb794d7d5863::t_83932eca2b1301 372-373,376-377
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "e2782ac7e5ac1b336c5a445df4bbd23478c494e1",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

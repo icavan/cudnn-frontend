@@ -1,0 +1,34 @@
+test/python/linear_attention/hopper/test_kda_summary_scan_sm90.py
+  s_3adb794d7d5863::t_341b93de28db1f 169
+  s_3adb794d7d5863::t_2670c5a34457bc 167
+test/python/determinism_goldens/README.md
+  s_3adb794d7d5863::t_dcac86e2484463 7991-7994
+  s_3adb794d7d5863::t_63f867575580a6 7973
+  s_3adb794d7d5863::t_5b98a5929bdc37 7974-7990,7995
+python/cudnn/linear_attention/hopper/cuda_kernels/kda_bwd_sm90.cu
+  s_3adb794d7d5863::t_2670c5a34457bc 1137-1150,1152,1154-1156
+python/cudnn/linear_attention/hopper/summary_engine.py
+  s_3adb794d7d5863::t_2670c5a34457bc 316,373
+docs/operations/determinism.md
+  s_3adb794d7d5863::t_5b98a5929bdc37 307-310
+test/python/determinism_goldens/27cb37748161a3d5/kda_summary_scan_sm90_bwd_bf16.json
+  s_3adb794d7d5863::t_db55c444d41922 1-82
+python/cudnn/linear_attention/hopper/cuda_bwd_host.py
+  s_3adb794d7d5863::t_2670c5a34457bc 474
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "c341245218c35b28386d37dea871945cf922ae28",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": null
+    }
+  }
+}
