@@ -1,6 +1,7 @@
 python/cudnn/deepseek_sparse_attention/sparse_attention_backward/api.py
   s_24a49a30c566ee::t_f11937ee9a1268 32,80-84,135,743
   s_24a49a30c566ee::t_768de7560e8148 414-421
+  s_24a49a30c566ee::t_bceacbb628832c 413
 python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm90.py
   s_24a49a30c566ee::t_f11937ee9a1268 32,113,144-145,210-220,230,423,459
   s_24a49a30c566ee::t_768de7560e8148 146-148
