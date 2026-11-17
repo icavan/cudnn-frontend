@@ -65,6 +65,7 @@ python/cudnn/linear_attention/hopper/cuda_kernels/kda_summary_tc_sm90.cu
   s_d4826b35da75c5::t_542f48dd432a2f 263
   s_d4826b35da75c5::t_90e7a2bd888a4c 272
   s_d4826b35da75c5::t_370d6fcbae296c 312
+  s_3adb794d7d5863::t_d5431752a70e36 70-73
 test/python/linear_attention/hopper/test_kda_summary_sm90.py
   s_d4826b35da75c5::t_006dc2a12d3108 147,172
 test/python/determinism_goldens/32cb2f58db95235f/kda_summary_tc_sm90_bwd_bf16.json
@@ -78,6 +79,14 @@ test/python/determinism_goldens/32cb2f58db95235f/kda_summary_tc_sm90_fwd_bf16.js
   "base_commit_sha": "c41f170009d7760cd0587dc42e7c7909d2b92d92",
   "prompts": {},
   "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    },
     "s_d4826b35da75c5": {
       "agent_id": {
         "tool": "codex",
