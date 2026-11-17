@@ -24,6 +24,7 @@ python/cudnn/linear_attention/hopper/cuda_kernels/kda_summary_sm90.cu
 test/python/determinism_goldens/README.md
   s_d4826b35da75c5::t_db728731b82259 593-618
   s_d4826b35da75c5::t_60b3b129dda4fc 566-592,619-671
+  s_3adb794d7d5863::t_48fdf2765f470b 565
 python/cudnn/linear_attention/ops/kda.py
   s_d4826b35da75c5::t_5cb4c5c2ca6847 2325-2328
 ---
@@ -33,6 +34,14 @@ python/cudnn/linear_attention/ops/kda.py
   "base_commit_sha": "9fdf004331248becc09ca2c9bf6369bba3a25920",
   "prompts": {},
   "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    },
     "s_d4826b35da75c5": {
       "agent_id": {
         "tool": "codex",
