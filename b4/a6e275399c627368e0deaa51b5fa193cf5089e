@@ -1,0 +1,35 @@
+python/cudnn/deepseek_sparse_attention/indexer_top_k/compress_top_k_sm100.py
+  s_3adb794d7d5863::t_f06bb61d675062 325,454
+  s_3adb794d7d5863::t_479ffbf29245f7 197,213-218,279-324,326-453,455-476
+  s_3adb794d7d5863::t_fa6cdca2aec55e 69-71,610-626
+  s_3adb794d7d5863::t_4ab0bd171ccfa9 982,1081-1082,1084-1090,1145,1155,1172,1212,1254,1278,1394
+  s_3adb794d7d5863::t_5591f8b28480d5 608-609,627-641,647,656,701,751
+  s_3adb794d7d5863::t_89d6fcd8139b09 1011-1015,1302-1303
+  s_3adb794d7d5863::t_b261ffcbfa1ed6 477
+  s_3adb794d7d5863::t_e76ce90929cb50 1304
+python/cudnn/deepseek_sparse_attention/indexer_forward/prepared.py
+  s_3adb794d7d5863::t_fca050431eb73d 25,271
+python/cudnn/deepseek_sparse_attention/indexer_forward/_compressed_top_k_sm90.py
+  s_3adb794d7d5863::t_fca050431eb73d 21,297
+benchmark/dsa/benchmark_dsa_compact_topk.py
+  s_3adb794d7d5863::t_e294167d7b7606 1-31,33-42,50-115,117-134
+  s_3adb794d7d5863::t_b55a7f688cd7bf 32,43-49,116
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_indexer_compressed_sm90_determinism.py
+  s_3adb794d7d5863::t_e121bd8229803b 377-423
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "b4a6e275399c627368e0deaa51b5fa193cf5089e",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
