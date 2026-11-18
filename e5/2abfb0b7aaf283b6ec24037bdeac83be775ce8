@@ -1,0 +1,21 @@
+python/cudnn/deepseek_sparse_attention/indexer_forward/indexer_fwd_sm90.py
+  s_3adb794d7d5863::t_f6ccd16ebb3ee0 43,91,93
+  s_3adb794d7d5863::t_387d607bfd6122 87-90,1094-1110
+  s_3adb794d7d5863::t_2ae5390bb5c378 92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "e52abfb0b7aaf283b6ec24037bdeac83be775ce8",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
