@@ -1,0 +1,36 @@
+python/cudnn/linear_attention/ops/gdn.py
+  s_c8ca3850914950::t_8bfad94fe2b335 1506-1509
+python/cudnn/linear_attention/frost/kernel/gdn_prefill_f16.py
+  s_c8ca3850914950::t_223de2068bd1bf 113,2267
+python/cudnn/linear_attention/frost/kernel/gdn_summary_f16.py
+  s_c8ca3850914950::t_223de2068bd1bf 95,107,960
+python/cudnn/linear_attention/frost/kernel/gdn_recompute_f16.py
+  s_c8ca3850914950::t_223de2068bd1bf 96,108,1130
+python/cudnn/linear_attention/frost/common/residual.py
+  s_c8ca3850914950::t_495907818e1845 8-9,41-44
+python/cudnn/linear_attention/frost/kernel/gdn_bprop_f16.py
+  s_c8ca3850914950::t_223de2068bd1bf 133,151,2382
+docs/operations/determinism.md
+  s_c8ca3850914950::t_8bfad94fe2b335 61
+test/python/linear_attention/frost/test_gdn_frost_fp32_residual.py
+  s_c8ca3850914950::t_0bfab078a3e3cd 1-73,76-80,82-89,91-93
+  s_c8ca3850914950::t_8d658321ea8cec 74
+  s_c8ca3850914950::t_ebc8251ec50489 81,90
+  s_c8ca3850914950::t_14a59612744ebf 75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "236b0b9d4792e80e5fed2bba84ed4eae35c2a29a",
+  "prompts": {},
+  "sessions": {
+    "s_c8ca3850914950": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1ecb8-f8db-7e71-ae11-2bd717f9e603",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": null
+    }
+  }
+}
