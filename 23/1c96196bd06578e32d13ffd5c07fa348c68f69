@@ -1,0 +1,28 @@
+test/python/linear_attention/hopper/test_kda_summary_scan_sm90.py
+  s_3adb794d7d5863::t_1ce73f359b0927 159-209,211,213-232
+  s_3adb794d7d5863::t_fc0298fceb03f4 210,212
+python/cudnn/linear_attention/ops/kda.py
+  s_3adb794d7d5863::t_6c460fafae740e 3022-3024,3026,3032-3033,3035-3060,3062
+  s_3adb794d7d5863::t_cf1a403e35dbe4 2564-2617,2726-2784
+  s_3adb794d7d5863::t_90dc2c3ad75ec6 2785-2786
+test/python/linear_attention/hopper/test_kda_summary_sm90.py
+  s_3adb794d7d5863::t_3e11aad626c8e9 359-360
+docs/operations/LinearAttention.md
+  s_3adb794d7d5863::t_9c6bab2be2d696 92-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "231c96196bd06578e32d13ffd5c07fa348c68f69",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
