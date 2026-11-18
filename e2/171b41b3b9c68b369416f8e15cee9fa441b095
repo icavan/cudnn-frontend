@@ -1,0 +1,35 @@
+python/cudnn/linear_attention/hopper/cuda_kernels/kda_fused_sm90.cu
+  s_3adb794d7d5863::t_ac1a4c2797e280 435,437-440,489-492
+  s_3adb794d7d5863::t_7331eb7c011db3 389-395,436,452-453,477,535,540
+test/python/linear_attention/hopper/test_kda_sm90_cuda.py
+  s_3adb794d7d5863::t_fc5708edf8fe26 316-324,332-333,335-401
+  s_3adb794d7d5863::t_8201b4d4ee0d1c 325-331,334
+  s_3adb794d7d5863::t_d1280bc2c233cd 315
+docs/operations/LinearAttention.md
+  s_3adb794d7d5863::t_b60a54a5f2431d 23-24,49
+python/cudnn/linear_attention/hopper/cuda_engine.py
+  s_3adb794d7d5863::t_5cccf164652beb 108-109
+  s_3adb794d7d5863::t_7331eb7c011db3 105,111,228,484-500
+python/cudnn/linear_attention/ops/kda.py
+  s_3adb794d7d5863::t_7331eb7c011db3 84,125,251,287-288,416-422,424-425,512,552,1531,1652-1656,1671-1690,1692-1693
+  s_3adb794d7d5863::t_ac1a4c2797e280 423,1691
+python/cudnn/linear_attention/hopper/cuda_host.py
+  s_3adb794d7d5863::t_7331eb7c011db3 54,62-67,95-96,138,148-152
+  s_3adb794d7d5863::t_ac1a4c2797e280 100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "e2171b41b3b9c68b369416f8e15cee9fa441b095",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
