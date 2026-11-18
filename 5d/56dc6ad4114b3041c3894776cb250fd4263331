@@ -1,0 +1,21 @@
+python/cudnn/deepseek_sparse_attention/indexer_forward/_compressed_top_k_sm90.py
+  s_3adb794d7d5863::t_8388e42551207f 20-21,274-276
+python/cudnn/deepseek_sparse_attention/indexer_forward/prepared.py
+  s_3adb794d7d5863::t_8388e42551207f 25,267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "5d56dc6ad4114b3041c3894776cb250fd4263331",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
