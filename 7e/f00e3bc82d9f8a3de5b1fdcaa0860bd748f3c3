@@ -1,0 +1,54 @@
+python/cudnn/linear_attention/hopper/summary_engine.py
+  s_d4826b35da75c5::t_85e149e94fe089 109
+  s_d4826b35da75c5::t_5cb4c5c2ca6847 54
+  s_d4826b35da75c5::t_87897e146d6f0b 156
+  s_d4826b35da75c5::t_b4cab3beed5e0c 6-11,176,179
+benchmark/linear_attention/benchmark_sm90_summary.py
+  s_d4826b35da75c5::t_e0b8d5a5713b6b 118-127
+  s_d4826b35da75c5::t_12976e64c8cdce 1-117,128-158
+docs/operations/determinism.md
+  s_d4826b35da75c5::t_60b3b129dda4fc 304-307
+test/python/linear_attention/hopper/test_kda_summary_sm90.py
+  s_d4826b35da75c5::t_f12a07c5e81e1c 407,422-423
+  s_d4826b35da75c5::t_18631a733eb27b 56,68,366-406,408-421,424-431,433-446,450-457
+  s_d4826b35da75c5::t_c809c479a9a6f3 458-490
+  s_d4826b35da75c5::t_aa315f98ebfea1 447-449
+  s_d4826b35da75c5::t_85e149e94fe089 432
+python/cudnn/AGENTS.md
+  s_d4826b35da75c5::t_60b3b129dda4fc 1443-1447
+python/cudnn/linear_attention/hopper/cuda_kernels/kda_summary_sm90.cu
+  s_d4826b35da75c5::t_99ac6c37233d2e 6-9,29,43,67-68,89,91-92
+  s_d4826b35da75c5::t_85e149e94fe089 34-35,56-57,105,109
+  s_d4826b35da75c5::t_590687beb0a7b7 58-60
+  s_d4826b35da75c5::t_c4e9409bbc7726 30-33,37,42,48,50-55,61-66,69-72,74-80,82-83,85-88,97,99
+test/python/determinism_goldens/README.md
+  s_d4826b35da75c5::t_db728731b82259 659-684
+  s_d4826b35da75c5::t_60b3b129dda4fc 632-658,685-737
+  s_3adb794d7d5863::t_48fdf2765f470b 631
+python/cudnn/linear_attention/ops/kda.py
+  s_d4826b35da75c5::t_5cb4c5c2ca6847 2388-2391
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "7ef00e3bc82d9f8a3de5b1fdcaa0860bd748f3c3",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    },
+    "s_d4826b35da75c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a187dd-d76f-7323-b91d-cb37785b22d1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
