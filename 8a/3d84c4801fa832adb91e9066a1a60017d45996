@@ -1,0 +1,22 @@
+docs/operations/linear_attention/kda_shared_backward_context_design.md
+  s_3adb794d7d5863::t_86499ab2a4a0f2 1-46,51-92,94-207,210-255
+  s_3adb794d7d5863::t_1645e57934390a 47-50,93,208-209
+docs/operations/LinearAttention.md
+  s_3adb794d7d5863::t_70933a9da4a9a2 115-118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "8a3d84c4801fa832adb91e9066a1a60017d45996",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": null
+    }
+  }
+}
