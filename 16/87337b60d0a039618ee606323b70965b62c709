@@ -1,0 +1,35 @@
+test/python/linear_attention/hopper/test_kda_summary_scan_sm90.py
+  s_3adb794d7d5863::t_b4dd9e77ca6418 37-78
+  s_3adb794d7d5863::t_0fe7b1faecaf96 79-80
+docs/operations/determinism.md
+  s_3adb794d7d5863::t_b51717397c9a22 74,313-320,325-326
+docs/operations/LinearAttention.md
+  s_3adb794d7d5863::t_b51717397c9a22 88-92,96-98
+python/cudnn/linear_attention/ops/kda.py
+  s_3adb794d7d5863::t_b51717397c9a22 2472-2476,2479-2484,2493-2494
+test/python/determinism_goldens/README.md
+  s_3adb794d7d5863::t_fb8bbf4e8fd3db 8498-8507
+python/cudnn/engines/manifest.py
+  s_3adb794d7d5863::t_761024f0e2c84d 251
+test/python/linear_attention/test_kda_heuristics.py
+  s_3adb794d7d5863::t_0b1145233d2bd6 1-60
+python/cudnn/linear_attention/kda_heuristics.py
+  s_3adb794d7d5863::t_761024f0e2c84d 41,58,66-75,86
+  s_3adb794d7d5863::t_ef32183caefbf6 9-12,34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "1687337b60d0a039618ee606323b70965b62c709",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
