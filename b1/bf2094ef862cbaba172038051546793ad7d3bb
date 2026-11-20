@@ -1,0 +1,19 @@
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h16.py
+  s_3adb794d7d5863::t_bd7464ab18e1e7 9-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "b1bf2094ef862cbaba172038051546793ad7d3bb",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
