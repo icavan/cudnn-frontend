@@ -1,0 +1,33 @@
+python/cudnn/linear_attention/frost/kernel/gdn2_summary_f16.py
+  s_3adb794d7d5863::t_ce3d8842bf86a5 949-951
+python/cudnn/linear_attention/frost/kernel/gdn2_bprop_f16.py
+  s_3adb794d7d5863::t_ce3d8842bf86a5 1842,1882
+python/cudnn/AGENTS.md
+  s_3adb794d7d5863::t_b0e4376f6cda41 958-963
+python/cudnn/linear_attention/frost/kernel/gdn2_prefill_f16.py
+  s_3adb794d7d5863::t_ce3d8842bf86a5 1212-1214
+test/python/linear_attention/test_la.py
+  s_3adb794d7d5863::t_b0e4376f6cda41 1111-1120
+python/cudnn/linear_attention/frost/kernel/gdn2_prep_f16.py
+  s_3adb794d7d5863::t_ce3d8842bf86a5 336-338
+python/cudnn/linear_attention/frost/kernel/gdn2_recompute_f16.py
+  s_3adb794d7d5863::t_ce3d8842bf86a5 972-974
+python/cudnn/linear_attention/frost/kernel/kda_prep_f16.py
+  s_3adb794d7d5863::t_ce3d8842bf86a5 374-376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "f8e20a050603405e7679010c791f263a03f899c0",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
