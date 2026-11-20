@@ -1,0 +1,19 @@
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_indexer_top_k.py
+  s_f0f06e5902c753::t_fe6bb96b183919 1107-1120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "36a6e763690584cad7a8a816a399014055a8c492",
+  "prompts": {},
+  "sessions": {
+    "s_f0f06e5902c753": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f7a8-8a15-7b33-a496-9eb23597fa8c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
