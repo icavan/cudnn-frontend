@@ -1,0 +1,21 @@
+benchmark/analyze_nvfp4_fc1_ring_trace.py
+  s_9da7f6d7901560::t_4ce00e668f00f1 1-69
+docs/operations/moe_ep.md
+  s_9da7f6d7901560::t_24d88ffea3cb3b 777-825
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "74a935dafd55c80f3b20e8335b4809a2c280b396",
+  "prompts": {},
+  "sessions": {
+    "s_9da7f6d7901560": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2062d-4435-7940-aa9c-fd9ff28971ae",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
