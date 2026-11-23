@@ -1,0 +1,57 @@
+benchmark/bench_deepgemm_bf16_moe_ep.py
+  s_9da7f6d7901560::t_e1f33e7ed06646 1-210
+benchmark/bench_nvfp4_moe_ep.py
+  s_9da7f6d7901560::t_d706baf3e39d00 1-194
+docs/operations/moe_ep.md
+  s_9da7f6d7901560::t_608822b3b80228 673-834,837-838,873
+python/cudnn/__init__.py
+  s_9da7f6d7901560::t_7215786813cd20 346-347,421-422
+python/cudnn/gemm/cutedsl/dense/amax/dense_blockscaled_gemm_persistent_amax.py
+  s_9da7f6d7901560::t_ee6cb1062d6e92 3,354,577,614,858-861,866,1333-1336,1338-1342
+python/cudnn/moe_ep/__init__.py
+  s_9da7f6d7901560::t_088867b0d6075a 33-34,66-67
+python/cudnn/moe_ep/_backend.py
+  s_9da7f6d7901560::t_74f525d6296065 19,47-49
+python/cudnn/moe_ep/_config.py
+  s_9da7f6d7901560::t_65e8781505c11c 101-105,108-113,269
+python/cudnn/moe_ep/_nvfp4.py
+  s_9da7f6d7901560::t_9cb236c90f1ca0 1-132
+python/cudnn/moe_ep/_nvfp4_pack.py
+  s_9da7f6d7901560::t_ceaa3f0f36b65a 1-200
+python/cudnn/moe_ep/_nvfp4_peer.py
+  s_9da7f6d7901560::t_070d587679b9ed 1-185
+python/cudnn/moe_ep/_nvfp4_schedule.py
+  s_9da7f6d7901560::t_1d5c970c9ec7ac 1-145
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_9da7f6d7901560::t_7f99775149a27e 1-483
+python/cudnn/moe_ep/_nvfp4_wgrad.py
+  s_9da7f6d7901560::t_b87ea7ca88b760 1-112
+python/cudnn/moe_ep/_types.py
+  s_9da7f6d7901560::t_2ebc6f15048b6c 8,346-436,447-450,465-466,473-478,499,523-524
+python/cudnn/moe_ep/api.py
+  s_9da7f6d7901560::t_93a4a712a7c1fa 46-47,183-184,1172-1177,1179-1188,1190-1202,1282,1291-1293,1370-1371,1377-1380,1391-1399,1506-1514,1530-1531
+test/python/moe_ep/nvfp4_distributed_worker.py
+  s_9da7f6d7901560::t_2bd2d20b6ebc9d 1-122
+test/python/moe_ep/test_moe_ep_backward.py
+  s_9da7f6d7901560::t_d4c16c11e98e38 477-480,491-492
+test/python/moe_ep/test_nvfp4_training.py
+  s_9da7f6d7901560::t_0510d09dce2e27 1-246
+test/python/moe_ep/test_nvfp4_trtllm.py
+  s_9da7f6d7901560::t_91508cdf9f89cc 1-249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "2a77eb6a22bd264a8d73eefdec7c27ca06571b95",
+  "prompts": {},
+  "sessions": {
+    "s_9da7f6d7901560": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2062d-4435-7940-aa9c-fd9ff28971ae",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
