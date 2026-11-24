@@ -1,0 +1,43 @@
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_mega_moe_kernel.py
+  s_9da7f6d7901560::t_754135f0fc0ff9 181,320-321,333-341,770,1140,1157
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_mainloop.py
+  s_9da7f6d7901560::t_754135f0fc0ff9 107,1336-1337,1370-1374
+  s_9da7f6d7901560::t_d7a1639a03e79e 1332-1333
+benchmark/bench_nvfp4_native_fc1_ring.py
+  s_9da7f6d7901560::t_ef7e9ceb50ebb2 11,27-35,152,156,184-185,187-188,198,212,230-231
+  s_9da7f6d7901560::t_51c1181dc5be7b 1-10,12-26,36-151,153-155,157-183,186,189-197,199-211,213-229,232-234
+benchmark/bench_nvfp4_moe_ep.py
+  s_9da7f6d7901560::t_d7a1639a03e79e 115-120,145
+python/cudnn/moe_ep/_nvfp4_fused.py
+  s_9da7f6d7901560::t_cbfa72c9a7b95c 75
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_9da7f6d7901560::t_cbfa72c9a7b95c 185
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_extension.py
+  s_9da7f6d7901560::t_754135f0fc0ff9 127,133-134
+python/cudnn/moe_ep/_config.py
+  s_9da7f6d7901560::t_cbfa72c9a7b95c 115-116,121-122
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/token_comm.py
+  s_9da7f6d7901560::t_d7a1639a03e79e 2725-2726,2738-2739
+  s_9da7f6d7901560::t_754135f0fc0ff9 22,1408-1410,1652-1659,1988,1997,2187,2195,2723-2724,2727-2737,2740,2813,2824-2825,2841-2845
+docs/operations/moe_ep.md
+  s_9da7f6d7901560::t_a9ae6a18ef4442 745,802-853
+  s_9da7f6d7901560::t_21fc3053e4091d 854
+test/python/moe_ep/test_nvfp4_training.py
+  s_9da7f6d7901560::t_1d82056162617e 356-357,362,371
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "02a0faf5e462e7d148e7be32a57d04e939c56493",
+  "prompts": {},
+  "sessions": {
+    "s_9da7f6d7901560": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2062d-4435-7940-aa9c-fd9ff28971ae",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
