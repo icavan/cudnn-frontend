@@ -319,8 +319,13 @@ def oracle(x, dy, ids, p, master1, master2, dx_norm, a_norm, w1_norm, w2_norm, p
                 sig = sigmoid_ref(gc)
                 s = (uc * gc) * sig
             prob = pad(p[t, k, None])
-            ap = reference_pack(prob * s, a_norm[expert])
-            y = ap[2] @ q(master2[expert], w2_norm).T
+            raw_ap = reference_pack(prob * s, a_norm[expert], raw=True)
+            ap = (*raw_ap[:2], (raw_ap[2].double() / a_norm[expert].double()).float())
+            # TRT-LLM restores checkpoint alpha after raw FP32 MMA. Dividing
+            # A first changes rounding for non-power-of-two expert scales and
+            # can flip the final BF16 result despite identical FP4 operands.
+            raw_w2 = reference_pack(master2[expert], w2_norm, raw=True)[2]
+            y = (raw_ap[2] @ raw_w2.T) * (1 / (w2_norm * a_norm[expert]))
             route_y[t, k] = y[: len(t)].bfloat16().float()
             yt = pad(dy[t])
             da = backward_gemm(reference_pack(yt, path.dy_norm, raw=True)[2], reference_pack(master2[expert].T, 2.0, raw=True)[2], path.dy_norm * 2.0)
@@ -365,15 +370,15 @@ def buffers(req, cls, device):
     return cls(**{f.name: torch.empty(req[f.name][0], device=device, dtype=req[f.name][2]) for f in fields(cls)})
 
 
-def fixture(e, h, i, device):
-    gen = torch.Generator(device=device).manual_seed(123)
+def fixture(e, h, i, device, *, expert_offset=0):
+    gen = torch.Generator(device=device).manual_seed(123 + expert_offset)
     w1, w2 = [torch.randn(shape, generator=gen, device=device) / 8 for shape in ((e, 2 * i, h), (e, h, i))]
 
     def weight(value, norm):
         data, sf, _ = reference_pack(value, norm)
         return BlockScaledTensor(data, sf, MoeFormat.NVFP4, tuple(value.shape))
 
-    norms = torch.arange(1, e + 1, device=device, dtype=torch.float32) * 2
+    norms = torch.arange(expert_offset + 1, expert_offset + e + 1, device=device, dtype=torch.float32) * 2
     one = torch.ones(e, device=device)
     fw = MoeEpNvfp4ForwardWeights(weight(w1, 8), weight(w2, 4), one.new_tensor(4.0), norms, one / 32, 1 / (4 * norms))
     bw = MoeEpNvfp4BackwardWeights.from_master(w1, w2, w1_norm=4.0, w2_norm=2.0)
@@ -958,14 +963,31 @@ def test_bounded_scheduler_visits_each_live_tile_once():
     seen = torch.zeros(capacity * 256, dtype=torch.int32, device=device)
     bad_padding = torch.zeros((), dtype=torch.int32, device=device)
     indices = torch.arange(window * 256, device=device)
+    # The conditional body runs on a driver-owned stream. Allocations in this
+    # fake consumer would leave allocator entries tied to that stream after
+    # conditions.close(), poisoning a later empty_cache()/graph capture.
+    absolute, expected, safe = (torch.empty_like(indices) for _ in range(3))
+    live_mask, mismatch = (torch.empty_like(indices, dtype=torch.bool) for _ in range(2))
+    updates = torch.empty_like(indices, dtype=torch.int32)
+    zero_indices = torch.zeros_like(indices)
+    invalid_indices = torch.full_like(indices, -1)
+    base, limit = (torch.empty((), device=device, dtype=torch.int64) for _ in range(2))
 
     class Recorder:
         def run(self, state, record, divisors, banks, overlap, owners, width):
-            actual = record.route_slots[: width * 256]
-            absolute = state.run_base * 256 + indices[: width * 256]
-            live = absolute < state.live_tiles * 256
-            bad_padding.add_((actual != torch.where(live, absolute, -1)).any().int())
-            seen.scatter_add_(0, actual.clamp_min(0), live.int())
+            rows = slice(0, width * 256)
+            actual = record.route_slots[rows]
+            torch.mul(state.run_base, 256, out=base)
+            torch.mul(state.live_tiles, 256, out=limit)
+            torch.add(base, indices[rows], out=absolute[rows])
+            torch.lt(absolute[rows], limit, out=live_mask[rows])
+            torch.where(live_mask[rows], absolute[rows], invalid_indices[rows], out=expected[rows])
+            torch.ne(actual, expected[rows], out=mismatch[rows])
+            updates[rows].copy_(mismatch[rows])
+            bad_padding.view(1).scatter_add_(0, zero_indices[rows], updates[rows])
+            torch.clamp(actual, min=0, max=seen.numel() - 1, out=safe[rows])
+            updates[rows].copy_(live_mask[rows])
+            seen.scatter_add_(0, safe[rows], updates[rows])
 
     conditions = RouteConditions(device)
     state = SimpleNamespace(
@@ -991,7 +1013,9 @@ def test_bounded_scheduler_visits_each_live_tile_once():
     try:
         with owned_graph() as graph:
             with torch.cuda.graph(graph):
+                allocations = torch.cuda.memory_stats()["allocation.all.allocated"]
                 Nvfp4Training._live_windows(state, (), True)
+                assert torch.cuda.memory_stats()["allocation.all.allocated"] == allocations
             for live in (32, 33, 64, 65, 96, 97, 128):
                 bounds[1].fill_(live)
                 seen.zero_()
@@ -1003,6 +1027,9 @@ def test_bounded_scheduler_visits_each_live_tile_once():
                 assert bad_padding.item() == 0
     finally:
         conditions.close()
+    # Exercise the next caller's allocator cleanup while this test still owns
+    # the failure, rather than letting it surface in an unrelated graph test.
+    torch.cuda.empty_cache()
 
 
 @pytest.mark.parametrize(

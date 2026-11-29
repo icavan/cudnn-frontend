@@ -1006,9 +1006,31 @@ The context manager also synchronizes the whole device on entry. Explicit
 `capture_begin` / `capture_end` on the chosen stream can avoid that host wait;
 order setup with `capture_stream.wait_stream(producer)` before beginning capture.
 
+Scheduler test doubles must honor the production body's no-allocation contract.
+Allocating PyTorch temporaries inside a driver-owned conditional stream leaves
+cached allocator entries associated with that stream after it is destroyed;
+a later `empty_cache()` can then fail with an invalid/destroyed-context error.
+Preallocate the recorder's scratch and check both capture allocation counts and
+cache cleanup after closing the graph/stream. The bounded NVFP4 scheduler test
+is the regression; its original allocating recorder reproduces the failure.
+
 Hashing a vendor checkout's Python sources does not validate cached bytecode.
 Pinned implementation comparisons must stage only verified source files into a
 fresh directory, revalidate the staged bytes, and import that isolated package.
+
+MoE mapping regressions need distinguishable tokens and global experts. Repeating
+one input/probability row can hide row permutations; repeating one rank's local
+weight bank in the oracle can hide wrong-peer expert selection. The pinned
+NVFP4 forward sample uses 257 distinct input rows, changing top-k slots and
+probabilities, and compares vendor/FE rows through original token/slot metadata
+because their router order and padding differ. The EP8 worker gives ranks
+different weight banks and checkpoint scales and gathers the actual banks for
+its independent oracle. Preserve these distinctions when shrinking a fixture.
+The oracle must also preserve checkpoint scale placement: TRT-LLM applies
+`fc2_alpha` after the raw FP32 GEMM. Dividing decoded A before the GEMM is not
+equivalent at FP32/BF16 rounding boundaries for non-power-of-two expert scales.
+The distinct-expert EP8 regression exposes this even with byte-identical FP4
+operands; fix the reference arithmetic, not the output tolerance.
 
 An independent vendor GEMM is not a bitwise oracle for a long FP32 reduction:
 its accumulation tree can differ. Preserve byte equality for serial versus

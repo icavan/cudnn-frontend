@@ -827,9 +827,21 @@ torchrun --standalone --nproc-per-node=8 test/python/moe_ep/nvfp4_distributed_wo
 ```
 
 The single-device numerical tests are in `test/python/moe_ep/test_nvfp4_training.py`
-and `test_nvfp4_trtllm.py`. Both frozen forward fixtures run with FE alone.
+and `test_nvfp4_trtllm.py`. The frozen quantization and forward fixtures run with FE alone.
 To repeat the live MegaMoE comparison, set `TRTLLM_MEGAMOE_KERNELS` to
 `tensorrt_llm/_torch/moe/kernels` in the pinned checkout.
+The routed forward fixture has 257 distinct input rows, changing top-k slots,
+probabilities including zero and one, and four distinct expert scales. Its
+257-route expert crosses the 256-row FE tile boundary. The comparison decodes
+TRT-LLM's original token/slot metadata instead of assuming identical router order
+or padding. To regenerate the fixture from verified vendor source on a GPU:
+
+```bash
+python test/python/moe_ep/test_nvfp4_trtllm.py "$TRTLLM_MEGAMOE_KERNELS" 0 test/python/moe_ep/data/trtllm_933366a_nvfp4_routed.npz
+```
+
+The EP8 worker uses different local weight banks and checkpoint scales on each
+rank; its independent reference gathers those actual banks in global expert order.
 
 ### Benchmark methodology and validation
 

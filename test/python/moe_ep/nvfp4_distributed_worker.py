@@ -120,7 +120,17 @@ def main():
     req = op.prepare_training(device=device)
     rec = buffers(req, MoeEpTrainingForwardOutputs, device)
     out = buffers(req, MoeEpTrainingBackwardOutputs, device)
-    fw, bw, w1, w2 = fixture(local_experts, h, i, device)
+    fw, bw, w1, w2 = fixture(local_experts, h, i, device, expert_offset=rank * local_experts)
+
+    def gather_experts(local):
+        global_value = local.new_empty((experts, *local.shape[1:]))
+        dist.all_gather_into_tensor(global_value, local, group=dist.group.WORLD)
+        return global_value
+
+    # Distinct rank-local banks and scales expose wrong peer/expert selection.
+    # The oracle consumes the actual global banks, never a repeated local bank.
+    global_w1, global_w2 = gather_experts(w1), gather_experts(w2)
+    global_norms = gather_experts(fw.fc1_norm_const)
     gen = torch.Generator(device=device).manual_seed(523)
     tmp = [torch.randn((8 * t, h), generator=gen, device=device, dtype=torch.bfloat16) for _ in range(2)]
     src = slice(rank * t, (rank + 1) * t)
@@ -209,10 +219,10 @@ def main():
                 tmp[1],
                 ids,
                 prob,
-                w1.repeat(8, 1, 1),
-                w2.repeat(8, 1, 1),
+                global_w1,
+                global_w2,
                 4.0,
-                fw.fc1_norm_const.repeat(8),
+                global_norms,
                 8.0,
                 4.0,
                 path,

@@ -63,10 +63,11 @@ def test_pinned_bf16_input_quantization():
 
 
 @pytest.mark.usefixtures("nvfp4_gpu")
-def test_frozen_blackwell_forward():
+@pytest.mark.parametrize("sample", ["trtllm_933366a_nvfp4.npz", "trtllm_933366a_nvfp4_routed.npz"])
+def test_frozen_blackwell_forward(sample):
     """Replay the operands and workspace outputs of the pinned TRT-LLM device kernel."""
     device = torch.device("cuda", torch.cuda.current_device())
-    with np.load(Path(__file__).with_name("data") / "trtllm_933366a_nvfp4.npz", allow_pickle=False) as frozen:
+    with np.load(Path(__file__).with_name("data") / sample, allow_pickle=False) as frozen:
         tensors = {key: torch.from_numpy(frozen[key]).to(device) for key in frozen.files}
     fw = MoeEpNvfp4ForwardWeights.from_trtllm(SimpleNamespace(**tensors), tensors["input_norm"], input_channel_scale=None)
     x = tensors["x"].view(torch.bfloat16)
@@ -83,12 +84,16 @@ def test_frozen_blackwell_forward():
     rec = buffers(op.prepare_training(device=device), MoeEpTrainingForwardOutputs, device)
     y = op.training_forward(x, ids, p, weights=fw, out=rec)
     assert_combined_output(y, tensors["y"].view(torch.bfloat16))
-    for expert in range(e):
-        rows = slice(expert * 256, expert * 256 + t)
-        assert torch.equal(rec.fc1_a[rows], tensors["input_payload"])
-        assert torch.equal(rec.fc1_sfa[rows].view(torch.uint8), tensors["input_sf"])
-        assert torch.equal(rec.saved_a[rows], tensors["a_payload"][expert].expand(t, -1))
-        assert torch.equal(rec.saved_sfa[rows].view(torch.uint8), tensors["a_sf"][expert].expand(t, -1))
+    valid = rec.route_slots >= 0
+    slots = rec.route_slots[valid]
+    assert torch.equal(slots.sort().values, torch.arange(ids.numel(), device=device))
+    tokens, topks = slots // ids.shape[1], slots % ids.shape[1]
+    assert torch.equal(rec.fc1_a[valid], tensors["input_payload"][tokens])
+    assert torch.equal(rec.fc1_sfa[valid].view(torch.uint8), tensors["input_sf"][tokens])
+    for name, saved in (("a_payload", rec.saved_a), ("a_sf", rec.saved_sfa)):
+        expected = tensors[name]
+        expected = expected[ids[tokens, topks].long()] if expected.ndim == 2 else expected[tokens, topks]
+        assert torch.equal(saved[valid].view(torch.uint8), expected)
     for slot in range(ids.shape[1]):
         isolated = torch.zeros_like(p)
         isolated[:, slot] = p[:, slot]
@@ -102,14 +107,10 @@ def test_pinned_blackwell_forward():
     root = os.environ.get("TRTLLM_MEGAMOE_KERNELS")
     if not root:
         pytest.skip("set TRTLLM_MEGAMOE_KERNELS for the optional pinned forward comparison")
-    package = validate_pinned_sources(root)
-    # An already imported cutedsl_megamoe can defeat sys.path changes. Isolate
-    # both its Python modules and compiled DSL objects from the pytest process.
-    # Copy verified source only: existing timestamp-valid .pyc files must not
-    # silently substitute a different implementation in the child interpreter.
-    with tempfile.TemporaryDirectory(prefix="nvfp4-trtllm-") as staging:
-        stage_pinned_sources(package, staging)
-        subprocess.run([sys.executable, str(Path(__file__).resolve()), staging, str(torch.cuda.current_device())], check=True)
+    validate_pinned_sources(root)
+    # Isolate modules and compiled DSL objects from the pytest process. The
+    # child stages verified .py files, also for explicit fixture regeneration.
+    subprocess.run([sys.executable, str(Path(__file__).resolve()), root, str(torch.cuda.current_device())], check=True)
 
 
 def stage_pinned_sources(package, destination):
@@ -132,7 +133,7 @@ def validate_pinned_sources(root):
     return package
 
 
-def _run_pinned_blackwell_forward(root, device_index):
+def _run_pinned_blackwell_forward(root, device_index, freeze_path=None):
     torch.cuda.set_device(device_index)
     package = validate_pinned_sources(root)
     sys.path.insert(0, str(package.parent))
@@ -146,7 +147,7 @@ def _run_pinned_blackwell_forward(root, device_index):
     from cutedsl_megamoe.communication.nvlink_domain.symmetric_buffer import SymmetricBufferHost
     from cutedsl_megamoe.kernel_src.blackwell.inference.mega.block_scaled_swap_ab_mega_moe_kernel import BlockScaledSwapAbMegaMoeKernel
 
-    e, h, i, t, k = 2, 256, 256, 16, 2
+    e, h, i, t, k = 4, 256, 256, 257, 2
     device = torch.device("cuda", torch.cuda.current_device())
     fw, _, _, _ = fixture(e, h, i, device)
 
@@ -161,9 +162,9 @@ def _run_pinned_blackwell_forward(root, device_index):
     fw = MoeEpNvfp4ForwardWeights.from_trtllm(
         SimpleNamespace(
             fc1_weight=w1,
-            fc1_weight_sf=sf1,
+            fc1_weight_sf=sf1.view(torch.uint8),
             fc2_weight=w2,
-            fc2_weight_sf=sf2,
+            fc2_weight_sf=sf2.view(torch.uint8),
             fc31_alpha=fw.fc31_alpha,
             fc2_alpha=fw.fc2_alpha,
             fc1_norm_const=fw.fc1_norm_const,
@@ -180,9 +181,13 @@ def _run_pinned_blackwell_forward(root, device_index):
         )
     )
     rec = buffers(op.prepare_training(device=device), MoeEpTrainingForwardOutputs, device)
-    x = torch.linspace(-1.5, 1.5, h, device=device).to(torch.bfloat16).repeat(t, 1)
-    ids = torch.arange(e, device=device, dtype=torch.int32).repeat(t, 1)
-    p = torch.tensor([0.375, 0.75], device=device).repeat(t, 1)
+    # CPU input draws keep token identities independent of GPU SM count.
+    generator = torch.Generator().manual_seed(1701)
+    x = (torch.randint(-24, 25, (t, h), generator=generator).float() / 16).to(device=device, dtype=torch.bfloat16)
+    row = torch.arange(t, device=device)
+    ids = torch.stack((torch.zeros_like(row), 1 + row % (e - 1)), dim=1).int()
+    ids[1::2] = ids[1::2].flip(1)
+    p = (((row[:, None] * 7 + torch.arange(k, device=device) * 3) % 17).float() / 16).contiguous()
     y = op.training_forward(x, ids, p, weights=fw, out=rec)
     xp, sfx, _ = reference_pack(x, fw.input_norm)
     if hasattr(torch.ops.trtllm, "fp4_quantize"):
@@ -267,18 +272,57 @@ def _run_pinned_blackwell_forward(root, device_index):
     partial = region(shared, kernel.token_comm.pre_reduced_activation_region, torch.bfloat16).reshape(t, k, h)
     output = region(local, kernel.fc1_output_region, torch.uint8).view(-1, i // 2)
     sfout = region(local, kernel.fc1_output_sf_region, torch.uint8)
-    # The router pads each expert separately. Rows in this fixture are identical within an expert.
+    blocked = sfout.view(-1, (i // 16) // 4, 32, 4, 4).permute(0, 3, 2, 1, 4).reshape(-1, i // 16)
+    metadata = region(shared, "nvlink.token_comm.token_src_metadata", torch.int64)
+    bases = region(local, "nvlink.token_comm.pool_expert_base", torch.int32)
+    route_a = torch.empty((t * k, i // 2), device=device, dtype=torch.uint8)
+    route_sf = torch.empty((t * k, i // 16), device=device, dtype=torch.uint8)
+    seen = torch.zeros(t * k, device=device, dtype=torch.int32)
+    # TRT's router can choose a different row order and pads to 128, while FE
+    # pads to 256. Compare by the published original token/slot, never row order.
     for ex in range(e):
-        row = ex * 256
-        assert torch.equal(xp, rec.fc1_a[row : row + t])
-        assert torch.equal(sfx.view(torch.uint8), rec.fc1_sfa[row : row + t].view(torch.uint8))
-        assert torch.equal(output[ex * 128 : ex * 128 + t], rec.saved_a[row : row + t])
-        blocked = sfout.view(-1, (i // 16) // 4, 32, 4, 4).permute(0, 3, 2, 1, 4).reshape(-1, i // 16)
-        assert torch.equal(blocked[ex * 128 : ex * 128 + t], rec.saved_sfa[row : row + t].view(torch.uint8))
-        dense_a = unpack_ref(rec.saved_a[row : row + t], rec.saved_sfa[row : row + t])
+        start, count = int(bases[ex]), int((ids == ex).sum())
+        native = slice(start, start + count)
+        packed = metadata[native]
+        tokens, topks = packed & 0xFFFF, (packed >> 16) & 0xFF
+        assert torch.all(((packed >> 24) & 0xFF) == 0)
+        assert torch.all(ids[tokens, topks] == ex)
+        slots = tokens * k + topks
+        seen.scatter_add_(0, slots, torch.ones_like(slots, dtype=seen.dtype))
+        route_a[slots], route_sf[slots] = output[native], blocked[native]
+        dense_a = unpack_ref(output[native], blocked[native].view(torch.float8_e4m3fn))
         dense_w = unpack_ref(fw.fc2.data[ex], fw.fc2.scale[ex])
-        torch.testing.assert_close(partial[:, ex], ((dense_a @ dense_w.T) * fw.fc2_alpha[ex]).bfloat16(), rtol=0.01, atol=0.005)
+        torch.testing.assert_close(partial[tokens, topks], ((dense_a @ dense_w.T) * fw.fc2_alpha[ex]).bfloat16(), rtol=0.01, atol=0.005)
+    assert torch.all(seen == 1)
+    valid = rec.route_slots >= 0
+    slots = rec.route_slots[valid]
+    assert torch.equal(slots.sort().values, torch.arange(ids.numel(), device=device))
+    assert torch.equal(xp[slots // k], rec.fc1_a[valid])
+    assert torch.equal(sfx.view(torch.uint8)[slots // k], rec.fc1_sfa[valid].view(torch.uint8))
+    assert torch.equal(route_a[slots], rec.saved_a[valid])
+    assert torch.equal(route_sf[slots], rec.saved_sfa[valid].view(torch.uint8))
     assert_combined_output(y, target)
+    if freeze_path is not None:
+        values = dict(
+            fc1_weight=w1,
+            fc1_weight_sf=sf1.view(torch.uint8),
+            fc2_weight=w2,
+            fc2_weight_sf=sf2.view(torch.uint8),
+            fc31_alpha=fw.fc31_alpha,
+            fc2_alpha=fw.fc2_alpha,
+            fc1_norm_const=fw.fc1_norm_const,
+            input_norm=fw.input_norm,
+            x=x.view(torch.uint16),
+            ids=ids,
+            p=p,
+            input_payload=xp,
+            input_sf=sfx.view(torch.uint8),
+            a_payload=route_a.view(t, k, -1),
+            a_sf=route_sf.view(t, k, -1),
+            route_y=partial.view(torch.uint16),
+            y=target.view(torch.uint16),
+        )
+        np.savez_compressed(freeze_path, **{name: value.cpu().numpy() for name, value in values.items()})
     op.close()
     # Include dependencies loaded lazily by compilation, including epilogues.
     for name, module in tuple(sys.modules.items()):
@@ -318,4 +362,9 @@ def test_pinned_source_validation_rejects_changed_dependency(tmp_path, monkeypat
 
 
 if __name__ == "__main__":
-    _run_pinned_blackwell_forward(sys.argv[1], int(sys.argv[2]))
+    # Timestamp-valid .pyc files must never substitute an unverified vendor
+    # implementation, whether running pytest or regenerating a frozen sample.
+    package = validate_pinned_sources(sys.argv[1])
+    with tempfile.TemporaryDirectory(prefix="nvfp4-trtllm-") as staging:
+        stage_pinned_sources(package, staging)
+        _run_pinned_blackwell_forward(staging, int(sys.argv[2]), sys.argv[3] if len(sys.argv) == 4 else None)
