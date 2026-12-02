@@ -1,0 +1,50 @@
+python/cudnn/sdpa/fwd/kernels/sm90/f16_three_wg/contract.py
+  s_7aed628fb58f91::t_9f7582a4faaa7b 35
+test/python/sdpa/frost/test_sdpa_fwd_thd_sm90_offsets.py
+  s_7aed628fb58f91::t_45828f318bfffb 71-72,84,98-99,102,104,110,132-134,141,147-149,155-156,160
+  s_7aed628fb58f91::t_df46320d62dec3 136,158
+  s_7aed628fb58f91::t_864f584c9bf82f 351-392
+docs/operations/determinism.md
+  s_7aed628fb58f91::t_df46320d62dec3 154
+test/python/sdpa/frost/test_sdpa_fwd_score_stats.py
+  s_7aed628fb58f91::t_df46320d62dec3 90,135-138,140-142
+  s_7aed628fb58f91::t_36d5253d8758dd 139
+  s_7aed628fb58f91::t_e8cf59af04c158 143-144
+python/pygraph/sdpa_thd_binding.cpp
+  s_7aed628fb58f91::t_df46320d62dec3 919-920
+  s_7aed628fb58f91::t_9f7582a4faaa7b 916-918
+python/cudnn/sdpa/fwd/kernels/sm90/f16_three_wg/host.py
+  s_7aed628fb58f91::t_9f7582a4faaa7b 19-23
+python/cudnn/sdpa/frost/SUPPORT_MATRIX_TRACKER.md
+  s_7aed628fb58f91::t_df46320d62dec3 27,395,596-598,3549
+python/cudnn/sdpa/fwd/engines.py
+  s_7aed628fb58f91::t_45828f318bfffb 776-777,2866,2869-2870,2873,6073,6146,6190
+  s_7aed628fb58f91::t_df46320d62dec3 2867
+  s_7aed628fb58f91::t_9f7582a4faaa7b 2868,2871-2872,2874
+docs/operations/Attention.md
+  s_7aed628fb58f91::t_df46320d62dec3 529-532
+python/cudnn/sdpa/fwd/config_sm90.py
+  s_7aed628fb58f91::t_df46320d62dec3 766-773
+  s_7aed628fb58f91::t_9f7582a4faaa7b 650,765,774-776
+python/cudnn/sdpa/fwd/api_dsl.py
+  s_7aed628fb58f91::t_9f7582a4faaa7b 6204,6219,6224
+python/cudnn/sdpa/fwd/kernels/sm90/f16_three_wg/kernel.py
+  s_7aed628fb58f91::t_df46320d62dec3 1640,1642-1647,1650
+  s_7aed628fb58f91::t_9f7582a4faaa7b 1638-1639,1641
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8791116f10c0b64a1c8c7e218840cbc82096c535",
+  "prompts": {},
+  "sessions": {
+    "s_7aed628fb58f91": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235e7-45df-77e2-b6a6-b4c94c0fe6c1",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
