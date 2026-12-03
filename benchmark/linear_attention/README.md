@@ -186,3 +186,45 @@ pass. Runs were captured on GB200 and GB300 (GB300 results shown below).
 ### GB300 - Mamba-2
 ![Mamba-2 on GB300](results/mamba2/gb300/mamba2_fixed_batch_flops.webp)
 ![Mamba-2 on GB300, batch 1](results/mamba2/gb300/mamba2_low_bh_flops.webp)
+
+## SM90 Kimi KDA context-parallel transition reuse
+
+`benchmark_kimi_cp_transition.py` compares two reverse boundary producers on the
+same packed inputs. The default wrapper computes the full `(G,T)` summary.
+With `prepare_kda_cp(..., reuse_transition=True)`, a rank can run the G-only
+scan and send a packed transpose of its saved forward transition. This requires
+the same forward invocation, document and token interval, a forward consumer,
+a backward consumer, and packed scan inputs. A rank straddling two documents
+uses the full reverse producer. An endpoint never computes extra forward work
+to create a cache entry.
+
+The benchmark wrapper uses pre-normalized BF16 Q/K, BF16 V and upstream
+gradients, FP32 log gates and activated beta, equal head counts and K=V=128.
+Give each NCCL rank one equal contiguous slab of the global packed token stream.
+All ranks must issue calls in matching order. Pass the saved object from the
+corresponding forward to backward and preserve its inputs until backward finishes.
+Both variants exchange two FP32 tensors per edge and fold peers in rank order
+(ascending forward, descending backward) with TF32 disabled.
+
+Run from this checkout with the matching cuDNN Frontend package installed.
+On each of two 8-GPU nodes, use the same rendezvous endpoint and a different
+node rank (0 or 1).
+
+```bash
+cd benchmark/linear_attention
+python -m pytest -q test_kimi_cp_transition.py
+torchrun --nnodes=2 --nproc-per-node=8 --node-rank="$NODE_RANK" \
+  --master-addr="$MASTER_ADDR" --master-port="$MASTER_PORT" \
+  benchmark_kimi_cp_transition.py --layout packed --output packed.json
+```
+
+Use `--layout long` for a single 256K document, or `--layout aligned` for
+one document per rank. For an unsplit autograd reference, use
+`--layout sample --heads 4 --reference --warmup 1 --steps 2 --repeats 1`.
+The default timing uses 20 warmups and 100 measured forward/backward pairs
+per variant, repeated three times with alternating order. It includes retaining,
+transposing and packing the transition. Rank zero writes the per-repeat p50/p95
+of the slowest rank at each step, peak allocated tensor bytes per rank, actual
+summary launches, reuse counts, directional send/receive bytes, and relative
+RMS errors ordered as output, dq, dk, dv, dg, dbeta, forward seed and backward
+seed. The optional unsplit reference covers the first six quantities.
