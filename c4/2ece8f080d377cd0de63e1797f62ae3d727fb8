@@ -1,0 +1,456 @@
+test/python/sdpa/frost/test_sdpa_bwd_d256_sm100.py
+  s_7aed628fb58f91::t_f91944730b8542 61
+python/cudnn/sdpa/fwd/sm107_half_selection.py
+  s_7aed628fb58f91::t_f91944730b8542 15-16,95-107
+test/python/gemm/cutedsl/test_grouped_gemm_dglu_workspace.py
+  s_7aed628fb58f91::t_f91944730b8542 254
+test/python/sdpa/frost/test_sdpa_fwd_sm107_half_selection.py
+  s_7aed628fb58f91::t_f91944730b8542 34-39
+test/python/sdpa/frost/test_sdpa_fwd_split_kv_sm120.py
+  s_7aed628fb58f91::t_f91944730b8542 584-585
+test/python/tiers/README.md
+  s_7aed628fb58f91::t_f91944730b8542 15-28
+python/cudnn/sdpa/frost/support/sm90.md
+  s_7aed628fb58f91::t_463ac418f86799 26-27,31,37,73,77-94,111-112
+test/python/sdpa/frost/test_sdpa_softmax_wgs_sm107.py
+  s_7aed628fb58f91::t_f91944730b8542 348-349,353,355,357,359
+python/cudnn/sdpa/fwd/kernels/sm100/d128_f16_multi_q/config.py
+  s_7aed628fb58f91::t_f91944730b8542 315,538
+test/python/linear_attention/jax/conftest.py
+  s_7aed628fb58f91::t_f91944730b8542 7-21,24-38,40,47-49
+python/cudnn/sdpa/fwd/kernels/sm100/d192_mxfp8_multi_q/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 27,324-334,2769-2771,3093
+python/cudnn/sdpa/fwd/kernels/sm120/fp8_general/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 67,119-120,790,1746-1747,1761-1762,1786,1791-1792,2035-2036,2056,2266-2267
+docs/operations/determinism.md
+  s_7aed628fb58f91::t_f91944730b8542 92,105-109,179,207-208,217,223,496-503,569-572
+test/python/determinism_goldens/98a778ce33bb9402/sdpa_d128_fp8_bwd_bfloat16.json
+  s_7aed628fb58f91::t_f91944730b8542 1-271
+test/python/gemm/cutedsl/test_grouped_gemm_wgrad_atomic_counter.py
+  s_7aed628fb58f91::t_f91944730b8542 318-320,337-344,534-730,744-749,807-829,836-1172
+python/cudnn/sdpa/fwd/kernels/sm100/d128_mxfp8_multi_q/config.py
+  s_7aed628fb58f91::t_f91944730b8542 352,494
+test/python/determinism_goldens/98a778ce33bb9402/sdpa_d128_fp8_bwd_float16.json
+  s_7aed628fb58f91::t_f91944730b8542 1-271
+python/cudnn/sdpa/fwd/kernels/sm100/d256_mxfp8_single_q/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 16,98-108,2269,2425,2532,2672
+python/cudnn/gemm/cutedsl/grouped/wgrad/moe_blockscaled_grouped_gemm_wgrad_reuse_rubin.py
+  s_7aed628fb58f91::t_f91944730b8542 1-57
+test/python/determinism_goldens/c14221f3a5e6ed0c/mamba2-jax0.9.1-cu13.4-fprop-bprop.json
+  s_7aed628fb58f91::t_f91944730b8542 1-218
+python/cudnn/linear_attention/frost/kernel/kda_chain_backward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 645,717,777,885-887,1320,1367,1404,1461-1463
+python/cudnn/linear_attention/frost/kernel/mamba2_warmup_forward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 455,517,677,740-743,1067,1117,1201,1255-1258
+test/python/sdpa/frost/test_sdpa_fwd_native_paged_sm107.py
+  s_7aed628fb58f91::t_f91944730b8542 24-27
+test/python/sdpa/frost/test_sdpa_fwd_mxfp8_sm100.py
+  s_7aed628fb58f91::t_f91944730b8542 188,213-218
+python/cudnn/sdpa/frost/support/README.md
+  s_7aed628fb58f91::t_356094815e5e30 18
+python/cudnn/linear_attention/frost/kernel/kda_uncut_forward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 595,648,846,893-895,1261,1297,1384,1416-1418
+python/cudnn/gemm/cutedsl/grouped/glu_hadamard_quant/moe_blockscaled_grouped_gemm_glu_hadamard_quant.py
+  s_7aed628fb58f91::t_f91944730b8542 91,161-164,503-506,585,744,1497,2253-2255,2267,2388-2395
+python/cudnn/gemm/cutedsl/grouped/wgrad/moe_blockscaled_grouped_gemm_wgrad.py
+  s_7aed628fb58f91::t_f91944730b8542 89-100,121-144,147-149,165,167-169,183-190,227-243,431,439,441,734,839-840,884,899,980,1054,1056-1057
+python/cudnn/linear_attention/frost/gdn_engine.py
+  s_7aed628fb58f91::t_f91944730b8542 569,1319,2029,2425
+python/cudnn/gemm/cutedsl/grouped/moe_streaming_input_block_tile_scheduler.py
+  s_7aed628fb58f91::t_f91944730b8542 401
+docs/operations/linear_attention/linear_attention_jax.md
+  s_7aed628fb58f91::t_f91944730b8542 1-177
+python/cudnn/gemm/cutedsl/grouped/wgrad/moe_blockscaled_grouped_gemm_wgrad_dense.py
+  s_7aed628fb58f91::t_f91944730b8542 1-956
+python/cudnn/sdpa/fwd/kernels/sm107/d256_mxfp8_single_q/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 109,273-282,2047,2422
+python/cudnn/sdpa/fwd/kernels/sm100/d128_fp8_dual_kv/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 11-12,68,87,185-192,476-477,503-504,662,3316-3317,3535-3536
+python/cudnn/sdpa/fwd/backend_guard.py
+  s_7aed628fb58f91::t_f91944730b8542 156-190,194-195
+python/pygraph/sdpa_dense_binding.cpp
+  s_7aed628fb58f91::t_f91944730b8542 74-75,354,725-729,778-779,1024,1068
+  s_7aed628fb58f91::t_463ac418f86799 96-97
+python/cudnn/sdpa/fwd/engines.py
+  s_7aed628fb58f91::t_f91944730b8542 5546,5548,5696-5697,5788-5789,5979-5982
+docs/operations/Attention.md
+  s_7aed628fb58f91::t_f91944730b8542 955-962,989-992,1255
+python/cudnn/sdpa/fwd/prepared.py
+  s_7aed628fb58f91::t_f91944730b8542 81-82,133-138,502,1129
+test/python/determinism_goldens/c14221f3a5e6ed0c/gdn2-jax0.9.1-cu13.4-fprop-bprop.json
+  s_7aed628fb58f91::t_f91944730b8542 1-224
+python/cudnn/gemm/cutedsl/grouped/glu_layout.py
+  s_7aed628fb58f91::t_f91944730b8542 39-41
+test/python/gemm/cutedsl/test_grouped_gemm_bf16.py
+  s_7aed628fb58f91::t_f91944730b8542 32-33,40
+test/python/linear_attention/jax/test_linear_attention_jax_contract.py
+  s_7aed628fb58f91::t_f91944730b8542 1-76
+docs/operations/gemm_fusions/grouped_gemm_glu.md
+  s_7aed628fb58f91::t_f91944730b8542 67-68,147-158,165,173-174,212,652
+python/cudnn/gemm/cutedsl/grouped/glu/_bf16_api.py
+  s_7aed628fb58f91::t_f91944730b8542 237
+python/cudnn/sdpa/fwd/kernels/sm107/d512_fp8_role_split/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 85-86,278-288,788-789,808,1309,1758,3080-3081,3241-3242
+test/python/determinism_goldens/aa97de087283f297/sdpa-half-d64-dense-paged-float16-float16-cga1-split1-n128-shared-single-q.json
+  s_7aed628fb58f91::t_f91944730b8542 1-107
+test/python/gemm/cutedsl/test_grouped_gemm_dglu.py
+  s_7aed628fb58f91::t_f91944730b8542 106,176-177,194
+python/cudnn/gemm/cutedsl/grouped/dglu/api.py
+  s_7aed628fb58f91::t_f91944730b8542 145,702,842-843,952-964,975-976,990,1016,1138,1458,1469-1470,1507,1590,1675,1700-1771
+test/python/sdpa/frost/native_d128_dense_paged_determinism.py
+  s_7aed628fb58f91::t_f91944730b8542 21,23,110-112,120,188-189,198,205-213
+python/cudnn/sdpa/fwd/kernels/sm107/d192_mxfp8_multi_q/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 98,215-225,2153,2442
+python/cudnn/gemm/cutedsl/discrete_grouped/dswiglu/discrete_B_blockscaled_grouped_gemm_dglu_dbias.py
+  s_7aed628fb58f91::t_f91944730b8542 2044
+python/cudnn/sdpa/fwd/kernels/sm100/d128_fp8_dual_kv/config.py
+  s_7aed628fb58f91::t_f91944730b8542 257
+python/cudnn/linear_attention/frost/kernel/mamba2_warmup_backward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 629,691,868,936-939,1775,1845,2047,2126-2128,2407,2438,2486,2515-2517
+docs/operations/gemm_fusions/grouped_gemm_glu_hadamard.md
+  s_7aed628fb58f91::t_f91944730b8542 57-59
+python/cudnn/sdpa/fwd/kernels/sm120/prepared_host.py
+  s_7aed628fb58f91::t_f91944730b8542 399-400,445-446,492-493,547,622-623,674-675,764-765
+test/python/determinism_goldens/101c08052f81afc3/grouped_glu_hadamard_quant_gate_then_up_2cta_col_fp4.json
+  s_7aed628fb58f91::t_f91944730b8542 1-136
+test/python/determinism_goldens/98a778ce33bb9402/sdpa_d128_fp8_bwd_float8_e4m3fn.json
+  s_7aed628fb58f91::t_f91944730b8542 1-271
+test/python/sdpa/frost/test_heuristic_geometry.py
+  s_7aed628fb58f91::t_f91944730b8542 911-926
+  s_7aed628fb58f91::t_e1955d5ff89dc2 908-910
+test/python/sdpa/frost/test_sdpa_bwd_mxfp8_sm107.py
+  s_7aed628fb58f91::t_f91944730b8542 1409,1421
+test/python/sdpa/frost/test_sdpa_fwd_dsl_sm100.py
+  s_7aed628fb58f91::t_f91944730b8542 3341-3346,3368
+test/python/sdpa/frost/test_sdpa_fwd_fp8_peaked_row.py
+  s_7aed628fb58f91::t_f91944730b8542 1-109
+python/cudnn/gemm/cutedsl/discrete_grouped/swiglu/discrete_B_blockscaled_grouped_gemm_glu_bias.py
+  s_7aed628fb58f91::t_f91944730b8542 1576
+python/cudnn/gemm/cutedsl/grouped/glu_hadamard_quant/api.py
+  s_7aed628fb58f91::t_f91944730b8542 94-102,429-436,1260-1267
+python/cudnn/gemm/cutedsl/grouped/wgrad/moe_blockscaled_grouped_gemm_wgrad_reuse.py
+  s_7aed628fb58f91::t_f91944730b8542 1-1269
+python/cudnn/gemm/cutedsl/grouped/moe_utils.py
+  s_7aed628fb58f91::t_f91944730b8542 192,201,209-210,243-244,251-252
+test/python/linear_attention/jax/test_kda_jax.py
+  s_7aed628fb58f91::t_f91944730b8542 127,400,405-407,409,525-541,546-547,550-551,555-557,582-583
+test/python/determinism_goldens/aa97de087283f297/sdpa-half-d128-dense-paged-bfloat16-bfloat16-cga1-split4-n128-shared-single-q.json
+  s_7aed628fb58f91::t_f91944730b8542 1-107
+test/python/sdpa/frost/test_sdpa_fwd_fp8_sm100.py
+  s_7aed628fb58f91::t_f91944730b8542 230,1770-1779,1781-1785,1787,1789-1791,1798-1799
+test/python/gemm/cutedsl/test_grouped_gemm_offsets_dtype_determinism.py
+  s_7aed628fb58f91::t_f91944730b8542 1-149
+docs/operations/gemm_fusions/grouped_gemm_dglu.md
+  s_7aed628fb58f91::t_f91944730b8542 5-9,76,168-169,219,463,473-488,513,531,576,581,623,821-822,843,847
+python/cudnn/sdpa/fwd/kernels/sm100/d128_fp8_multi_q/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 11-12,68,87,185-192,476-477,503-504,662,3316-3317,3535-3536
+python/cudnn/sdpa/fwd/kernels/sm100/d256_fp8_single_q/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 29-30,105-115,588-589,753,1998,2160,2312,2403,2517,3013-3014,3224-3225
+test/python/gemm/cutedsl/test_grouped_gemm_dswiglu.py
+  s_7aed628fb58f91::t_f91944730b8542 187-206,484,520
+  s_7aed628fb58f91::t_f46e343cd8de0c 185-186
+python/cudnn/sdpa/fwd/api_dsl.py
+  s_7aed628fb58f91::t_f91944730b8542 5177-5178,5182-5184,5367-5369,5380-5390,7312-7313,7317-7319,7382-7384,7396-7398
+python/cudnn/sdpa/fwd/kernels/sm100/d192_fp8_multi_q/config.py
+  s_7aed628fb58f91::t_f91944730b8542 271
+python/cudnn/sdpa/fwd/kernels/sm107/d256_fp8_single_q/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 66-67,263-272,559-560,580,2178,2240,2276,2335,2347,3115,3168,3235-3236,3416-3417
+test/python/sdpa/frost/test_sdpa_fwd_sm107_wide_explicit_engines.py
+  s_7aed628fb58f91::t_f91944730b8542 107-154
+python/cudnn/gemm/cutedsl/grouped/glu/moe_blockscaled_grouped_gemm_glu_rubin.py
+  s_7aed628fb58f91::t_f91944730b8542 1692
+python/cudnn/gemm/cutedsl/grouped/dsrelu/moe_blockscaled_grouped_gemm_dsrelu_quant.py
+  s_7aed628fb58f91::t_f91944730b8542 1400
+python/cudnn/gemm/cutedsl/grouped/srelu/moe_blockscaled_grouped_gemm_srelu_quant.py
+  s_7aed628fb58f91::t_f91944730b8542 1171
+python/cudnn/gemm/cutedsl/grouped/glu/moe_grouped_gemm_glu_bias.py
+  s_7aed628fb58f91::t_f91944730b8542 1035
+python/cudnn/sdpa/fwd/config_sm107.py
+  s_7aed628fb58f91::t_f91944730b8542 67
+python/cudnn/gemm/cutedsl/grouped/dglu/moe_grouped_gemm_dglu_dbias.py
+  s_7aed628fb58f91::t_f91944730b8542 1231
+test/python/determinism_goldens/c8aefc970ef3af15/sdpa_d128_fp8_bwd_bfloat16.json
+  s_7aed628fb58f91::t_f91944730b8542 1-271
+test/python/sdpa/frost/test_sdpa_bwd_fp8_sm100.py
+  s_7aed628fb58f91::t_f91944730b8542 3,11,13,23-24,75-80,97,100-112,119,123-124,128,187,213,220,227,236,245,257,260-282
+test/python/gemm/cutedsl/test_grouped_gemm_wrapper_memo.py
+  s_7aed628fb58f91::t_f91944730b8542 268-271,273-274,276,278,506-560
+python/cudnn/gemm/cutedsl/grouped/dglu/_blockscaled_api.py
+  s_7aed628fb58f91::t_f91944730b8542 115,165,468-472,748-751,958-965,1062-1071,1282-1289,1477,1510,1537-1538
+test/python/sdpa/frost/test_sdpa_fwd_score_max_sm90.py
+  s_7aed628fb58f91::t_356094815e5e30 134-136
+python/cudnn/gemm/cutedsl/grouped/swiglu/grouped_gemm_swiglu_quant.py
+  s_7aed628fb58f91::t_f91944730b8542 1554
+test/python/gemm/cutedsl/test_grouped_gemm_wgrad_pdl.py
+  s_7aed628fb58f91::t_f91944730b8542 11-17,31-35,79-182,188-209,211-212,258-259,261,272,295-319,346-362,369-370,375,461-466,468,480-481,509-689
+python/cudnn/linear_attention/frost/gdn2_engine.py
+  s_7aed628fb58f91::t_f91944730b8542 443,1210,1833,2181
+python/cudnn/linear_attention/jax_api.py
+  s_7aed628fb58f91::t_f91944730b8542 4,9-10,18,20-38,56-109,112,116,119-131,134,140,146-224,226-318,320-321,323-325,329-332,335-350,352,354-364,368,371-373,385,387,390-392,395-397,405,409,414-420,422,427-473,498,516,561-1238
+test/python/sdpa/frost/test_sdpa_bwd_sm107_quant_implementations.py
+  s_7aed628fb58f91::t_f91944730b8542 69-71,73-91
+test/python/sdpa/frost/test_sdpa_fwd_paged_thd_origins.py
+  s_7aed628fb58f91::t_f91944730b8542 20-21,88-92,96-97,321,327
+test/python/determinism_goldens/c8aefc970ef3af15/sdpa_d128_fp8_bwd_float8_e4m3fn.json
+  s_7aed628fb58f91::t_f91944730b8542 1-271
+python/cudnn/gemm/cutedsl/grouped/wgrad/moe_grouped_gemm_wgrad_wide.py
+  s_7aed628fb58f91::t_f91944730b8542 1-783
+python/cudnn/linear_attention/frost/kernel/gdn_warmup_backward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 1144,1247,1560,1664-1666,2210,2273,2389,2466-2468
+python/cudnn/linear_attention/frost/kernel/kda_chain_forward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 407,467,511,578-580,877,924,941,992-994
+python/cudnn/gemm/cutedsl/grouped/wgrad/moe_blockscaled_grouped_gemm_wgrad_dense_rubin.py
+  s_7aed628fb58f91::t_f91944730b8542 1-53
+python/cudnn/sdpa/bwd/engines.py
+  s_7aed628fb58f91::t_f91944730b8542 1667-1668,1705,2267,2653,2664,2674-2675,2687
+python/cudnn/gemm/cutedsl/discrete_grouped/moe_utils.py
+  s_7aed628fb58f91::t_f91944730b8542 196-197,204-205
+python/cudnn/linear_attention/frost/mamba2_engine.py
+  s_7aed628fb58f91::t_f91944730b8542 317,744,747,850,965,1427,1682
+python/cudnn/linear_attention/frost/kernel/gdn2_chain_forward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 399,460,514,583-585,893,942,960,1012-1014
+python/cudnn/gemm/cutedsl/grouped/dglu/_bf16_api.py
+  s_7aed628fb58f91::t_f91944730b8542 316
+test/python/sdpa/torch/test_torch_provider_backend.py
+  s_7aed628fb58f91::t_f91944730b8542 12-13,29-35,40,72-90,103-119
+  s_7aed628fb58f91::t_4ea02d529cbe71 120-121
+python/cudnn/sdpa/fwd/kernels/_quantized.py
+  s_7aed628fb58f91::t_f91944730b8542 32-36
+  s_7aed628fb58f91::t_cad49e2907b9a4 31
+python/cudnn/gemm/cutedsl/grouped/wgrad/api.py
+  s_7aed628fb58f91::t_f91944730b8542 85,90,100-107,159-160,163-165,192-194,251,268,273-274,296-297,357,359-364,377,420,441,485-486,513-519,552,583
+test/python/sdpa/frost/test_sdpa_bwd_mxfp8_sm100.py
+  s_7aed628fb58f91::t_f91944730b8542 26,33,36-43,233,442-443,446,456,594-597,649,702,809,840,909-927
+python/cudnn/sdpa/graph_analyzer.py
+  s_7aed628fb58f91::t_f91944730b8542 394-397
+test/python/gemm/cutedsl/test_grouped_gemm_glu_branch_layout.py
+  s_7aed628fb58f91::t_f91944730b8542 5-6,23-27,37-38,45-46,64,75-76,92-121,142,181,199-200,250,272,292-300,302-311,315,363,396,452,494-637
+test/python/gemm/cutedsl/test_grouped_gemm_swiglu_utils.py
+  s_7aed628fb58f91::t_f91944730b8542 360,372
+test/python/sdpa/graph/test_mhas_v2.py
+  s_7aed628fb58f91::t_f91944730b8542 51-68,241-242,1268-1269,2727-2735
+test/python/api_index/api_index.txt
+  s_7aed628fb58f91::t_f91944730b8542 852,879,881-882,922,1683-1694,1702,1713-1714,1720-1723,2133
+test/python/sdpa/torch/test_torch_provider_paged.py
+  s_7aed628fb58f91::t_f91944730b8542 1-363
+test/python/determinism_goldens/c14221f3a5e6ed0c/gdp-jax0.9.1-cu13.4-fprop-bprop.json
+  s_7aed628fb58f91::t_f91944730b8542 1-200
+python/cudnn/sdpa/fwd/kernels/sm100/d128_fp8_swap_ab/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 65,67,70-73,610-611,630,726,953-954,1098-1099,1175-1176,1231
+test/python/determinism_goldens/c14221f3a5e6ed0c/gdn-jax0.9.1-cu13.4-fprop-bprop.json
+  s_7aed628fb58f91::t_f91944730b8542 1-200
+python/cudnn/linear_attention/frost/kernel/gdn2_uncut_backward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 949,1019,1312,1379-1381,1787,1824,1900,1935-1937
+test/python/determinism_goldens/101c08052f81afc3/grouped_glu_hadamard_quant_gate_then_up_2cta_row_bf16.json
+  s_7aed628fb58f91::t_f91944730b8542 1-119
+python/cudnn/sdpa/fwd/heuristics.py
+  s_7aed628fb58f91::t_f91944730b8542 2776-2790,3052-3053,3055-3057
+python/cudnn/gemm/cutedsl/grouped/dglu/moe_blockscaled_grouped_gemm_dglu_rubin.py
+  s_7aed628fb58f91::t_f91944730b8542 790-793,873-878,883,889,1053,2173,2187,3010,3060-3084,3289-3298,3308-3317,3327,3341-3349,3352-3353,3356-3357,3360-3362,3414,3427,3450
+python/cudnn/linear_attention/frost/kernel/gdn_warmup_forward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 606,706,934,1011-1014,1466,1529,1642,1707-1709
+docs/operations/gemm_fusions/grouped_gemm.md
+  s_7aed628fb58f91::t_f91944730b8542 40,46-54
+  s_7aed628fb58f91::t_523fdfe68d22ac 55
+python/cudnn/ops/__init__.py
+  s_7aed628fb58f91::t_f91944730b8542 31,90-107
+python/cudnn/gemm/cutedsl/grouped/__init__.py
+  s_7aed628fb58f91::t_f91944730b8542 62-68,104-105
+python/cudnn/sdpa/frost/support/sm107.md
+  s_7aed628fb58f91::t_f91944730b8542 77-80,246-248,426-436
+python/cudnn/sdpa/fwd/config_sm100.py
+  s_7aed628fb58f91::t_f91944730b8542 262,1397,1756
+test/python/gemm/cutedsl/test_grouped_gemm_wgrad.py
+  s_7aed628fb58f91::t_f91944730b8542 17,20-22,117-118,131,1553-2323
+  s_7aed628fb58f91::t_4c47d0c87a664a 2324-2325
+test/python/sdpa/frost/test_sdpa_fp8_sm107.py
+  s_7aed628fb58f91::t_f91944730b8542 107-114
+  s_7aed628fb58f91::t_8fb8f714ed7d17 106
+python/cudnn/gemm/cutedsl/grouped/wgrad/_bf16_api.py
+  s_7aed628fb58f91::t_f91944730b8542 42,210,307-346,351-372,521-522
+python/cudnn/linear_attention/frost/kernel/gdn_chain_forward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 486,555,603,683-685,1043,1102,1134,1197-1199
+test/python/sdpa/frost/fp8_test_reference.py
+  s_7aed628fb58f91::t_f91944730b8542 18-29,37-41,76-77,95
+test/python/determinism_goldens/aa97de087283f297/sdpa-half-d128-dense-paged-float16-float8_e4m3fn-cga1-split2-n128-shared-single-q.json
+  s_7aed628fb58f91::t_f91944730b8542 1-107
+python/cudnn/gemm/cutedsl/grouped/dswiglu/grouped_gemm_dswiglu_quant.py
+  s_7aed628fb58f91::t_f91944730b8542 1821
+python/cudnn/gemm/cutedsl/grouped/unfused/_bf16_api.py
+  s_7aed628fb58f91::t_f91944730b8542 262
+test/python/determinism_goldens/2916acaa3402817b/sdpa_d128_fp8_bwd_float8_e4m3fn.json
+  s_7aed628fb58f91::t_f91944730b8542 1-271
+test/python/gemm/cutedsl/test_grouped_gemm_glu.py
+  s_7aed628fb58f91::t_f91944730b8542 79-80,98
+python/cudnn/torch/sdpa_provider.py
+  s_7aed628fb58f91::t_f91944730b8542 27-33,45-46,155-157,194-214,216-247,263-266,268-273,275-277,279,284-286,293,295,297,299-300,303,337,341-342,354-355,366,402-422,429-437
+  s_7aed628fb58f91::t_12f21571534a3b 438
+docs/operations/gemm_fusions/grouped_gemm_glu_hadamard_quant.md
+  s_7aed628fb58f91::t_f91944730b8542 36-42,48-54,408-409
+test/python/linear_attention/jax/test_linear_attention_jax_placement.py
+  s_7aed628fb58f91::t_f91944730b8542 1-82
+python/cudnn/linear_attention/frost/jax_launch.py
+  s_7aed628fb58f91::t_f91944730b8542 1-97
+python/cudnn/gemm/cutedsl/discrete_grouped/moe_persistent_scheduler.py
+  s_7aed628fb58f91::t_f91944730b8542 676,949,951,1013,1015,1040,1042
+python/cudnn/linear_attention/frost/kda_engine.py
+  s_7aed628fb58f91::t_f91944730b8542 1836,2186
+python/cudnn/sdpa/fwd/kernels/sm107/d128_mxfp8_multi_q/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 58,184-194,2186,2479
+test/python/gemm/cutedsl/test_grouped_gemm_glu_hadamard_quant_gate_then_up.py
+  s_7aed628fb58f91::t_f91944730b8542 8,33,36,45-46,56,59-60,64-65,78,81,91,94-96,102-104,108-115,118-122,124-126,128,134-136,141,147,152,158-161,165,169-179,199-203,205-206,208,214,217,221,229,240,254,266-276,280,297-447
+docs/operations/gemm_fusions/grouped_gemm_quant_unified.md
+  s_7aed628fb58f91::t_f91944730b8542 236
+python/cudnn/linear_attention/frost/kernel/mamba2_chain_forward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 396,438,476,535-537,823,852,868,912-914
+python/cudnn/linear_attention/frost/kernel/gdn2_chain_backward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 627,696,791,903-905,1348,1397,1432,1490-1492
+test/python/gemm/cutedsl/test_grouped_gemm_glu_hadamard_layout.py
+  s_7aed628fb58f91::t_f91944730b8542 16,62-64,75-77,94,117,131,137-152,155,186,192-259
+python/cudnn/sdpa/fwd/kernels/sm100/d512_mxfp8_slice_recompute/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 13,101-111,2301,2460,2578,2717
+python/cudnn/sdpa/fwd/kernels/sm100/d192_fp8_multi_q/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 50-51,265-269,768-769,952,1028,2254,2487,2794,2799,3086-3087,3270-3271
+python/cudnn/sdpa/fwd/kernels/sm107/d192_fp8_multi_q/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 46-47,92,230-237,256,500-501,510-511,709,1374-1375,2913-2914,3078-3079
+python/cudnn/sdpa/fwd/torch_op.py
+  s_7aed628fb58f91::t_f91944730b8542 86-87,110-114,123-131,290-291,293-295,297,306-317,334-336,356,369-370,387-388,391-392,411,432-433,435,437-443,445-469,476,480,485-495,498,503-505,514-521,528-532,538-540,542,558-559,570-571,603-604,607-608,624,634-639,643-645,672-673,1217-1218,1221,1265-1267,1291,1320-1321,1350-1351,1377-1378
+python/cudnn/gemm/cutedsl/grouped/quant/moe_blockscaled_grouped_gemm_quant_rubin.py
+  s_7aed628fb58f91::t_f91944730b8542 1424
+python/cudnn/sdpa/frost/support/sm120.md
+  s_7aed628fb58f91::t_f91944730b8542 53-54
+python/cudnn/linear_attention/frost/kernel/mamba2_chain_backward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 579,625,669,749-751,1091,1120,1134,1178-1180
+test/python/determinism_goldens/2916acaa3402817b/sdpa_d128_fp8_bwd_float16.json
+  s_7aed628fb58f91::t_f91944730b8542 1-271
+python/cudnn/sdpa/fwd/kernels/sm100/d128_mxfp8_multi_q/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 57,224-231
+test/python/linear_attention/jax/test_linear_attention_jax.py
+  s_7aed628fb58f91::t_f91944730b8542 1-485
+python/cudnn/linear_attention/frost/kernel/kda_uncut_backward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 932,998,1250,1313-1315,1708,1744,1819,1853-1855
+test/python/determinism_goldens/c8aefc970ef3af15/sdpa_d128_fp8_bwd_float16.json
+  s_7aed628fb58f91::t_f91944730b8542 1-271
+python/cudnn/linear_attention/frost/kernel/gdn_chain_backward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 904,988,1056,1177-1179,1671,1728,1774,1844-1846
+python/cudnn/sdpa/fwd/kernels/sm100/d512_fp8_role_split/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 39,59-60,191-201,526-527,543-544,660,986,2466-2467,2623-2624
+python/cudnn/gemm/cutedsl/grouped/unfused/moe_grouped_gemm.py
+  s_7aed628fb58f91::t_f91944730b8542 827
+python/cudnn/sdpa/fwd/kernels/_fp8_host.py
+  s_7aed628fb58f91::t_f91944730b8542 52-53,145,257-258
+docs/fern/versions/latest.yml
+  s_7aed628fb58f91::t_f91944730b8542 159-161
+test/python/sdpa/frost/test_sdpa_fwd_fp8_sm120.py
+  s_7aed628fb58f91::t_f91944730b8542 634-646
+  s_7aed628fb58f91::t_5c8438e51e8433 633
+python/cudnn/gemm/cutedsl/grouped/moe_persistent_scheduler.py
+  s_7aed628fb58f91::t_f91944730b8542 705,1054,1056,1118,1120,1145,1147
+test/python/gemm/jax/test_grouped_gemm_canonical_jax.py
+  s_7aed628fb58f91::t_f91944730b8542 773-776
+test/python/sdpa/frost/test_sdpa_fwd_split_kv_sm100.py
+  s_7aed628fb58f91::t_f91944730b8542 589-590,620,622
+test/python/gemm/cutedsl/test_grouped_gemm_swiglu.py
+  s_7aed628fb58f91::t_f91944730b8542 163-181,516,550
+  s_7aed628fb58f91::t_b1f229bf2bda33 161-162
+docs/fern/docs.yml
+  s_7aed628fb58f91::t_f91944730b8542 41-44,226,228
+test/python/determinism_goldens/101c08052f81afc3/grouped_glu_hadamard_quant_gate_then_up_2cta_row_fp4.json
+  s_7aed628fb58f91::t_f91944730b8542 1-143
+test/python/sdpa/frost/test_sdpa_native_mxfp8_binding.py
+  s_7aed628fb58f91::t_f91944730b8542 44-46
+python/cudnn/sdpa/bwd/api_dsl_sm100_d128_fp8.py
+  s_7aed628fb58f91::t_f91944730b8542 134
+python/cudnn/gemm/cutedsl/grouped/quant/grouped_gemm_quant.py
+  s_7aed628fb58f91::t_f91944730b8542 1139
+python/cudnn/sdpa/fwd/config_common.py
+  s_7aed628fb58f91::t_f91944730b8542 667-679
+test/python/sdpa/frost/test_sdpa_prepared_thd.py
+  s_7aed628fb58f91::t_f91944730b8542 16-17,2602-2667,2670
+python/cudnn/gemm/cutedsl/grouped/moe_streaming_output_chunk_tile_scheduler.py
+  s_7aed628fb58f91::t_f91944730b8542 107,417
+test/python/determinism_goldens/README.md
+  s_7aed628fb58f91::t_f91944730b8542 90-107,179-196,930-933,3146-3358,6851-6870,11182-11299
+test/python/gemm/cutedsl/test_grouped_gemm_glu_hadamard_quant_canonical.py
+  s_7aed628fb58f91::t_f91944730b8542 32-33,63,66,73-77,80,84,90,92,101,106,112,114,116,119,128,132,135,138,142-153
+python/cudnn/AGENTS.md
+  s_7aed628fb58f91::t_f91944730b8542 244,260,297-300
+  s_7aed628fb58f91::t_ec4a684dbbfd30 301
+test/python/sdpa/frost/test_sdpa_bwd_heuristics.py
+  s_7aed628fb58f91::t_f91944730b8542 279,309-310
+python/cudnn/sdpa/fwd/kernels/sm120/d512_fp8_paired/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 19-20,38,90-91,766,1708-1709,1743-1744,1943-1944,2197-2198
+python/pygraph/sdpa_thd_binding.cpp
+  s_7aed628fb58f91::t_f91944730b8542 108-109,132-133,444,806-810,815-816,869,1076,1124
+test/python/determinism_goldens/2916acaa3402817b/sdpa_d128_fp8_bwd_bfloat16.json
+  s_7aed628fb58f91::t_f91944730b8542 1-271
+python/cudnn/gemm/cutedsl/grouped/glu/moe_blockscaled_grouped_gemm_glu_bias.py
+  s_7aed628fb58f91::t_f91944730b8542 25,527,597-601,691,844,1237,1264,1281,1286-1291,1295,1704,1918,1932,2126,2156,2286,2467,2602-2607,2729-2736,2742-2743,2745,2829,2831-2838,2862-2863,2962-2970,2975,2977-2979,2981-2986,2992,3022
+python/cudnn/sdpa/bwd/heuristics.py
+  s_7aed628fb58f91::t_f91944730b8542 185-186,189
+  s_7aed628fb58f91::t_b7be15254126f5 190
+test/python/sdpa/frost/test_sdpa_backend_guard.py
+  s_7aed628fb58f91::t_f91944730b8542 618-753
+test/python/sdpa/frost/test_split_kv_heuristic.py
+  s_7aed628fb58f91::t_f91944730b8542 835
+python/cudnn/gemm/cutedsl/grouped/glu_hadamard_quant/moe_blockscaled_grouped_gemm_glu_hadamard_quant_rubin.py
+  s_7aed628fb58f91::t_f91944730b8542 1689
+test/python/linear_attention/jax/test_linear_attention_jax_determinism.py
+  s_7aed628fb58f91::t_f91944730b8542 1-186
+python/cudnn/sdpa/fwd/kernels/sm107/d512_mxfp8_role_split/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 112,291-301,1389,1810
+python/cudnn/sdpa/fwd/kernels/sm100/d128_fp8_multi_q/config.py
+  s_7aed628fb58f91::t_f91944730b8542 352,494
+README.md
+  s_7aed628fb58f91::t_f91944730b8542 18-19
+python/cudnn/sdpa/fwd/kernels/sm100/d512_mxfp8_retained_p/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 12,100-110,2411,2584,2701,2849
+python/cudnn/sdpa/fwd/kernels/sm107/d128_fp8_multi_q/kernel.py
+  s_7aed628fb58f91::t_f91944730b8542 24-25,51-52,231-238,504-505,525-526,788,1496-1497,3128-3129,3311-3312
+python/cudnn/linear_attention/frost/kernel/gdn2_uncut_forward_f16.py
+  s_7aed628fb58f91::t_f91944730b8542 568,625,852,901-903,1242,1278,1355,1387-1389
+python/cudnn/sdpa/frost/support/sm100.md
+  s_7aed628fb58f91::t_f91944730b8542 552-553,556-557
+test/python/core/graph/test_runtime_scalar_bindings.py
+  s_7aed628fb58f91::t_f91944730b8542 36-51
+python/cudnn/gemm/cutedsl/grouped/glu_hadamard/moe_blockscaled_grouped_gemm_glu_hadamard.py
+  s_7aed628fb58f91::t_f91944730b8542 42,44,378,448-454,532,662,990,1002,1032,1039,1060,1067,1400,1626,1639,1772,1791,1997,2178-2182,2194,2315-2322,2377,2402,2404,2413,2438,2462,2613,2627,2655
+docs/operations/overview.md
+  s_7aed628fb58f91::t_f91944730b8542 31
+python/cudnn/gemm/cutedsl/grouped/wgrad/moe_grouped_gemm_wgrad.py
+  s_7aed628fb58f91::t_f91944730b8542 83-84,194-195,231-251,362,368,370,480,502-504,587,661-662,694,788,837-838
+python/cudnn/sdpa/fwd/kernels/sm100/d192_mxfp8_multi_q/config.py
+  s_7aed628fb58f91::t_f91944730b8542 271
+test/python/gemm/cutedsl/test_grouped_gemm_dglu_blockscaled_column_outputs.py
+  s_7aed628fb58f91::t_f91944730b8542 1-398
+test/python/gemm/cutedsl/test_grouped_gemm_streaming_signal.py
+  s_7aed628fb58f91::t_f91944730b8542 16,331-357
+  s_7aed628fb58f91::t_9e5d9ca72b6cb8 358-359
+docs/operations/gemm_fusions/grouped_gemm_wgrad.md
+  s_7aed628fb58f91::t_f91944730b8542 48,313-360
+  s_7aed628fb58f91::t_537f4cbc1b03b4 361
+python/cudnn/gemm/cutedsl/grouped/wgrad/_blockscaled_api.py
+  s_7aed628fb58f91::t_f91944730b8542 21-23,28,39-57,85-110,136-137,236-241,243-254,374,447-451,465-466,486-521,562,578,598,613,659,683,715,730,759,761-766,771-775,832,886
+test/python/gemm/cutedsl/test_grouped_gemm_glu_hadamard_determinism.py
+  s_7aed628fb58f91::t_f91944730b8542 3,52,69,72-78,87
+python/cudnn/gemm/cutedsl/grouped/dglu/moe_blockscaled_grouped_gemm_dglu_dbias.py
+  s_7aed628fb58f91::t_f91944730b8542 781-783,859-862,871-872,877,883,1021,2364,2378,3124,3161-3176,3178-3196,3422-3431,3441-3450,3460,3474-3482,3485-3486,3489-3490,3502-3503,3507-3509,3561,3574,3597
+test/python/sdpa/frost/d512_fp8_bwd_checks.py
+  s_7aed628fb58f91::t_f91944730b8542 46-47,67,75,111-125,132-133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c42ece8f080d377cd0de63e1797f62ae3d727fb8",
+  "prompts": {},
+  "sessions": {
+    "s_7aed628fb58f91": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235e7-45df-77e2-b6a6-b4c94c0fe6c1",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
