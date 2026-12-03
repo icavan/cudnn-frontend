@@ -1,0 +1,19 @@
+test/python/linear_attention/hopper/test_kda_summary_sm90.py
+  s_e0a3f9075ba889::t_a3bd24c7be6cad 204-206,212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aca3ebf73aa8abf833a942bc50d82848eb532284",
+  "prompts": {},
+  "sessions": {
+    "s_e0a3f9075ba889": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a236b9-148f-7ca3-a936-ad88cb0fcf08",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
