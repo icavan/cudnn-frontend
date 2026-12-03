@@ -84,7 +84,7 @@ def test_interleaved_forwards_and_padded_gradient(monkeypatch, request):
         assert torch.equal(actual, expected)
 
 
-@pytest.mark.skipif(not torch.cuda.is_available(), reason="requires SM90 KDA summary plans")
+@pytest.mark.skipif(not torch.cuda.is_available() or torch.cuda.get_device_capability() != (9, 0), reason="requires SM90 KDA summary plans")
 def test_transition_transpose_matches_full_reverse():
     from benchmark_kimi_cp_transition import inputs
 
