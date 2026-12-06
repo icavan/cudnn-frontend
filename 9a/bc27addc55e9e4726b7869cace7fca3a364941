@@ -1,0 +1,26 @@
+test/python/linear_attention/test_kimi_cp_exchange.py
+  s_805249f1d743a6::t_7b13c48d2e907a 236
+docs/operations/linear_attention/kda_cp.md
+  s_805249f1d743a6::t_7b13c48d2e907a 32
+python/cudnn/linear_attention/kimi_cp.py
+  s_805249f1d743a6::t_7b13c48d2e907a 56,58,63-64,69-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9abc27addc55e9e4726b7869cace7fca3a364941",
+  "prompts": {},
+  "sessions": {
+    "s_805249f1d743a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23cce-8374-7300-be06-9c36a7ee31a9",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_7b13c48d2e907a": 69
+  }
+}
