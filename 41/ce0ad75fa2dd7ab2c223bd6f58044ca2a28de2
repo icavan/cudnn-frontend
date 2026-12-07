@@ -1,0 +1,19 @@
+test/python/compressed_sparse_attention/cutedsl/test_selection_cp.py
+  s_366b7a48eb29ae::t_7c3d94b91294f5 179-184,188-198
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "41ce0ad75fa2dd7ab2c223bd6f58044ca2a28de2",
+  "prompts": {},
+  "sessions": {
+    "s_366b7a48eb29ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2503d-e77c-7a92-a547-4dc388d953c0",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
