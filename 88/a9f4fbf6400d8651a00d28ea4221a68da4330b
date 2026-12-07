@@ -1,0 +1,22 @@
+samples/frost/linear_attention/31_kda_packed_cp.py
+  s_805249f1d743a6::t_42e724f00e991d 20,35-47,89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "88a9f4fbf6400d8651a00d28ea4221a68da4330b",
+  "prompts": {},
+  "sessions": {
+    "s_805249f1d743a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23cce-8374-7300-be06-9c36a7ee31a9",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_42e724f00e991d": 81
+  }
+}
