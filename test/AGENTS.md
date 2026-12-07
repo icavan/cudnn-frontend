@@ -974,6 +974,11 @@ FP32 before the low-precision cast. The detector is
 and subnormals in one block at a large finite multiplier. An overflowing
 inverse can otherwise encode zero as the largest FP4 magnitude.
 
+For a forward operand saved for backward, use the pinned vendor reciprocal sequence
+in the oracle. At the FC2 midpoint in `test_forward_reciprocal_boundaries`,
+the input packs to `0x46` with the vendor reciprocal and `0x45` with
+round-to-nearest division. Compare both saved and token-axis payloads byte for byte.
+
 For saved activations, include a non-power-of-two checkpoint multiplier in
 the token-axis repack test. In `test_saved_activation_decode_before_token_axis_repack`,
 rounding the block scale divided by seven before multiplying by an E2M1 three

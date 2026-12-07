@@ -19,7 +19,7 @@ import torch
 from test_nvfp4_training import (
     fixture,
     buffers,
-    reference_pack,
+    reference_forward_pack,
     unpack_ref,
     physical_scales,
     MoeEp,
@@ -59,8 +59,13 @@ def test_pinned_bf16_input_quantization():
         sf = torch.empty((256, width // 16), device=rows.device, dtype=torch.float8_e4m3fn)
         for j, norm in enumerate(frozen["norms"]):
             pack.run(x, torch.tensor([norm], device=rows.device), data, sf)
-            assert torch.equal(data[:active], torch.from_numpy(frozen[f"payload{j}"]).cuda())
-            assert torch.equal(sf[:active].view(torch.uint8), torch.from_numpy(frozen[f"sf{j}"]).cuda())
+            expected = torch.from_numpy(frozen[f"payload{j}"]).cuda()
+            expected_sf = torch.from_numpy(frozen[f"sf{j}"]).cuda()
+            ref, ref_sf, _ = reference_forward_pack(rows, norm, bf16_input=True)
+            assert torch.equal(ref, expected)
+            assert torch.equal(ref_sf.view(torch.uint8), expected_sf)
+            assert torch.equal(data[:active], expected)
+            assert torch.equal(sf[:active].view(torch.uint8), expected_sf)
 
 
 @pytest.mark.usefixtures("nvfp4_gpu")
@@ -194,7 +199,7 @@ def _run_pinned_blackwell_forward(root, device_index, freeze_path=None):
     ids[1::2] = ids[1::2].flip(1)
     p = (((row[:, None] * 7 + torch.arange(k, device=device) * 3) % 17).float() / 16).contiguous()
     y = op.training_forward(x, ids, p, weights=fw, out=rec)
-    xp, sfx, _ = reference_pack(x, fw.input_norm)
+    xp, sfx, _ = reference_forward_pack(x, fw.input_norm, bf16_input=True)
     if hasattr(torch.ops.trtllm, "fp4_quantize"):
         trt_x, trt_sf = torch.ops.trtllm.fp4_quantize(x, fw.input_norm, 16, False, False)
         assert torch.equal(xp, trt_x.view(torch.uint8))

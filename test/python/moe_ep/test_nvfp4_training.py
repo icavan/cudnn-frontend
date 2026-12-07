@@ -4,6 +4,7 @@
 """TRT-LLM 933366ab65d4e75085dd8d1c11b1898cdbadf286 forward and STE backward oracles."""
 
 from dataclasses import fields, replace
+from functools import lru_cache
 from types import SimpleNamespace
 
 import pytest
@@ -29,10 +30,16 @@ from nvfp4_test_support import nvfp4_gpu, owned_graph, require_nvfp4_devices
 pytestmark = pytest.mark.L0
 
 
-def reference_pack(x, norm, *, raw=False):
+def reference_e2m1(scaled):
     # Independent nearest-neighbor table, with the even code considered first on ties.
-    levels = torch.tensor([0, 1, 2, 4, 0.5, 1.5, 3, 6], device=x.device)
-    codes = torch.tensor([0, 2, 4, 6, 1, 3, 5, 7], device=x.device, dtype=torch.uint8)
+    levels = scaled.new_tensor([0, 1, 2, 4, 0.5, 1.5, 3, 6])
+    codes = torch.tensor([0, 2, 4, 6, 1, 3, 5, 7], device=scaled.device, dtype=torch.uint8)
+    nearest = (scaled.abs().clamp_max(6)[..., None] - levels).abs().argmin(-1)
+    code = (codes[nearest] | (torch.signbit(scaled).byte() << 3)).flatten(-2)
+    return code[..., ::2] | (code[..., 1::2] << 4), torch.copysign(levels[nearest], scaled)
+
+
+def reference_pack(x, norm, *, raw=False):
     blocks = x.float().unflatten(-1, (-1, 16))
     norm = torch.as_tensor(norm, dtype=torch.float32, device=x.device)
     # Round each FP32 division independently of the production CUDA path.
@@ -42,12 +49,67 @@ def reference_pack(x, norm, *, raw=False):
     # after an exact binary shift; expanding it in FP64 avoids overflow.
     inverse = torch.where(quotient > torch.finfo(torch.float32).max, (quotient / 512).float().double() * 512, quotient.float().double())
     scaled = (blocks.double() * torch.where(sf.float() > 0, inverse, 0)[..., None]).float()
-    nearest = (scaled.abs().clamp_max(6)[..., None] - levels).abs().argmin(-1)
-    code = (codes[nearest] | (torch.signbit(scaled).byte() << 3)).flatten(-2)
-    dense = torch.copysign(levels[nearest], scaled) * sf.float()[..., None]
+    payload, values = reference_e2m1(scaled)
+    dense = values * sf.float()[..., None]
     if not raw:
         dense = (dense.double() / norm.double()).float()
-    return code[..., ::2] | (code[..., 1::2] << 4), sf, dense.flatten(-2)
+    return payload, sf, dense.flatten(-2)
+
+
+@lru_cache(maxsize=1)
+def reference_rcp_kernel():
+    from torch.cuda.jiterator import _create_jit_fn
+
+    return _create_jit_fn(
+        """template <typename T> T moe_rcp(T x) {
+            float r;
+            asm("rcp.approx.ftz.f32 %0, %1;" : "=f"(r) : "f"(x));
+            return r;
+        }"""
+    )
+
+
+def reference_forward_pack(x, norm, *, bf16_input):
+    """TRT-LLM uses distinct FP32 reciprocal sequences at the two checkpoint boundaries."""
+    blocks = x.float().unflatten(-1, (-1, 16))
+    maximum = blocks.abs().amax(-1)
+    norm = torch.as_tensor(norm, dtype=torch.float32, device=x.device)
+    rcp = reference_rcp_kernel()
+    scaled_max = norm * (maximum * rcp(norm.new_tensor(6.0))) if bf16_input else (maximum * (1.0 / 6.0)) * norm
+    sf = scaled_max.clamp(max=448).to(torch.float8_e4m3fn)
+    if bf16_input:
+        inv = torch.where(maximum != 0, rcp(sf.float() * rcp(norm)), 0.0)
+    else:
+        inv = torch.where(sf.float() != 0, (norm * rcp(sf.float())).clamp_max(torch.finfo(torch.float32).max), 0.0)
+    scaled = blocks * inv[..., None]
+    # A nonzero BF16 block can round its scale to zero. PTX saturates 0 * inf (NaN) to positive E2M1 maximum.
+    payload, values = reference_e2m1(torch.where(torch.isnan(scaled), 6.0, scaled))
+    return payload, sf, (values * sf.float()[..., None]).flatten(-2)
+
+
+@pytest.mark.usefixtures("nvfp4_gpu")
+def test_forward_reciprocal_boundaries():
+    from cudnn.moe_ep._nvfp4_pack import PackTile
+
+    device = torch.device("cuda", torch.cuda.current_device())
+    # Values from EP8 rank 1, expert 2, tile 76. RN division flips the low nibble at the FC2 boundary.
+    for dtype, values, norm, byte, scale in (
+        (torch.float32, [1.0208332538604736, 0.5853404998779297, 1.75], 6.0, 0x46, 1.75),
+        (torch.bfloat16, [1e-10, -1e-10, 0.0, -0.0], 1.0, 0xF7, 0.0),
+    ):
+        x = torch.zeros((256, 32), dtype=dtype, device=device)
+        x[0, : len(values)] = x.new_tensor(values)
+        encode = torch.tensor([norm], dtype=torch.float32, device=device)
+        payload, sf, _ = reference_forward_pack(x, encode, bf16_input=dtype == torch.bfloat16)
+        assert payload[0, 0].item() == byte and sf[0, 0].float().item() == scale
+        if dtype == torch.float32:
+            assert reference_pack(x[:1], encode, raw=True)[0][0, 0].item() == 0x45
+        else:
+            assert payload[0, 1].item() == 0x77
+        actual, actual_sf = torch.empty_like(payload), torch.empty_like(sf)
+        PackTile(32, dtype, False, False, forward=True).run(x, encode, actual, actual_sf)
+        assert torch.equal(actual, payload)
+        assert torch.equal(actual_sf.view(torch.uint8), sf.view(torch.uint8))
 
 
 def physical_scales(sf):
@@ -292,20 +354,19 @@ def oracle(x, dy, ids, p, master1, master2, fw, path, *, check_operands=None):
         # multipliers after the FP32 accumulation, as the training contract specifies.
         return ((a @ b.T).double() / x.new_tensor(divisor, dtype=torch.float32).double()).float()
 
-    if check_operands is not None:
-        # The production SwiGLU uses Blackwell's approximate sigmoid. A single
-        # FP32 ulp at an E2M1 midpoint can change an entire subsequent dX row.
-        # Reproduce just the scalar PTX operations independently of FE kernels.
-        from torch.cuda.jiterator import _create_jit_fn
+    # The production SwiGLU uses Blackwell's approximate sigmoid. A single
+    # FP32 ulp at an E2M1 midpoint can change an entire subsequent dX row.
+    # Reproduce just the scalar PTX operations independently of FE kernels.
+    from torch.cuda.jiterator import _create_jit_fn
 
-        sigmoid_ref = _create_jit_fn(
-            """template <typename T> T moe_sigmoid(T g) {
-                float e, s;
-                asm("ex2.approx.ftz.f32 %0, %1;" : "=f"(e) : "f"(g * -1.4426950408889634f));
-                asm("rcp.approx.ftz.f32 %0, %1;" : "=f"(s) : "f"(1.0f + e));
-                return s;
-            }"""
-        )
+    sigmoid_ref = _create_jit_fn(
+        """template <typename T> T moe_sigmoid(T g) {
+            float e, s;
+            asm("ex2.approx.ftz.f32 %0, %1;" : "=f"(e) : "f"(g * -1.4426950408889634f));
+            asm("rcp.approx.ftz.f32 %0, %1;" : "=f"(s) : "f"(1.0f + e));
+            return s;
+        }"""
+    )
 
     for expert in range(e):
         tokens, slots = (ids == expert).nonzero(as_tuple=True)
@@ -320,20 +381,17 @@ def oracle(x, dy, ids, p, master1, master2, fw, path, *, check_operands=None):
             def pad(value):
                 return F.pad(value, (0, 0, 0, 256 - len(t))).float()
 
-            xp = reference_pack(pad(x[t]), fw.input_norm, raw=True)
+            xp = reference_forward_pack(pad(x[t]), fw.input_norm, bf16_input=True)
             # Both checkpoint alphas apply to the raw FP32 accumulator.
             pre = (xp[2] @ raw_w1.T) * fw.fc31_alpha[expert]
             decoded_x = (xp[2].double() / fw.input_norm.double()).float()
             g, u = pre.chunk(2, -1)
             limit = path.gate_up_clamp
             gc, uc = (g, u) if limit is None else (g.clamp(max=limit), u.clamp(-limit, limit))
-            if check_operands is None:
-                s = F.silu(gc) * uc
-            else:
-                sig = sigmoid_ref(gc)
-                s = (uc * gc) * sig
+            sig = sigmoid_ref(gc)
+            s = (uc * gc) * sig
             prob = pad(p[t, k, None])
-            raw_ap = reference_pack(prob * s, a_norm, raw=True)
+            raw_ap = reference_forward_pack(prob * s, a_norm, bf16_input=False)
             ap = (*raw_ap[:2], (raw_ap[2].double() / a_norm.double()).float())
             # TRT-LLM restores checkpoint alpha after raw FP32 MMA. Dividing
             # A first changes rounding for non-power-of-two expert scales and
