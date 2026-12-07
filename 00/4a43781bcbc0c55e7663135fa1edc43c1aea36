@@ -1,0 +1,41 @@
+benchmark/csa/selection_cp_training.py
+  s_366b7a48eb29ae::t_4cb0925b1a2e2c 1-300
+docs/operations/determinism.md
+  s_366b7a48eb29ae::t_75b6aa0ed3493a 1660-1664
+docs/operations/sparse_attention/csa.md
+  s_366b7a48eb29ae::t_e548e578f63ed8 607-661
+python/cudnn/csa/selection_cp/__init__.py
+  s_366b7a48eb29ae::t_5c8ee8fd5177e7 1-342
+python/cudnn/csa/selection_cp/_layout.py
+  s_366b7a48eb29ae::t_8f037fb54221b6 1-150
+python/cudnn/csa/selection_cp/_metadata.py
+  s_366b7a48eb29ae::t_32f07a33b5e609 1-62
+python/cudnn/csa/selection_cp/_planner.py
+  s_366b7a48eb29ae::t_8c891b7315ba81 1-970
+python/cudnn/csa/selection_cp/_routing.py
+  s_366b7a48eb29ae::t_2644473d37d60d 1-118
+python/cudnn/csa/selection_cp/_windows.py
+  s_366b7a48eb29ae::t_d68b04167fe5be 1-259
+python/cudnn/ops/dsa/__init__.py
+  s_366b7a48eb29ae::t_8ed09f470d102d 9-10
+test/python/api_index/api_index.txt
+  s_366b7a48eb29ae::t_7eaaea7b220b93 1681-1682
+test/python/compressed_sparse_attention/cutedsl/test_selection_cp.py
+  s_366b7a48eb29ae::t_45b3dab33e1d0c 1-211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "004a43781bcbc0c55e7663135fa1edc43c1aea36",
+  "prompts": {},
+  "sessions": {
+    "s_366b7a48eb29ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2503d-e77c-7a92-a547-4dc388d953c0",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
