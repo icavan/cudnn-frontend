@@ -1,0 +1,35 @@
+python/cudnn/gemm/cutedsl/dense/amax/dense_blockscaled_gemm_persistent_amax.py
+  s_d533f5ea78f9c4::t_ce3462a67b50fc 1331-1332
+docs/operations/moe_ep.md
+  s_d533f5ea78f9c4::t_ce3462a67b50fc 680
+python/cudnn/gemm/cutedsl/grouped/wgrad/moe_blockscaled_grouped_gemm_wgrad.py
+  s_d533f5ea78f9c4::t_ce3462a67b50fc 1595,1614-1616
+python/cudnn/moe_ep/api.py
+  s_d533f5ea78f9c4::t_ce3462a67b50fc 1183,1188-1190,1207-1210,1212-1214
+test/python/moe_ep/nvfp4_distributed_worker.py
+  s_d533f5ea78f9c4::t_e209ac3309fb83 120-127
+test/python/moe_ep/test_nvfp4_training.py
+  s_d533f5ea78f9c4::t_e209ac3309fb83 1206-1220
+test/AGENTS.md
+  s_d533f5ea78f9c4::t_ce3462a67b50fc 989-992
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1d1a6c63af3a891303ea6691a8fc7d1d1dcb292d",
+  "prompts": {},
+  "sessions": {
+    "s_d533f5ea78f9c4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f831-c9bc-7370-9772-56a6c47774c5",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_ce3462a67b50fc": 70,
+    "t_e209ac3309fb83": 70
+  }
+}
