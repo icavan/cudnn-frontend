@@ -1,0 +1,24 @@
+test/python/linear_attention/test_kimi_cp_exchange.py
+  s_805249f1d743a6::t_71f7cf32adc748 310-320,341-361
+docs/operations/determinism.md
+  s_805249f1d743a6::t_ae8649dbd69502 100-101,1587-1588
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "45a366f00dab0a775a7e135bd3760bc7d8fc16a5",
+  "prompts": {},
+  "sessions": {
+    "s_805249f1d743a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23cce-8374-7300-be06-9c36a7ee31a9",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_71f7cf32adc748": 98
+  }
+}
