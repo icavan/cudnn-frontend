@@ -1,0 +1,36 @@
+docs/operations/moe_ep.md
+  s_d533f5ea78f9c4::t_7a478c62fa2ff7 270,683-684
+  s_d533f5ea78f9c4::t_a4c1b174cf1b5a 682
+test/python/moe_ep/test_nvfp4_training.py
+  s_d533f5ea78f9c4::t_3d4cba68f69cb7 37-42
+  s_d533f5ea78f9c4::t_735cca81b0a9a0 25,34-36,43-60
+  s_d533f5ea78f9c4::t_db1a91b3c8c68b 61-62
+python/cudnn/moe_ep/api.py
+  s_d533f5ea78f9c4::t_7a478c62fa2ff7 788-789,878-881
+  s_d533f5ea78f9c4::t_3c6f220409b576 882
+python/cudnn/moe_ep/_config.py
+  s_d533f5ea78f9c4::t_7a478c62fa2ff7 167-170
+  s_d533f5ea78f9c4::t_a4c1b174cf1b5a 171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "311ada9c0dc0bdbb3176ccaf31c6236b3278620d",
+  "prompts": {},
+  "sessions": {
+    "s_d533f5ea78f9c4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f831-c9bc-7370-9772-56a6c47774c5",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_3d4cba68f69cb7": 70,
+    "t_735cca81b0a9a0": 70,
+    "t_7a478c62fa2ff7": 70,
+    "t_a4c1b174cf1b5a": 70
+  }
+}
