@@ -20,6 +20,7 @@ from test_nvfp4_training import (
     fixture,
     buffers,
     reference_pack,
+    unpack_ref,
     physical_scales,
     MoeEp,
     MoeEpConfig,
@@ -70,6 +71,10 @@ def test_frozen_blackwell_forward(sample):
     with np.load(Path(__file__).with_name("data") / sample, allow_pickle=False) as frozen:
         tensors = {key: torch.from_numpy(frozen[key]).to(device) for key in frozen.files}
     fw = MoeEpNvfp4ForwardWeights.from_trtllm(SimpleNamespace(**tensors), tensors["input_norm"], input_channel_scale=None)
+    if sample.endswith("_routed.npz"):
+        for alpha in (fw.fc31_alpha, fw.fc2_alpha):
+            assert alpha.unique().numel() == fw.fc1.shape[0]
+            assert torch.any(torch.frexp(alpha).mantissa != 0.5)
     x = tensors["x"].view(torch.bfloat16)
     ids, p = tensors["ids"], tensors["p"]
     t, h = x.shape
@@ -329,12 +334,6 @@ def _run_pinned_blackwell_forward(root, device_index, freeze_path=None):
         if name == "cutedsl_megamoe" or name.startswith("cutedsl_megamoe."):
             assert Path(module.__file__).resolve().is_relative_to(package), f"foreign TRT-LLM module: {name}"
     validate_pinned_sources(root)
-
-
-def unpack_ref(data, sf):
-    from cudnn.moe_ep import BlockScaledTensor
-
-    return BlockScaledTensor(data, sf, MoeFormat.NVFP4, (data.shape[0], data.shape[1] * 2)).dequantize()
 
 
 def test_pinned_source_validation_rejects_changed_dependency(tmp_path, monkeypatch):

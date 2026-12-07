@@ -38,9 +38,9 @@ def reference_pack(x, norm, *, raw=False):
     # Round each FP32 division independently of the production CUDA path.
     sf = ((norm * blocks.abs().amax(-1)).double() / 6).float().clamp(max=448).to(torch.float8_e4m3fn)
     quotient = norm.double() / torch.where(sf.float() > 0, sf.double(), 1)
-    # Round the reciprocal significand to FP32 without overflowing its exponent.
-    mantissa, exponent = torch.frexp(quotient)
-    inverse = torch.ldexp(mantissa.float().double(), exponent)
+    # Preserve FP32 subnormal rounding. Above FLT_MAX, round the significand
+    # after an exact binary shift; expanding it in FP64 avoids overflow.
+    inverse = torch.where(quotient > torch.finfo(torch.float32).max, (quotient / 512).float().double() * 512, quotient.float().double())
     scaled = (blocks.double() * torch.where(sf.float() > 0, inverse, 0)[..., None]).float()
     nearest = (scaled.abs().clamp_max(6)[..., None] - levels).abs().argmin(-1)
     code = (codes[nearest] | (torch.signbit(scaled).byte() << 3)).flatten(-2)
@@ -122,7 +122,7 @@ def test_peer_dgrad_store_replay():
     remote = op.compile_dgrad(2, hidden, inner, tiles, live=True, peer_store=PeerDgradStore(2, rows // 2, hidden))
     values = mma_operand(torch.randint(256, (rows, inner // 2), device=device, dtype=torch.uint8, generator=rng))
     bank = torch.randint(256, (2, hidden, inner // 2), device=device, dtype=torch.uint8, generator=rng).view(torch.float4_e2m1fn_x2).permute(1, 2, 0)
-    sf = torch.ones((1, rows // 128, *op.blocked[0].shape[2:]), device=device).to(torch.float8_e4m3fn)
+    sf = torch.ones((1, rows // 128, *op.blocked_a.shape[2:]), device=device).to(torch.float8_e4m3fn)
     op.expert_sf.fill_(1.0)
     layout = torch.empty((1, rows, hidden), dtype=torch.float32, device=device).permute(1, 2, 0)
     reference = torch.empty_like(layout)
@@ -270,7 +270,15 @@ def test_swiglu_clamp_boundaries():
     torch.testing.assert_close(dp, (F.silu(gate) * up).sum(-1))
 
 
-def oracle(x, dy, ids, p, master1, master2, dx_norm, a_norm, w1_norm, w2_norm, path, *, check_operands=None):
+def unpack_ref(data, sf):
+    levels = sf.new_tensor([0, 0.5, 1, 1.5, 2, 3, 4, 6], dtype=torch.float32)
+    codes = torch.stack((data & 15, data >> 4), dim=-1).flatten(-2)
+    magnitude = levels[(codes & 7).long()]
+    values = torch.where(codes < 8, magnitude, -magnitude)
+    return (values.unflatten(-1, (-1, 16)) * sf.float().unsqueeze(-1)).flatten(-2)
+
+
+def oracle(x, dy, ids, p, master1, master2, fw, path, *, check_operands=None):
     e, _, h = master1.shape
     i = master2.shape[-1]
     route_y = torch.zeros((*p.shape, h), device=x.device)
@@ -278,9 +286,6 @@ def oracle(x, dy, ids, p, master1, master2, dx_norm, a_norm, w1_norm, w2_norm, p
     dp = torch.zeros_like(p)
     dw1, dw2 = torch.zeros_like(master1), torch.zeros_like(master2)
     saved = []
-
-    def q(v, n):
-        return reference_pack(v, n)[2]
 
     def backward_gemm(a, b, divisor):
         # The GEMM consumes raw block-scaled operands. Restore both global
@@ -293,23 +298,32 @@ def oracle(x, dy, ids, p, master1, master2, dx_norm, a_norm, w1_norm, w2_norm, p
         # Reproduce just the scalar PTX operations independently of FE kernels.
         from torch.cuda.jiterator import _create_jit_fn
 
-        sigmoid_ref = _create_jit_fn("""template <typename T> T moe_sigmoid(T g) {
+        sigmoid_ref = _create_jit_fn(
+            """template <typename T> T moe_sigmoid(T g) {
                 float e, s;
                 asm("ex2.approx.ftz.f32 %0, %1;" : "=f"(e) : "f"(g * -1.4426950408889634f));
                 asm("rcp.approx.ftz.f32 %0, %1;" : "=f"(s) : "f"(1.0f + e));
                 return s;
-            }""")
+            }"""
+        )
 
     for expert in range(e):
         tokens, slots = (ids == expert).nonzero(as_tuple=True)
+        if not len(tokens):
+            continue
+        raw_w1 = unpack_ref(fw.fc1.data[expert], fw.fc1.scale[expert])
+        raw_w2 = unpack_ref(fw.fc2.data[expert], fw.fc2.scale[expert])
+        a_norm = fw.fc1_norm_const[expert]
         for begin in range(0, len(tokens), 256):
             t, k = tokens[begin : begin + 256], slots[begin : begin + 256]
 
             def pad(value):
                 return F.pad(value, (0, 0, 0, 256 - len(t))).float()
 
-            xp = reference_pack(pad(x[t]), dx_norm)
-            pre = xp[2] @ q(master1[expert], w1_norm).T
+            xp = reference_pack(pad(x[t]), fw.input_norm, raw=True)
+            # Both checkpoint alphas apply to the raw FP32 accumulator.
+            pre = (xp[2] @ raw_w1.T) * fw.fc31_alpha[expert]
+            decoded_x = (xp[2].double() / fw.input_norm.double()).float()
             g, u = pre.chunk(2, -1)
             limit = path.gate_up_clamp
             gc, uc = (g, u) if limit is None else (g.clamp(max=limit), u.clamp(-limit, limit))
@@ -319,13 +333,12 @@ def oracle(x, dy, ids, p, master1, master2, dx_norm, a_norm, w1_norm, w2_norm, p
                 sig = sigmoid_ref(gc)
                 s = (uc * gc) * sig
             prob = pad(p[t, k, None])
-            raw_ap = reference_pack(prob * s, a_norm[expert], raw=True)
-            ap = (*raw_ap[:2], (raw_ap[2].double() / a_norm[expert].double()).float())
+            raw_ap = reference_pack(prob * s, a_norm, raw=True)
+            ap = (*raw_ap[:2], (raw_ap[2].double() / a_norm.double()).float())
             # TRT-LLM restores checkpoint alpha after raw FP32 MMA. Dividing
             # A first changes rounding for non-power-of-two expert scales and
             # can flip the final BF16 result despite identical FP4 operands.
-            raw_w2 = reference_pack(master2[expert], w2_norm, raw=True)[2]
-            y = (raw_ap[2] @ raw_w2.T) * (1 / (w2_norm * a_norm[expert]))
+            y = (raw_ap[2] @ raw_w2.T) * fw.fc2_alpha[expert]
             route_y[t, k] = y[: len(t)].bfloat16().float()
             yt = pad(dy[t])
             da = backward_gemm(reference_pack(yt, path.dy_norm, raw=True)[2], reference_pack(master2[expert].T, 2.0, raw=True)[2], path.dy_norm * 2.0)
@@ -346,13 +359,13 @@ def oracle(x, dy, ids, p, master1, master2, dx_norm, a_norm, w1_norm, w2_norm, p
             )[: len(t)]
             gu_k, x_k, dy_k, a_k = (
                 reference_pack(v.T, norm, raw=True)
-                for v, norm in ((dgu, path.dgu_norm), (xp[2], path.x_wgrad_norm), (yt, path.dy_norm), (ap[2], path.a_wgrad_norm))
+                for v, norm in ((dgu, path.dgu_norm), (decoded_x, path.x_wgrad_norm), (yt, path.dy_norm), (ap[2], path.a_wgrad_norm))
             )
             dw1[expert] += gu_k[2] @ x_k[2].T
             dw2[expert] += dy_k[2] @ a_k[2].T
             if check_operands is not None:
                 check_operands(expert, begin, gu_k, x_k, dy_k, a_k)
-            saved.append((t * ids.shape[1] + k, xp, ap, y))
+            saved.append((t * ids.shape[1] + k, xp, ap, pre))
     dw1 = (dw1.double() / x.new_tensor(path.dgu_norm * path.x_wgrad_norm, dtype=torch.float32).double()).float()
     dw2 = (dw2.double() / x.new_tensor(path.dy_norm * path.a_wgrad_norm, dtype=torch.float32).double()).float()
     # The source combines dX in slot order. A parallel torch.sum can put a
@@ -366,6 +379,22 @@ def oracle(x, dy, ids, p, master1, master2, dx_norm, a_norm, w1_norm, w2_norm, p
     return y.bfloat16(), dx.bfloat16(), dp, dw1, dw2, saved
 
 
+def bf16_reference_swiglu(g, u, limit):
+    if limit is not None:
+        # PyTorch clamp differentiates through equality; training uses open bounds.
+        g = torch.where(g < limit, g, limit)
+        u = torch.where(u.abs() < limit, u, u.clamp(-limit, limit).detach())
+    return F.silu(g) * u
+
+
+def test_bf16_reference_clamp_gradient_at_equality():
+    g = torch.tensor([2.0, 1.0, 1.0, 1.0], requires_grad=True)
+    u = torch.tensor([1.0, -2.0, 2.0, 1.0], requires_grad=True)
+    dg, du = torch.autograd.grad(bf16_reference_swiglu(g, u, 2.0).sum(), (g, u))
+    assert dg[0] == 0 and torch.all(du[1:3] == 0)
+    assert dg[-1] > 0 and du[-1] > 0
+
+
 def buffers(req, cls, device):
     return cls(**{f.name: torch.empty(req[f.name][0], device=device, dtype=req[f.name][2]) for f in fields(cls)})
 
@@ -375,12 +404,14 @@ def fixture(e, h, i, device, *, expert_offset=0):
     w1, w2 = [torch.randn(shape, generator=gen, device=device) / 8 for shape in ((e, 2 * i, h), (e, h, i))]
 
     def weight(value, norm):
-        data, sf, _ = reference_pack(value, norm)
+        data, sf, _ = reference_pack(value, norm, raw=True)
         return BlockScaledTensor(data, sf, MoeFormat.NVFP4, tuple(value.shape))
 
-    norms = torch.arange(expert_offset + 1, expert_offset + e + 1, device=device, dtype=torch.float32) * 2
-    one = torch.ones(e, device=device)
-    fw = MoeEpNvfp4ForwardWeights(weight(w1, 8), weight(w2, 4), one.new_tensor(4.0), norms, one / 32, 1 / (4 * norms))
+    expert = torch.arange(expert_offset, expert_offset + e, device=device, dtype=torch.float32)
+    w1_norm = 8 + expert.remainder(5)
+    input_norm = expert.new_tensor(4.0)
+    a_norm = (expert + 1) * 2
+    fw = MoeEpNvfp4ForwardWeights(weight(w1, w1_norm[:, None, None]), weight(w2, 4), input_norm, a_norm, 1 / (input_norm * w1_norm), 1 / (4 * a_norm))
     bw = MoeEpNvfp4BackwardWeights.from_master(w1, w2, w1_norm=4.0, w2_norm=2.0)
     return fw, bw, w1, w2
 
@@ -448,12 +479,12 @@ def test_training(count, h, i, record_property):
             with pytest.raises(ValueError, match=f"{name} must not alias"):
                 op.training_forward(x, ids, p, weights=replace(fw, **{name: scale}), out=rec)
         assert torch.all(rec.activation_norms == 2.0)
-        shared = torch.ones(e, device=device)
+        shared = torch.ones(1, device=device).expand(e)
         op.training_forward(x, ids, p, weights=replace(fw, fc31_alpha=shared, fc2_alpha=shared, input_norm=shared[0]), out=rec)
         # Checkpoint scales can occupy a column of a larger tensor or be broadcast.
         norm = torch.stack((shared, fw.fc1_norm_const), dim=1)[:, 1]
         alpha2 = torch.stack((fw.fc2_alpha, shared), dim=1)[:, 0]
-        fw = replace(fw, fc1_norm_const=norm, fc31_alpha=fw.fc31_alpha[:1].expand(e), fc2_alpha=alpha2)
+        fw = replace(fw, fc1_norm_const=norm, fc2_alpha=alpha2)
     y = op.training_forward(x, ids, p, weights=fw, out=rec)
     if count == 257:
         other = buffers(req, MoeEpTrainingForwardOutputs, device)
@@ -461,12 +492,13 @@ def test_training(count, h, i, record_property):
     dx, dp, operands = op.training_backward(dy, ids, p, weights=bw, forward_record=rec, out=out)
     dw1, dw2 = torch.empty_like(w1), torch.empty_like(w2)
     op.training_wgrad(operands, dw1=dw1, dw2=dw2)
-    expected = oracle(x, dy, ids, p, w1, w2, 4.0, fw.fc1_norm_const, 8.0, 4.0, path)
+    expected = oracle(x, dy, ids, p, w1, w2, fw, path)
     for a, b in zip((y, dx, dp, dw1, dw2), expected[:5]):
         torch.testing.assert_close(a, b, rtol=3e-5, atol=3e-5)
-    for tile, (idx, xp, ap, _) in enumerate(expected[-1]):
+    for tile, (idx, xp, ap, pre) in enumerate(expected[-1]):
         row = slice(tile * 256, tile * 256 + len(idx))
         assert torch.equal(rec.route_slots[row], idx)
+        torch.testing.assert_close(rec.fc1_preact[row], pre[: len(idx)], rtol=3e-6, atol=3e-6)
         for buf, val in ((rec.fc1_a, xp[0]), (rec.fc1_sfa, xp[1]), (rec.saved_a, ap[0]), (rec.saved_sfa, ap[1])):
             assert torch.equal(buf[row].view(torch.uint8), val[: len(idx)].view(torch.uint8))
     if (count, h) == (17, 128):
@@ -553,7 +585,7 @@ def test_training(count, h, i, record_property):
         for expert in range(e):
             tokens, slots = (ids == expert).nonzero(as_tuple=True)
             g, u = F.linear(xb[tokens], mb1[expert]).float().chunk(2, -1)
-            s = F.silu(g.clamp(max=2.0)) * u.clamp(-2.0, 2.0)
+            s = bf16_reference_swiglu(g, u, path.gate_up_clamp)
             z = F.linear((s * probs[tokens, slots, None]).bfloat16(), mb2[expert])
             y_ref.index_add_(0, tokens, z.float())
         grads = torch.autograd.grad(y_ref, (xb, probs, mb1, mb2), dy.float())
@@ -604,7 +636,7 @@ def test_deferred_wgrad_survives_forward_reuse():
         forward(expert)
         _, _, operands = op.training_backward(dy, ids, p, out=out, dw1=dw1, dw2=dw2, **kwargs)
         assert torch.count_nonzero(dw1[expert]) and torch.count_nonzero(dw2[expert])
-        ref = oracle(x, dy, ids, p, w1, w2, 4.0, fw.fc1_norm_const, 8.0, 4.0, path)
+        ref = oracle(x, dy, ids, p, w1, w2, fw, path)
         for value, reference in zip((out.grad_activation, out.dprob, dw1, dw2), ref[1:5]):
             torch.testing.assert_close(value, reference, rtol=3e-5, atol=3e-5)
         expected.append((dw1.clone(), dw2.clone()))
@@ -901,7 +933,7 @@ def test_resolved_receive_capacity(padding, capacity):
 
 @pytest.mark.usefixtures("nvfp4_gpu")
 def test_strict_route_validation_does_not_sync():
-    from cudnn.moe_ep._validation import _validate_expert_ids
+    from cudnn.moe_ep._validation import validate_training_input
 
     with MoeEp(
         MoeEpConfig(
@@ -911,16 +943,62 @@ def test_strict_route_validation_does_not_sync():
         )
     ) as op:
         ids = torch.tensor([[0], [1]], device="cuda", dtype=torch.int32)
+        x = torch.zeros((2, 32), device=ids.device, dtype=torch.bfloat16)
+        prob = torch.ones((2, 1), device=ids.device)
         mode = torch.cuda.get_sync_debug_mode()
         torch.cuda.set_sync_debug_mode("error")
         try:
-            _validate_expert_ids(op._execution_state.resolved_config, ids)
+            validate_training_input(op._execution_state.resolved_config, "activation", x, ids, prob, device=x.device)
         finally:
             torch.cuda.set_sync_debug_mode(mode)
 
 
 @pytest.mark.usefixtures("nvfp4_gpu")
+@pytest.mark.parametrize("width", [32, 128])
+def test_checkpoint_negative_views_follow_graph_replay(width):
+    device = torch.device("cuda", torch.cuda.current_device())
+    config = MoeEpConfig(
+        model=MoeEpModelConfig(num_experts=2, hidden_size=width, intermediate_size=width, top_k=2),
+        parallel=MoeEpParallelConfig(max_tokens_per_rank=8),
+        data_path=MoeEpDataPathConfig(compute_format=MoeFormat.NVFP4, gate_up_clamp=2.0),
+    )
+    with MoeEp(config) as op:
+        req = op.prepare_training(device=device)
+        actual, expected = [buffers(req, MoeEpTrainingForwardOutputs, device) for _ in range(2)]
+        fw, _, _, _ = fixture(2, width, width, device)
+        scales = {}
+        for name in ("input_norm", "fc1_norm_const", "fc31_alpha", "fc2_alpha"):
+            scale = getattr(fw, name)
+            scales[name] = torch.complex(torch.zeros_like(scale), -scale).conj().imag
+            assert scales[name].is_neg()
+        lazy = replace(fw, **scales)
+        x = torch.arange(8 * width, device=device).remainder(7).to(torch.bfloat16).reshape(8, width)
+        ids = torch.tensor([0, 1], device=device, dtype=torch.int32).repeat(8, 1)
+        p = torch.tensor([0.25, 0.75], device=device).repeat(8, 1)
+        op.training_forward(x, ids, p, weights=lazy, out=actual)
+        with owned_graph() as graph:
+            with torch.cuda.graph(graph):
+                y = op.training_forward(x, ids, p, weights=lazy, out=actual)
+            for factor in (1.0, 0.75):
+                for scale in scales.values():
+                    scale.mul_(factor)
+                graph.replay()
+                materialized = replace(fw, **{name: scale.resolve_neg() for name, scale in scales.items()})
+                y_ref = op.training_forward(x, ids, p, weights=materialized, out=expected)
+                assert torch.equal(y, y_ref)
+                active = expected.route_slots >= 0
+                assert torch.equal(actual.route_slots, expected.route_slots)
+                assert torch.equal(actual.activation_norms, expected.activation_norms)
+                for name in ("fc1_a", "fc1_sfa", "fc1_preact", "saved_a", "saved_sfa"):
+                    lhs, rhs = getattr(actual, name), getattr(expected, name)
+                    assert torch.equal(lhs.view(torch.uint8)[active], rhs.view(torch.uint8)[active]), name
+
+
+@pytest.mark.usefixtures("nvfp4_gpu")
 def test_small_forward_reads_expert_bank(monkeypatch):
+    from cudnn.gemm.cutedsl.dense.amax.api import GemmAmaxSm100
+
+    monkeypatch.setattr(GemmAmaxSm100, "compile", lambda *args, **kwargs: pytest.fail("unexpected standalone amax GEMM compilation"))
     config = MoeEpConfig(
         model=MoeEpModelConfig(num_experts=2, hidden_size=32, intermediate_size=32, top_k=2),
         parallel=MoeEpParallelConfig(max_tokens_per_rank=257),
@@ -942,7 +1020,7 @@ def test_small_forward_reads_expert_bank(monkeypatch):
         with monkeypatch.context() as patch:
             patch.setattr(torch, "index_select", reject_weight_gather)
             y = op.training_forward(x, ids, prob, weights=fw, out=rec)
-        ref = oracle(x, x, ids, prob, w1, w2, 4.0, fw.fc1_norm_const, 8.0, 4.0, config.data_path)
+        ref = oracle(x, x, ids, prob, w1, w2, fw, config.data_path)
         torch.testing.assert_close(y, ref[0], rtol=3e-5, atol=3e-5)
 
 
@@ -1061,14 +1139,34 @@ def test_strict_cuda_route_validation_rejects_invalid_ids(invalid):
 
     script = f"""
 import torch
-from types import SimpleNamespace
-from cudnn.moe_ep._validation import _validate_expert_ids
+from cudnn.moe_ep import MoeEp, MoeEpConfig, MoeEpDataPathConfig, MoeEpModelConfig, MoeEpParallelConfig, MoeFormat
+from cudnn.moe_ep._validation import validate_forward, validate_training_input
 torch.cuda.set_device({torch.cuda.current_device()})
-config = SimpleNamespace(public_config=SimpleNamespace(model=SimpleNamespace(num_experts=2)))
-_validate_expert_ids(config, torch.tensor([0, {invalid}], device='cuda', dtype=torch.int32))
+def config(fmt):
+    op = MoeEp(MoeEpConfig(model=MoeEpModelConfig(num_experts=2, hidden_size=32, intermediate_size=32, top_k=1),
+        parallel=MoeEpParallelConfig(max_tokens_per_rank=2), data_path=MoeEpDataPathConfig(compute_format=fmt)))
+    return op._execution_state.resolved_config
+mx = config(MoeFormat.MXFP8)
+nv = config(MoeFormat.NVFP4)
+x = torch.zeros((2, 32), device="cuda", dtype=torch.bfloat16)
+ids = torch.tensor([[0], [{invalid}]], device=x.device, dtype=torch.int32)
+p = torch.ones((2, 1), device=x.device)
+w1, w2 = [x.new_empty(shape) for shape in ((2, 32, 64), (2, 32, 32))]
+for validate in (lambda: validate_forward(mx, x, w1, w2, ids, p),
+                 lambda: validate_training_input(mx, "activation", x, ids, p, device=x.device)):
+    try:
+        validate()
+    except ValueError as exc:
+        assert "valid global expert id" in str(exc)
+    else:
+        raise AssertionError("strict eager validation returned for an invalid expert id")
+    torch.cuda.synchronize()
+print("recoverable route validation passed", flush=True)
+validate_training_input(nv, "activation", x, ids, p, device=x.device)
 torch.cuda.synchronize()
 """
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    assert "recoverable route validation passed" in result.stdout, result.stderr
     assert result.returncode != 0
     assert "valid global expert id" in result.stderr and "device-side assert" in result.stderr
 

@@ -66,13 +66,12 @@ class TileGemm:
         self.amax = torch.zeros((1, 1, 1), dtype=torch.float32, device=device)
         self.op = GemmAmaxSm100(a, b, sfa, sfb, self.output, self.amax, sf_vec_size=16)
         self.op.num_cluster_overlap_margin = max(self.op.num_cluster_overlap_margin, communication_sms)
-        self.blocked = (sfa, sfb)
-        self.padded = tuple(torch.zeros((t.shape[1] * 128, t.shape[2] * 4), dtype=torch.uint8, device=device) for t in self.blocked)
+        self.blocked_a = sfa
+        self.padded_a = torch.zeros((sfa.shape[1] * 128, sfa.shape[2] * 4), dtype=torch.uint8, device=device)
         self.op.check_support()
-        self.op.compile()
 
     def prepare_expert_bank(self, experts, n, k, device):
-        self.expert_sf = torch.empty((experts, *self.blocked[1].shape[1:]), device=device, dtype=torch.float8_e4m3fn)
+        self.expert_sf = torch.empty((experts, *self.op.sfb_desc.shape[1:]), device=device, dtype=torch.float8_e4m3fn)
         self.expert_sf_pad = None
         if n % 128 or k % 64:
             self.expert_sf_pad = torch.zeros((experts, (n + 127) // 128 * 128, (k + 63) // 64 * 4), dtype=torch.uint8, device=device)
@@ -92,6 +91,9 @@ class TileGemm:
         op = self.op
         impl = op._kernel(sf_vec_size=16, mma_tiler_mn=op.mma_tiler_mn, cluster_shape_mn=op.cluster_shape_mn, collect_amax=False)
         clusters = cutlass.utils.HardwareInfo().get_max_active_clusters(op.cluster_shape_mn[0] * op.cluster_shape_mn[1])
+        clusters -= op.num_cluster_overlap_margin
+        if clusters <= 0:
+            raise ValueError("max_active_clusters must be > 0 after applying overlap margin; reduce CUDNNFE_CLUSTER_OVERLAP_MARGIN")
         fake = op._make_fake_cute_tensor_from_desc
 
         def matrix(dtype, m, kk):
@@ -115,12 +117,12 @@ class TileGemm:
             a_tensor=matrix(cutlass.Float4E2M1FN, tiles * 256, k),
             b_tensor=make_fake_compact_tensor(cutlass.Float4E2M1FN, (n, k, experts), stride_order=(1, 0, 2), assumed_align=16),
             sfa_tensor=make_fake_compact_tensor(
-                cutlass.Float8E4M3FN, (1, tiles * 2, *self.blocked[0].shape[2:]), stride_order=(5, 4, 3, 2, 1, 0), assumed_align=16
+                cutlass.Float8E4M3FN, (1, tiles * 2, *self.blocked_a.shape[2:]), stride_order=(5, 4, 3, 2, 1, 0), assumed_align=16
             ),
             sfb_tensor=make_fake_compact_tensor(cutlass.Float8E4M3FN, tuple(self.expert_sf.shape), stride_order=(5, 4, 3, 2, 1, 0), assumed_align=16),
             c_tensor=matrix(cutlass.Float32, tiles * 256, n),
             amax_tensor=fake(op.amax_desc),
-            max_active_clusters=clusters - op.num_cluster_overlap_margin,
+            max_active_clusters=clusters,
             stream=make_fake_stream(use_tvm_ffi_env_stream=False),
             **store_kwargs,
             weight_expert=make_fake_compact_tensor(cutlass.Int64, (tiles,), stride_order=(0,), assumed_align=8),
@@ -168,11 +170,11 @@ class TileGemm:
         from cuda.bindings import driver as cuda
 
         a, sf = lhs
-        self.block_scale(sf, self.padded[0], self.blocked[0])
+        self.block_scale(sf, self.padded_a, self.blocked_a)
         if ready is not None:
             ready.record(torch.cuda.current_stream())
         self.direct(
-            mma_operand(a), bank, self.blocked[0], self.expert_sf, self.output, self.amax, cuda.CUstream(torch.cuda.current_stream().cuda_stream), expert
+            mma_operand(a), bank, self.blocked_a, self.expert_sf, self.output, self.amax, cuda.CUstream(torch.cuda.current_stream().cuda_stream), expert
         )
         return self.output.squeeze(-1)
 
@@ -181,13 +183,3 @@ class TileGemm:
         pad[: sf.shape[0], : sf.shape[1]].copy_(sf.view(torch.uint8))
         atom = pad.view(blocked.shape[1], 4, 32, blocked.shape[2], 4).permute(0, 3, 2, 1, 4)
         blocked[0].view(torch.uint8).copy_(atom)
-
-    def __call__(self, lhs, rhs, *, ready=None):
-        a, sfa = lhs
-        b, sfb = rhs
-        for sf, pad, blocked in zip((sfa, sfb), self.padded, self.blocked):
-            self.block_scale(sf, pad, blocked)
-        if ready is not None:
-            ready.record(torch.cuda.current_stream())
-        self.op.execute(mma_operand(a), mma_operand(b), *self.blocked, self.output, self.amax)
-        return self.output.squeeze(-1)

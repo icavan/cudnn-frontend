@@ -196,8 +196,8 @@ class MoeEp:
     instance for another device.
 
     ``validation_mode="strict"`` validates expert IDs before eager execution.
-    CUDA value validation is asynchronous: invalid IDs cause a device assertion
-    and the process must be restarted. CPU validation raises ``ValueError``.
+    Invalid IDs raise ``ValueError`` in inference and MXFP8 training. NVFP4 training
+    validates asynchronously on CUDA, where a failed device assertion requires a process restart.
     ``validation_mode="trusted"`` skips only that value-range check; callers
     must guarantee that every routing ID belongs to ``[0, num_experts)``.
     Negative IDs and dropped-route sentinels are not supported. CUDA Graph

@@ -1027,10 +1027,16 @@ because their router order and padding differ. The EP8 worker gives ranks
 different weight banks and checkpoint scales and gathers the actual banks for
 its independent oracle. Preserve these distinctions when shrinking a fixture.
 The oracle must also preserve checkpoint scale placement: TRT-LLM applies
-`fc2_alpha` after the raw FP32 GEMM. Dividing decoded A before the GEMM is not
+`fc31_alpha` and `fc2_alpha` after their respective raw FP32 GEMMs. Exercise
+both with distinct, non-power-of-two expert scales. Dividing an operand before the GEMM is not
 equivalent at FP32/BF16 rounding boundaries for non-power-of-two expert scales.
 The distinct-expert EP8 regression exposes this even with byte-identical FP4
 operands; fix the reference arithmetic, not the output tolerance.
+
+For an FP4 tie, inspect the FP32 value immediately before the nibble cast.
+On PyTorch 2.8 CUDA, reconstructing a reciprocal of 1536 with FP64
+`torch.ldexp` yielded 1535.9999999999998 and flipped the reference nibble.
+Apply any required exponent shift with exact binary multiplication.
 
 An independent vendor GEMM is not a bitwise oracle for a long FP32 reduction:
 its accumulation tree can differ. Preserve byte equality for serial versus

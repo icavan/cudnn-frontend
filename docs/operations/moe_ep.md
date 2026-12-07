@@ -205,9 +205,10 @@ supported. Private fixed-capacity staging may use `-1` after row `T`; callers
 never pass or consume that tail.
 
 `validation_mode="strict"` checks expert-ID values during eager execution and
-warmup. On CUDA this uses an asynchronous device assertion; invalid IDs poison
-the CUDA context and require restarting the process. CPU validation raises
-`ValueError`. `"trusted"` skips that device-value check and relies on the caller.
+warmup. Inference and MXFP8 training raise `ValueError` for invalid IDs. NVFP4
+training checks IDs asynchronously on CUDA. An invalid ID in that path triggers
+a device assertion and requires restarting the process. `"trusted"` skips the
+ID value check and relies on the caller.
 Structural shape, dtype, device, capacity, aliasing, and output checks stay
 enabled in both modes. CUDA Graph capture and replay perform no semantic
 routing validation, so routing contents updated at captured addresses must
@@ -724,7 +725,9 @@ logical forward weights can be supplied directly through the same type.
 FC1 and FC2 multiply their raw FP32 accumulators by `fc31_alpha[e]` and
 `fc2_alpha[e]`. The FC2 input is quantized *after* multiplying the clamped
 SwiGLU result by the routing probability, using `fc1_norm_const[e]` as its
-encoding multiplier. Give each live microbatch a separate forward record and
+encoding multiplier. Forward reads the logical values of strided, broadcast and
+lazy-negative checkpoint scale views, including updates at fixed addresses on
+graph replay. Give each live microbatch a separate forward record and
 pass its matching routing tensors to backward. The record contains FP32 preactivations,
 the actual X/A bytes and scales, and rank-major flattened token/slot indices.
 Its expert offsets are exclusive ends of 256-row padded segments.
@@ -831,7 +834,8 @@ and `test_nvfp4_trtllm.py`. The frozen quantization and forward fixtures run wit
 To repeat the live MegaMoE comparison, set `TRTLLM_MEGAMOE_KERNELS` to
 `tensorrt_llm/_torch/moe/kernels` in the pinned checkout.
 The routed forward fixture has 257 distinct input rows, changing top-k slots,
-probabilities including zero and one, and four distinct expert scales. Its
+probabilities including zero and one, and distinct FC1 and FC2 alphas for all
+four experts. Both GEMMs exercise non-power-of-two alphas. Its
 257-route expert crosses the 256-row FE tile boundary. The comparison decodes
 TRT-LLM's original token/slot metadata instead of assuming identical router order
 or padding. To regenerate the fixture from verified vendor source on a GPU:

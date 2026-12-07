@@ -236,9 +236,12 @@ class ExpertForward:
         torch.searchsorted(record.expert_offsets, self.starts, right=True, out=self.owners)
         torch.div(record.expert_offsets[-1], 256, rounding_mode="floor", out=self.bounds[1])
         bank1, bank2 = self.g1.bind_dgrad(weights.fc1), self.g2.bind_dgrad(weights.fc2)
-        # The public checkpoint accepts strided scale views.
-        norm1 = weights.input_norm.view(1)
-        norm2, alpha1, alpha2 = weights.fc1_norm_const, weights.fc31_alpha, weights.fc2_alpha
+        # CuTe sees storage and strides. Materialize a lazy negative sign on the
+        # calling stream so replay observes updates to the checkpoint storage.
+        norm1 = weights.input_norm.resolve_neg().view(1)
+        norm2 = weights.fc1_norm_const.resolve_neg()
+        alpha1 = weights.fc31_alpha.resolve_neg()
+        alpha2 = weights.fc2_alpha.resolve_neg()
         slots = record.route_slots
 
         def packs(data, sf):

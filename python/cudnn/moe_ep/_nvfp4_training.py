@@ -412,12 +412,13 @@ class Nvfp4Training:
         routes = x.new_empty((self.rows, self.h))
         fc1, fc2 = self.gemms[TILE, 2 * self.i, self.h], self.gemms[TILE, self.h, self.i]
         bank1, bank2 = fc1.bind_dgrad(weights.fc1), fc2.bind_dgrad(weights.fc2)
+        input_norm = weights.input_norm.resolve_neg()
         for _, rows, e in self.tiles(ends):
             slot = slots[rows]
             ix = slot.clamp_min(0)
             xt = torch.where(slot[:, None] >= 0, x[ix // self.k], 0)
             xp = out.fc1_a[rows], out.fc1_sfa[rows]
-            self.pack_x.run(xt, weights.input_norm, *xp)
+            self.pack_x.run(xt, input_norm, *xp)
             pre = fc1.dgrad(xp, bank1, e) * weights.fc31_alpha.index_select(0, e)
             out.fc1_preact[rows].copy_(pre)
             weighted = self.activation_fwd.run(pre, torch.where(slot >= 0, prob[ix], 0.0))

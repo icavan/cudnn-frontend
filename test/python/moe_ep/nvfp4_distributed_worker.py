@@ -130,7 +130,23 @@ def main():
     # Distinct rank-local banks and scales expose wrong peer/expert selection.
     # The oracle consumes the actual global banks, never a repeated local bank.
     global_w1, global_w2 = gather_experts(w1), gather_experts(w2)
-    global_norms = gather_experts(fw.fc1_norm_const)
+
+    def gather_matrix(matrix):
+        return replace(
+            matrix,
+            data=gather_experts(matrix.data),
+            scale=gather_experts(matrix.scale.view(torch.uint8)).view(matrix.scale.dtype),
+            logical_shape=(experts, *matrix.shape[1:]),
+        )
+
+    global_fw = replace(
+        fw,
+        fc1=gather_matrix(fw.fc1),
+        fc2=gather_matrix(fw.fc2),
+        fc1_norm_const=gather_experts(fw.fc1_norm_const),
+        fc31_alpha=gather_experts(fw.fc31_alpha),
+        fc2_alpha=gather_experts(fw.fc2_alpha),
+    )
     gen = torch.Generator(device=device).manual_seed(523)
     tmp = [torch.randn((8 * t, h), generator=gen, device=device, dtype=torch.bfloat16) for _ in range(2)]
     src = slice(rank * t, (rank + 1) * t)
@@ -221,10 +237,7 @@ def main():
                 prob,
                 global_w1,
                 global_w2,
-                4.0,
-                global_norms,
-                8.0,
-                4.0,
+                global_fw,
                 path,
                 check_operands=check_operands if k > 2 else None,
             )
