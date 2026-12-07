@@ -1,0 +1,56 @@
+python/cudnn/moe_ep/_validation.py
+  s_d533f5ea78f9c4::t_67f3793852b1f9 126-127,139-140,213,581,595-596
+test/AGENTS.md
+  s_d533f5ea78f9c4::t_a37a04636f2a0a 1030-1031
+  s_d533f5ea78f9c4::t_ec869f7c7f22f3 1036-1040
+test/python/moe_ep/test_nvfp4_training.py
+  s_d533f5ea78f9c4::t_e75f67a6a2be45 125,273-281,312-316,323-326,336-337,341,362,407,410-414,487,495,639,1023
+  s_d533f5ea78f9c4::t_7ae55bf0c17d25 301-302,307-308
+  s_d533f5ea78f9c4::t_a37a04636f2a0a 368,382-397,482,498,501,588,936,946-947,951,999-1001,1142-1143,1145-1165,1169
+  s_d533f5ea78f9c4::t_060b28bd0fccdf 957-996
+  s_d533f5ea78f9c4::t_ec99e6120e1b16 41-43
+  s_d533f5ea78f9c4::t_2d884ac1680d12 956
+python/cudnn/moe_ep/_nvfp4.py
+  s_d533f5ea78f9c4::t_67f3793852b1f9 69-70,74,94-96,120,125,173,177
+test/python/moe_ep/nvfp4_distributed_worker.py
+  s_d533f5ea78f9c4::t_7ae55bf0c17d25 133
+  s_d533f5ea78f9c4::t_e75f67a6a2be45 134-149,240
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_d533f5ea78f9c4::t_67f3793852b1f9 415,421
+python/cudnn/moe_ep/api.py
+  s_d533f5ea78f9c4::t_67f3793852b1f9 199-200
+docs/operations/moe_ep.md
+  s_d533f5ea78f9c4::t_ec869f7c7f22f3 210-211,728-730,837-838
+  s_d533f5ea78f9c4::t_67f3793852b1f9 208-209
+python/cudnn/moe_ep/_nvfp4_forward.py
+  s_d533f5ea78f9c4::t_67f3793852b1f9 239-244
+test/python/moe_ep/test_nvfp4_trtllm.py
+  s_d533f5ea78f9c4::t_a37a04636f2a0a 74
+  s_d533f5ea78f9c4::t_e75f67a6a2be45 23
+  s_d533f5ea78f9c4::t_ec869f7c7f22f3 75-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e949e5b25cf49b35c76c0fe6ffa996e760e9da8f",
+  "prompts": {},
+  "sessions": {
+    "s_d533f5ea78f9c4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f831-c9bc-7370-9772-56a6c47774c5",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_060b28bd0fccdf": 69,
+    "t_67f3793852b1f9": 69,
+    "t_7ae55bf0c17d25": 69,
+    "t_a37a04636f2a0a": 69,
+    "t_e75f67a6a2be45": 69,
+    "t_ec869f7c7f22f3": 69,
+    "t_ec99e6120e1b16": 69
+  }
+}
