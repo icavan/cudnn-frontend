@@ -123,15 +123,26 @@ def _validate_tensor_representation(
 def _validate_expert_ids(
     config: ResolvedMoeEpConfig,
     topk_idx: torch.Tensor,
+    *,
+    async_cuda: bool = False,
 ) -> None:
     expert_ids = topk_idx.reshape(-1)
     num_experts = config.public_config.model.num_experts
-    if expert_ids.numel() > 0 and bool(((expert_ids < 0) | (expert_ids >= num_experts)).any().item()):
-        raise ValueError(
-            "topk_idx must contain a valid global expert id in "
-            f"[0, {num_experts}) for every route; negative and "
-            "dropped-route sentinel values are not supported"
-        )
+    if expert_ids.numel() == 0:
+        return
+    message = (
+        "topk_idx must contain a valid global expert id in "
+        f"[0, {num_experts}) for every route; negative and "
+        "dropped-route sentinel values are not supported"
+    )
+    valid = ((expert_ids >= 0) & (expert_ids < num_experts)).all()
+    if async_cuda and expert_ids.is_cuda:
+        # NVFP4 training keeps strict eager validation on-device. A failed CUDA assertion is
+        # asynchronous and requires restarting the process, like other device
+        # assertions. Capture retains the documented caller-validated contract.
+        torch._assert_async(valid, message)
+    elif not bool(valid):
+        raise ValueError(message)
 
 
 def _validate_routes(
@@ -139,8 +150,6 @@ def _validate_routes(
     token_count: int,
     topk_idx: torch.Tensor,
     topk_weights: torch.Tensor,
-    *,
-    validate_expert_ids: bool,
 ) -> None:
     if not isinstance(topk_idx, torch.Tensor):
         raise ValueError(f"topk_idx must be a torch.Tensor, got {type(topk_idx).__name__}")
@@ -160,8 +169,6 @@ def _validate_routes(
     max_tokens_per_rank = config.public_config.parallel.max_tokens_per_rank
     if max_tokens_per_rank is not None and token_count > max_tokens_per_rank:
         raise ValueError(f"token count {token_count} exceeds " f"max_tokens_per_rank={max_tokens_per_rank}")
-    if validate_expert_ids:
-        _validate_expert_ids(config, topk_idx)
 
 
 def validate_forward(
@@ -203,13 +210,7 @@ def validate_forward(
     )
     if layout is MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32 and (not isinstance(fc1_weight, BlockScaledTensor) or fc1_weight.format is not MoeFormat.MXFP8):
         raise ValueError("fc1_weight_layout=GATE_UP_INTERLEAVED_32 requires an MXFP8 " "BlockScaledTensor for fc1_weight")
-    _validate_routes(
-        config,
-        token_count,
-        topk_idx,
-        topk_weights,
-        validate_expert_ids=False,
-    )
+    _validate_routes(config, token_count, topk_idx, topk_weights)
     device = _tensor_device(activation)
     for name, tensor in (
         ("fc1_weight", fc1_weight),
@@ -577,13 +578,7 @@ def validate_training_input(
             capturing = torch.cuda.is_current_stream_capturing()
     else:
         capturing = False
-    _validate_routes(
-        config,
-        token_count,
-        topk_idx,
-        topk_weights,
-        validate_expert_ids=validate_expert_ids and not capturing,
-    )
+    _validate_routes(config, token_count, topk_idx, topk_weights)
     if topk_idx.dtype is not torch.int32 or not topk_idx.is_contiguous():
         raise TypeError("training topk_idx must be contiguous torch.int32")
     if topk_weights.dtype is not torch.float32 or not topk_weights.is_contiguous():
@@ -597,6 +592,8 @@ def validate_training_input(
         tensor_device = _tensor_device(tensor)
         if tensor_device != device:
             raise ValueError(f"{tensor_name} must be on {device}, got {tensor_device}")
+    if validate_expert_ids and not capturing:
+        _validate_expert_ids(config, topk_idx, async_cuda=config.public_config.data_path.compute_format is MoeFormat.NVFP4)
     return token_count
 
 
@@ -671,6 +668,13 @@ def validate_training_non_aliasing(
         byte_start, byte_end = _tensor_byte_range(tensor)
         _assert_no_overlap(name, (byte_start, byte_end), ranges)
         ranges.append((byte_start, byte_end, name))
+
+
+def validate_readonly_against_outputs(readonly: Mapping[str, torch.Tensor], outputs: Mapping[str, torch.Tensor]) -> None:
+    """Read-only views may share storage with one another."""
+    ranges = [(*_tensor_byte_range(value), name) for name, value in outputs.items() if value.numel()]
+    for name, value in readonly.items():
+        _assert_no_overlap(name, _tensor_byte_range(value), ranges)
 
 
 def validate_training_forward_outputs(
