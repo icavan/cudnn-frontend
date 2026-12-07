@@ -1180,10 +1180,14 @@ class MoeEp:
             resolved = execution_state.resolved_config
             config = resolved.public_config
             nvfp4 = config.data_path.compute_format is MoeFormat.NVFP4
+            unsupported_arch = None
             if nvfp4:
                 with torch.cuda.device(device):
                     if torch.cuda.is_current_stream_capturing():
                         raise RuntimeError("prepare_training must run before CUDA Graph capture")
+                    capability = torch.cuda.get_device_capability(device)
+                    if capability not in ((10, 0), (10, 3)):
+                        unsupported_arch = (resolved.topology.ep_rank, capability)
             group = config.parallel.ep_group
             if group is not None:
                 # Peer kernels derive address offsets from these static fields on each rank.
@@ -1200,9 +1204,14 @@ class MoeEp:
                     )
                 contracts = [None] * resolved.topology.ep_size
                 with torch.cuda.device(device):
-                    dist.all_gather_object(contracts, contract, group=group)
-                if any(peer != contract for peer in contracts):
+                    dist.all_gather_object(contracts, (*contract, unsupported_arch), group=group)
+                # All peers must decline before any rank enters symmetric-memory rendezvous.
+                unsupported_arch = next((peer[-1] for peer in contracts if peer[-1] is not None), None)
+                if unsupported_arch is None and any(peer[:-1] != contract for peer in contracts):
                     raise RuntimeError(f"training precision, storage mode and peer layout must match on every expert-parallel rank: {contracts}")
+            if unsupported_arch is not None:
+                rank, (major, minor) = unsupported_arch
+                raise ValueError(f"NVFP4 training requires SM100 or SM103 on every expert-parallel rank; rank {rank} has SM{major}{minor}")
             if not nvfp4 and self.fc1_weight_layout is not MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32:
                 raise ValueError("prepare_training requires fc1_weight_layout=GATE_UP_INTERLEAVED_32")
             resolved_device = _resolve_training_device(device)

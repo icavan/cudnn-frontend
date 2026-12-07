@@ -1592,6 +1592,7 @@ class BlockScaledMoEGroupedGemmWgradKernel:
 
                 if cutlass.const_expr(not self.overlapping_accum):
                     if k_tile_cnt > 0:
+                        cute.arch.fence_view_async_tmem_load()
                         acc_pipeline.consumer_release(acc_consumer_state)
                         acc_consumer_state.advance()
                 num_tiles_executed += cutlass.Int32(1)
@@ -1610,6 +1611,9 @@ class BlockScaledMoEGroupedGemmWgradKernel:
 
             c_pipeline.producer_tail()
 
+            if cutlass.const_expr(self.overlapping_accum):
+                # The last subtiles can issue TMEM reads after the early stage release.
+                cute.arch.fence_view_async_tmem_load()
             tmem.relinquish_alloc_permit()
             sync_warps(self.epilog_sync_bar_id, 32 * len(self.epilogue_warp_id))
             tmem.free(acc_tmem_ptr)

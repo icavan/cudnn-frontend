@@ -986,6 +986,10 @@ does not verify convergence. `test_peer_dgrad_store_replay` exercises dense
 MMA and epilogue roles, and
 `test_two_cta_grouped_wgrad_reuses_tmem_across_expert_boundaries` changes the
 expert boundaries between CUDA Graph replays.
+For accumulator reuse, also inspect the generated PTX. Each epilogue warp that
+issues `tcgen05.ld` must complete its reads before releasing the stage to MMA.
+Check for `tcgen05.wait::ld` before the release, and before final deallocation
+when the overlapping layout reads further subtiles after early release.
 When a Synccheck finding appears only inside a CUDA Graph WHILE body, run the
 identical kernel in a plain graph and check the native conditional replay and
 Memcheck separately. On B300, Synccheck 2025.3 also reports divergence for an

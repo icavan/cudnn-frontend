@@ -117,6 +117,14 @@ def main():
                 assert "must match on every" in str(exc)
             else:
                 raise AssertionError("mixed training precision or resolved capacity was accepted")
+    # One unsupported peer must reject on all ranks before symmetric-memory registration.
+    with patch.object(torch.cuda, "get_device_capability", return_value=(12, 0)) if rank == 7 else nullcontext():
+        try:
+            op.prepare_training(device=device)
+        except ValueError as exc:
+            assert "rank 7 has SM120" in str(exc)
+        else:
+            raise AssertionError("unsupported peer architecture was accepted")
     req = op.prepare_training(device=device)
     rec = buffers(req, MoeEpTrainingForwardOutputs, device)
     out = buffers(req, MoeEpTrainingBackwardOutputs, device)

@@ -677,7 +677,7 @@ new operator preparation; caller-address changes require recapture.
 ## Blackwell NVFP4 training
 
 Set `MoeEpDataPathConfig(compute_format=MoeFormat.NVFP4)` for EP1 or
-eight GPUs in one NVLink domain. Use BF16 inputs and combine, contiguous local
+eight GPUs in one NVLink domain. Every rank must use SM100 or SM103. Use BF16 inputs and combine, contiguous local
 experts, FP32 routing probabilities and `apply_topk_in_fc1=True`. Set an explicit
 `max_tokens_per_rank`. The shared expert runs in the caller. The forward contract
 follows [TRT-LLM MegaMoE at 933366a](https://github.com/NVIDIA/TensorRT-LLM/blob/933366ab65d4e75085dd8d1c11b1898cdbadf286/tensorrt_llm/_torch/moe/fused_moe/mega_moe/mega_moe_cute_dsl.py).

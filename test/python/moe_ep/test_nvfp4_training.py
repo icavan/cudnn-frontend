@@ -1203,6 +1203,21 @@ def test_two_device_gate_checks_second_device(monkeypatch):
     assert checked == [0, 1]
 
 
+def test_prepare_rejects_sm120_before_allocating(monkeypatch):
+    from contextlib import nullcontext
+
+    config = MoeEpConfig(
+        model=MoeEpModelConfig(num_experts=1, hidden_size=32, intermediate_size=32, top_k=1),
+        parallel=MoeEpParallelConfig(max_tokens_per_rank=1),
+        data_path=MoeEpDataPathConfig(compute_format=MoeFormat.NVFP4),
+    )
+    monkeypatch.setattr(torch.cuda, "device", lambda device: nullcontext())
+    monkeypatch.setattr(torch.cuda, "is_current_stream_capturing", lambda: False)
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda device: (12, 0))
+    with MoeEp(config) as op, pytest.raises(ValueError, match="SM100 or SM103.*rank 0 has SM120"):
+        op.prepare_training(device=0)
+
+
 @pytest.mark.usefixtures("nvfp4_gpu")
 def test_prepare_rejects_capture_before_allocating(monkeypatch):
     from cudnn.moe_ep import _nvfp4_training
