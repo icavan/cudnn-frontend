@@ -1,0 +1,57 @@
+docs/operations/sparse_attention/csa.md
+  s_366b7a48eb29ae::t_9d7972b13f65b9 640
+  s_366b7a48eb29ae::t_e7c8fc0d7eb002 621,639,641-646,649-650,656-658
+  s_366b7a48eb29ae::t_44b32ff9034ce2 647-648
+python/cudnn/csa/selection_cp/__init__.py
+  s_366b7a48eb29ae::t_7c1b9128f3bfd3 123-124,132-134
+  s_366b7a48eb29ae::t_fa430c2db4b9af 50-54,109,122,125-126,174-175
+  s_366b7a48eb29ae::t_09fa5d6da98d05 49
+benchmark/csa/bench_selection_cp_layouts.py
+  s_366b7a48eb29ae::t_44b32ff9034ce2 69-82
+  s_366b7a48eb29ae::t_07090a55821ca7 1-68,83-116
+python/cudnn/csa/selection_cp/_layout.py
+  s_366b7a48eb29ae::t_fa430c2db4b9af 14,62-63,70,92-96,110,127-132
+benchmark/csa/selection_cp_training.py
+  s_366b7a48eb29ae::t_e7c8fc0d7eb002 238,243-244,285
+  s_366b7a48eb29ae::t_cd94925f70737d 223-225
+python/cudnn/csa/selection_cp/_heuristic.py
+  s_366b7a48eb29ae::t_44b32ff9034ce2 67,71,80-81,83-84,103-104,109-110,112-121
+  s_366b7a48eb29ae::t_fa430c2db4b9af 1-66,68-70,72-79,82,85-102,105-108,111
+benchmark/csa/selection_cp_planner.md
+  s_366b7a48eb29ae::t_9d7972b13f65b9 1-11,14-26,28-58
+  s_366b7a48eb29ae::t_b52c359193137c 27
+  s_366b7a48eb29ae::t_cd94925f70737d 12-13
+  s_366b7a48eb29ae::t_5e5bf43694a6e3 59-64
+test/python/compressed_sparse_attention/cutedsl/test_selection_cp.py
+  s_366b7a48eb29ae::t_44b32ff9034ce2 182-186
+  s_366b7a48eb29ae::t_3be79fe7eff98a 65-78
+  s_366b7a48eb29ae::t_7c1b9128f3bfd3 49-53
+  s_366b7a48eb29ae::t_e7c8fc0d7eb002 36-48,54-64,174,198,201,272
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "33a4d7a8625acafc0ed3aafc340bc305e21d883a",
+  "prompts": {},
+  "sessions": {
+    "s_366b7a48eb29ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2503d-e77c-7a92-a547-4dc388d953c0",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_07090a55821ca7": 15,
+    "t_3be79fe7eff98a": 15,
+    "t_44b32ff9034ce2": 15,
+    "t_7c1b9128f3bfd3": 15,
+    "t_9d7972b13f65b9": 15,
+    "t_b52c359193137c": 15,
+    "t_cd94925f70737d": 15,
+    "t_e7c8fc0d7eb002": 15,
+    "t_fa430c2db4b9af": 15
+  }
+}
