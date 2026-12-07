@@ -164,6 +164,11 @@ class MoeEpConfig:
             raise ValueError("validation_mode must be 'strict' or 'trusted', " f"got {self.validation_mode!r}")
         model = self.model
         data_path = self.data_path
+        if data_path.compute_format is MoeFormat.NVFP4:
+            default_tuning = MoeEpTuningConfig()
+            for name in ("training_forward_tuning", "training_backward_tuning"):
+                if getattr(self, name) != default_tuning:
+                    raise ValueError(f"NVFP4 requires the default {name} because these tuning knobs select Rubin schedules")
         for name, fmt in (
             ("output_format", data_path.output_format),
             ("combine_format", data_path.combine_format),

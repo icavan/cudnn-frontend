@@ -739,10 +739,6 @@ class MoeEp:
             verify_candidates_across_ranks,
             verify_state_across_ranks,
         )
-        from ._megamoe_backend.mxfp8._training_execute import (
-            launch_training_backward,
-            launch_training_forward,
-        )
 
         with self._lifecycle_lock:
             if self._closed:
@@ -789,6 +785,8 @@ class MoeEp:
             candidate_configs: list[ResolvedMoeEpConfig] = []
             token_count = -1
             try:
+                if self.config.data_path.compute_format is MoeFormat.NVFP4:
+                    raise ValueError(f"NVFP4 uses a fixed training schedule and does not support autotune_{phase_name}")
                 device = torch.device(activation.device)
                 if device.type != "cuda":
                     raise ValueError(f"autotune_{phase_name} requires CUDA inputs, " f"got {device}")
@@ -876,6 +874,11 @@ class MoeEp:
                 group=group,
             )
             assert device is not None and candidate_configs and token_count >= 0
+
+            from ._megamoe_backend.mxfp8._training_execute import (
+                launch_training_backward,
+                launch_training_forward,
+            )
 
             results: list[MoeEpAutotuneCandidateResult] = []
             for index, (tuning, config) in enumerate(zip(normalized, candidate_configs)):

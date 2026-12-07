@@ -22,12 +22,42 @@ from cudnn.moe_ep import (
     MoeEpNvfp4ForwardWeights,
     MoeEpNvfp4BackwardWeights,
     MoeEpTrainingForwardOutputs,
+    MoeEpTuningConfig,
     MoeEpTrainingBackwardOutputs,
 )
 from cudnn.moe_ep._nvfp4 import pack
 from nvfp4_test_support import nvfp4_gpu, owned_graph, require_nvfp4_devices
 
 pytestmark = pytest.mark.L0
+
+
+def test_nvfp4_training_tuning_contract():
+    model = MoeEpModelConfig(num_experts=2, hidden_size=32, intermediate_size=32, top_k=1)
+    transport = MoeEpTuningConfig(token_back_mode="standalone_warps")
+    config = MoeEpConfig(
+        model=model,
+        parallel=MoeEpParallelConfig(max_tokens_per_rank=1),
+        data_path=MoeEpDataPathConfig(compute_format=MoeFormat.NVFP4),
+        inference_tuning=transport,
+    )
+    for phase, tuning in (
+        ("training_forward_tuning", transport),
+        ("training_backward_tuning", MoeEpTuningConfig(dgrad_optimization="rolling")),
+        ("training_backward_tuning", MoeEpTuningConfig(dgrad_optimization="ds3_ep4_v1")),
+        ("training_backward_tuning", MoeEpTuningConfig(group_hint=64)),
+    ):
+        with pytest.raises(ValueError, match=f"NVFP4.*{phase}"):
+            replace(config, **{phase: tuning})
+
+    with MoeEp(config) as op:
+        x = torch.zeros((1, 32), dtype=torch.bfloat16)
+        ids = torch.zeros((1, 1), dtype=torch.int32)
+        prob = torch.ones((1, 1))
+        kwargs = dict(forward_weights=object(), candidates=[MoeEpTuningConfig()])
+        with pytest.raises(ValueError, match="NVFP4.*autotune_training_forward"):
+            op.autotune_training_forward(x, ids, prob, **kwargs)
+        with pytest.raises(ValueError, match="NVFP4.*autotune_training_backward"):
+            op.autotune_training_backward(x, x, ids, prob, backward_weights=object(), **kwargs)
 
 
 def reference_e2m1(scaled):

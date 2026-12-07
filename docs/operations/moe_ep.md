@@ -267,7 +267,7 @@ backward_result = op.autotune_training_backward(
 
 All three methods are collective over `ep_group`, require the same ordered
 candidate list on every rank, and run outside CUDA Graph capture. Training
-autotune must run before `prepare_training` and accepts only native weights.
+autotune supports MXFP8 and runs before `prepare_training` with native weights.
 Forward autotune times only training forward. Backward autotune runs the
 matching forward outside timing to create saved tensors, then times only
 backward.
@@ -679,7 +679,9 @@ new operator preparation; caller-address changes require recapture.
 Set `MoeEpDataPathConfig(compute_format=MoeFormat.NVFP4)` for EP1 or
 eight GPUs in one NVLink domain. Every rank must use SM100 or SM103. Use BF16 inputs and combine, contiguous local
 experts, FP32 routing probabilities and `apply_topk_in_fc1=True`. Set an explicit
-`max_tokens_per_rank`. The shared expert runs in the caller. The forward contract
+`max_tokens_per_rank`. The shared expert runs in the caller. Use the default `training_forward_tuning` and `training_backward_tuning`.
+NVFP4 selects its own fixed schedules. To compare serial and pipelined backward,
+pass `overlap=False` or `overlap=True` to `training_backward`. The forward math
 follows [TRT-LLM MegaMoE at 933366a](https://github.com/NVIDIA/TensorRT-LLM/blob/933366ab65d4e75085dd8d1c11b1898cdbadf286/tensorrt_llm/_torch/moe/fused_moe/mega_moe/mega_moe_cute_dsl.py).
 
 ```python
