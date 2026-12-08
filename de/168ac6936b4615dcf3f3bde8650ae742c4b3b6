@@ -1,0 +1,23 @@
+benchmark/linear_attention/check_kimi_cp_boundary.py
+  s_805249f1d743a6::t_9fc44f7087fb55 120-121
+  s_805249f1d743a6::t_b95998b5224e9c 69,95,116,118-119,123-125,136-141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "de168ac6936b4615dcf3f3bde8650ae742c4b3b6",
+  "prompts": {},
+  "sessions": {
+    "s_805249f1d743a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23cce-8374-7300-be06-9c36a7ee31a9",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_9fc44f7087fb55": 104
+  }
+}
