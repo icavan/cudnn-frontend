@@ -1,0 +1,21 @@
+LICENSING.md
+  s_366b7a48eb29ae::t_5e7f117abcd2e5 33-36
+THIRD_PARTY_LICENSES.txt
+  s_366b7a48eb29ae::t_dea8c4591b4fba 486-499
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3d5161b4ca9641501578550b1f75169bd0712470",
+  "prompts": {},
+  "sessions": {
+    "s_366b7a48eb29ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2503d-e77c-7a92-a547-4dc388d953c0",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
