@@ -1,0 +1,87 @@
+test/python/linear_attention/hopper/test_kda_summary_scan_sm90.py
+  s_093bb267b933a2::t_1ce6b680f630e9 28-29,59-60,79-80,422-423
+python/cudnn/linear_attention/jax_api.py
+  s_093bb267b933a2::t_19cec96f7bcc78 45,48,489,492,532,535,573,576,610,613
+docs/operations/determinism.md
+  s_093bb267b933a2::t_aa2dd96281ac65 412-413,443-444,619-620
+docs/operations/cake_kda.md
+  s_093bb267b933a2::t_c5466422897c84 3
+  s_093bb267b933a2::t_1ec91c1202426b 21-23,25-26
+test/python/linear_attention/frost/test_la_cpp_launcher.py
+  s_093bb267b933a2::t_d7e4e084deb184 48
+test/python/linear_attention/cake/test_kda_cake_det.py
+  s_093bb267b933a2::t_1ce6b680f630e9 40-42
+docs/operations/LinearAttention.md
+  s_093bb267b933a2::t_1ec91c1202426b 50-52
+  s_093bb267b933a2::t_19cec96f7bcc78 48-49,53
+benchmark/linear_attention/benchmark_sm90_kda_precision.py
+  s_093bb267b933a2::t_1ce6b680f630e9 76-85
+samples/frost/linear_attention/22_kda_context_parallel.py
+  s_093bb267b933a2::t_d7e4e084deb184 76
+  s_093bb267b933a2::t_1ce6b680f630e9 87-89,100-111,130-141
+test/python/linear_attention/frost/test_kda_execution.py
+  s_093bb267b933a2::t_d7e4e084deb184 84
+  s_093bb267b933a2::t_d3261af8e571a3 52
+  s_093bb267b933a2::t_1ce6b680f630e9 29-51,53-58
+test/python/linear_attention/frost/test_kda_forward_waves.py
+  s_093bb267b933a2::t_1ce6b680f630e9 150-151
+test/python/linear_attention/hopper/test_gdn_sm90_cuda.py
+  s_093bb267b933a2::t_d7e4e084deb184 226
+test/python/linear_attention/frost/test_kda_frost_fp32_residual.py
+  s_093bb267b933a2::t_1ce6b680f630e9 54-56,58-60,117
+  s_093bb267b933a2::t_d7e4e084deb184 90
+test/python/linear_attention/hopper/test_kda_summary_sm90.py
+  s_093bb267b933a2::t_d7e4e084deb184 376
+  s_093bb267b933a2::t_73de4592311304 30-31
+test/python/linear_attention/hopper/test_kda_sm90_cuda.py
+  s_093bb267b933a2::t_1ce6b680f630e9 111-113,143-145,262,316
+  s_093bb267b933a2::t_d7e4e084deb184 37,97,142,170-171,192,194,197,212,253,331
+test/python/linear_attention/hopper/test_kda_sm90_local_precision.py
+  s_093bb267b933a2::t_1ce6b680f630e9 27-28
+test/python/linear_attention/hopper/test_kda_sm90_precision.py
+  s_093bb267b933a2::t_1ce6b680f630e9 27-28
+benchmark/linear_attention/benchmark_single_linear_attention.py
+  s_093bb267b933a2::t_d7e4e084deb184 663
+test/python/linear_attention/jax/test_kda_jax.py
+  s_093bb267b933a2::t_71763da671f128 266
+  s_093bb267b933a2::t_d7e4e084deb184 57,60
+docs/operations/linear_attention/linear_attention_jax.md
+  s_093bb267b933a2::t_73de4592311304 45
+samples/frost/linear_attention/28_kda_forward_context.py
+  s_093bb267b933a2::t_d7e4e084deb184 44,49
+python/cudnn/linear_attention/ops/kda.py
+  s_093bb267b933a2::t_19cec96f7bcc78 1501,1505,1555-1556,1566,1584,1593,2366,2369,2397,2414,2458,2461,2506
+  s_093bb267b933a2::t_071b4cdac36732 1526,1596,2382,2413,2418,2505,2510
+test/python/linear_attention/test_la.py
+  s_093bb267b933a2::t_73de4592311304 423-425,430,4674,5712,5728,8171,8189,8200,8250,8382,8389,8393,8538,8582,8657,8700,8762-8763
+  s_093bb267b933a2::t_d7e4e084deb184 426-428
+  s_093bb267b933a2::t_1ce6b680f630e9 8638
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b46175c45b09e4a88fac90e7ee990e18edcdf792",
+  "prompts": {},
+  "sessions": {
+    "s_093bb267b933a2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25462-dce1-7df0-b61c-7cc138866f58",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_071b4cdac36732": 32,
+    "t_19cec96f7bcc78": 32,
+    "t_1ce6b680f630e9": 32,
+    "t_1ec91c1202426b": 33,
+    "t_71763da671f128": 33,
+    "t_73de4592311304": 32,
+    "t_aa2dd96281ac65": 36,
+    "t_c5466422897c84": 9,
+    "t_d3261af8e571a3": 32,
+    "t_d7e4e084deb184": 32
+  }
+}
