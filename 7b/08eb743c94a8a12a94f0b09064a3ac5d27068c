@@ -1,0 +1,38 @@
+docs/operations/determinism.md
+  s_ff2ef91b7e409f::t_b783693d944cf5 1-13
+python/cudnn/deepseek_sparse_attention/score_recompute/_interface_sm100.py
+  s_ff2ef91b7e409f::t_b783693d944cf5 597-598,600
+python/cudnn/deepseek_sparse_attention/score_recompute/sparse_score_recompute_sm100.py
+  s_ff2ef91b7e409f::t_b783693d944cf5 113-115,911-912,914-915,929-930,957-970,974-984,1600-1602,1604
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_score_recompute_determinism.py
+  s_ff2ef91b7e409f::t_9bf4a4919fd698 1-156
+test/python/determinism_goldens/1f1e03de0b21bc39/dsa_target_h96_bf16_d576.json
+  s_ff2ef91b7e409f::t_cf3fed0eaa4cbd 1-75
+test/python/determinism_goldens/README.md
+  s_ff2ef91b7e409f::t_e2508000aa0a70 1-190
+test/python/determinism_utils.py
+  s_ff2ef91b7e409f::t_547affdbf00057 1-122
+test/python/warm_stress.py
+  s_ff2ef91b7e409f::t_ff858ab3e0ada6 1-704
+test/python/warm_stress_ring.py
+  s_ff2ef91b7e409f::t_520f9e9ddb797c 1-282
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7b08eb743c94a8a12a94f0b09064a3ac5d27068c",
+  "prompts": {},
+  "sessions": {
+    "s_ff2ef91b7e409f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b49-3c34-71f0-b1a9-d618544dda10",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_b783693d944cf5": 1
+  }
+}
