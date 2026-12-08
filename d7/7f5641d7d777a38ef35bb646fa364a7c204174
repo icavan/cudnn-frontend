@@ -1,0 +1,19 @@
+test/python/linear_attention/hopper/test_kda_sm90_compile_cache.py
+  s_55a7ebadff6cd4::t_3339a3296ee0ad 34-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d77f5641d7d777a38ef35bb646fa364a7c204174",
+  "prompts": {},
+  "sessions": {
+    "s_55a7ebadff6cd4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2550f-8195-7f90-a133-9ca6b87d96d6",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
