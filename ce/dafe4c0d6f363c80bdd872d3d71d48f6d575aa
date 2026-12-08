@@ -1,0 +1,27 @@
+docs/operations/determinism.md
+  s_093bb267b933a2::t_22777e60983cda 567-571
+python/cudnn/linear_attention/frost/kda_engine.py
+  s_093bb267b933a2::t_ecabc4b2c0edbe 6-7,19,329-343,802
+python/cudnn/linear_attention/frost/kernel/kda_chain_forward_f16.py
+  s_093bb267b933a2::t_75242e4e6f5d21 37,90-147,301-304,470,478,532-533,554
+python/cudnn/linear_attention/frost/kernel/kda_summary_f16.py
+  s_093bb267b933a2::t_4e4216806bd788 2568
+test/python/linear_attention/frost/test_kda_decay_probe.py
+  s_093bb267b933a2::t_08ffddeb8e1ebb 1-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cedafe4c0d6f363c80bdd872d3d71d48f6d575aa",
+  "prompts": {},
+  "sessions": {
+    "s_093bb267b933a2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25462-dce1-7df0-b61c-7cc138866f58",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
