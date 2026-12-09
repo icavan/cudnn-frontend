@@ -1,0 +1,21 @@
+benchmark/csa/results/selection_cp_b300_cp8_matched_layout.csv
+  s_366b7a48eb29ae::t_b2f3efdb46c470 1-61
+benchmark/csa/selection_cp_planner.md
+  s_366b7a48eb29ae::t_db5268bc010153 68-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "af5a9cd2d2b84e9f76bd8b81f0b605a11cf874e9",
+  "prompts": {},
+  "sessions": {
+    "s_366b7a48eb29ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2503d-e77c-7a92-a547-4dc388d953c0",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
