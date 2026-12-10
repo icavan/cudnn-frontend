@@ -1,0 +1,48 @@
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_convert_d576.py
+  s_80244e2ccf0ced::t_9e1df4bbe15630 9-23,31-32,43,46-47,49-55,59
+  s_80244e2ccf0ced::t_3152b4d6b714a2 24-29,35,44,48,56
+  s_80244e2ccf0ced::t_c872a7cca6fc0f 1-8,30,33-34,36-42,45,57-58
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100_d576.py
+  s_80244e2ccf0ced::t_9e1df4bbe15630 40
+  s_80244e2ccf0ced::t_3152b4d6b714a2 39
+  s_80244e2ccf0ced::t_407901919c4be3 38
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100.py
+  s_80244e2ccf0ced::t_9e1df4bbe15630 341,352,371,829
+docs/operations/sparse_attention/dsa.md
+  s_80244e2ccf0ced::t_3152b4d6b714a2 387-388,391-393
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100.py
+  s_80244e2ccf0ced::t_3152b4d6b714a2 21,442
+  s_80244e2ccf0ced::t_9e1df4bbe15630 441
+  s_80244e2ccf0ced::t_c872a7cca6fc0f 443-448
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_80244e2ccf0ced::t_ce1193ad611c22 4745-4746,4753,4757,4773-4774,4804,4806,4811-4812,4819,4822-4823
+  s_80244e2ccf0ced::t_3152b4d6b714a2 4831-4839
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h16.py
+  s_80244e2ccf0ced::t_3152b4d6b714a2 10,287
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h128_d576_2cta.py
+  s_80244e2ccf0ced::t_9e1df4bbe15630 38,2085
+  s_80244e2ccf0ced::t_407901919c4be3 2081,2092
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b806ae94f9fe35e635a80f92acf5f403fff60bee",
+  "prompts": {},
+  "sessions": {
+    "s_80244e2ccf0ced": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e0e-437e-7240-a95b-fdbce1c392cd",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3152b4d6b714a2": 14,
+    "t_407901919c4be3": 14,
+    "t_9e1df4bbe15630": 14,
+    "t_c872a7cca6fc0f": 14,
+    "t_ce1193ad611c22": 14
+  }
+}
