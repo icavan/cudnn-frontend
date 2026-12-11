@@ -1,0 +1,26 @@
+python/cudnn/deepseek_sparse_attention/score_recompute/sparse_score_recompute_sm100.py
+  s_ff2ef91b7e409f::t_b783693d944cf5 113-117,913-914,916-917,931-932,959-972,976-986,1602-1604,1606
+python/cudnn/deepseek_sparse_attention/score_recompute/_interface_sm100.py
+  s_ff2ef91b7e409f::t_b783693d944cf5 597-598,600
+docs/operations/determinism.md
+  s_ff2ef91b7e409f::t_b783693d944cf5 1-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e7a82332cce62e13825a05f0e1b3ba01c30c25d4",
+  "prompts": {},
+  "sessions": {
+    "s_ff2ef91b7e409f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b49-3c34-71f0-b1a9-d618544dda10",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_b783693d944cf5": 1
+  }
+}
