@@ -1,0 +1,14 @@
+python/cudnn/flex_attention/kernels/common/barrier.py
+  h_4fcb07cc3ccaae 102,104-107,118,120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7f80d0cdd167e49c0a87d01e95f4608ef5efb3a5",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
