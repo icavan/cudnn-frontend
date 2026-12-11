@@ -1,0 +1,39 @@
+benchmark/oblivious_uniform/bench_oblivious_uniform.py
+  s_5a4591e9f509a9::t_22d27aa8397269 1-93
+docs/fern/versions/latest.yml
+  s_5a4591e9f509a9::t_f5bb1dcc9f79d3 289-291
+docs/operations/overview.md
+  s_5a4591e9f509a9::t_c9139f5fbb5399 44
+docs/operations/pointwise/oblivious_uniform.md
+  s_5a4591e9f509a9::t_7451ae60c829f0 1-67
+python/cudnn/oblivious_uniform/__init__.py
+  s_5a4591e9f509a9::t_fcaab8bb231ae9 1-36
+python/cudnn/oblivious_uniform/api.py
+  s_5a4591e9f509a9::t_a137e59d537595 1-215
+python/cudnn/oblivious_uniform/kernel.py
+  s_5a4591e9f509a9::t_98ab20f0c69658 1-1118
+python/cudnn/oblivious_uniform/reference.py
+  s_5a4591e9f509a9::t_1b344ae0e7c6c0 1-466
+python/cudnn/ops/__init__.py
+  s_5a4591e9f509a9::t_61e7c909849b66 90
+scripts/check_python_invariants.py
+  s_5a4591e9f509a9::t_03e524d964c78e 76
+test/python/api_index/api_index.txt
+  s_5a4591e9f509a9::t_0072e916e061d5 1779
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "927730624fb489c9e72e5bdc5bbe55b9f09a216d",
+  "prompts": {},
+  "sessions": {
+    "s_5a4591e9f509a9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2403b-3a62-70c1-a3bd-1363187b678a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
