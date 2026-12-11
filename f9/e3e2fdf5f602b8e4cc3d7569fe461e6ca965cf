@@ -1,0 +1,16 @@
+python/cudnn/flex_attention/kernels/common/barrier.py
+  h_4fcb07cc3ccaae 71-125
+python/cudnn/flex_attention/kernels/sm100/bwd/backward.py
+  h_4fcb07cc3ccaae 1506,2239,2320,2357
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9e3e2fdf5f602b8e4cc3d7569fe461e6ca965cf",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
