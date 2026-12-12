@@ -3,6 +3,8 @@
 
 """Prepared reduction-axis FP4 packing, including direct feature-to-token requantization."""
 
+import os
+
 import cutlass
 from cutlass import cute
 from cutlass.cute.runtime import make_fake_compact_tensor, make_fake_stream
@@ -353,6 +355,7 @@ class DualPack:
             flat(cutlass.Int64, bindings.count),
             flat(cutlass.Int64, 2 if masked else 1),
             cutlass.Int32(0),
+            cutlass.Int32(1024),
             make_fake_stream(use_tvm_ffi_env_stream=False),
             *peer_args,
             options="--enable-tvm-ffi",
@@ -472,22 +475,37 @@ class DualPack:
             cuda.CUstream(torch.cuda.current_stream().cuda_stream),
         )
 
-    def receive(self, ptrs, slots, prob, packed, norm, table, base, offset, stream):
+    def receive(self, ptrs, slots, prob, packed, norm, table, base, offset, stream, *, max_ctas=1024):
         payload, sf = packed
-        self.fn(ptrs, norm.view(1), payload.view(torch.int64).view(-1), sf.view(-1), table, base.reshape(-1), offset, stream, slots, prob)
+        total_jobs = (self.rows // 16) * ((self.width + 127) // 128)
+        grid_x = min(total_jobs, max_ctas)
+        self.fn(ptrs, norm.view(1), payload.view(torch.int64).view(-1), sf.view(-1), table, base.reshape(-1), offset, grid_x, stream, slots, prob)
 
     @cute.kernel
     def kernel(self, x, norm, feature, fs, table, base, offset, slots, prob):
-        row_block, col_block, _ = cute.arch.block_idx()
         tid = cute.arch.thread_idx()[0]
-        row = row_block * 16 + tid // 8
-        col = col_block * 128 + (tid % 8) * 16
-        sm = cutlass.utils.SmemAllocator().allocate_tensor(self.dtype, cute.make_layout(16 * 128), byte_alignment=16)
-        active = True
+        col_blocks = (self.width + 127) // 128
+        tile_base = base[0] + offset
+        max_tiles = self.rows // 256
         if cutlass.const_expr(self.masked):
-            active = base[0] + offset + row_block // 16 < base[1]
-        if active:
-            norm_val = norm[0]
+            live_tiles = base[1] - tile_base
+            if live_tiles < 0:
+                live_tiles = cutlass.Int64(0)
+            if live_tiles > max_tiles:
+                live_tiles = cutlass.Int64(max_tiles)
+            limit = live_tiles.to(cutlass.Int32) * (16 * col_blocks)
+        else:
+            limit = cutlass.Int32(max_tiles * 16 * col_blocks)
+        sm = cutlass.utils.SmemAllocator().allocate_tensor(self.dtype, cute.make_layout(16 * 128), byte_alignment=16)
+        norm_val = norm[0]
+        data = cute.make_ptr(cutlass.Int64, table[self.data_field], cute.AddressSpace.gmem)
+        scales = cute.make_ptr(cutlass.Uint8, table[self.scale_field], cute.AddressSpace.gmem)
+        job = cute.arch.block_idx()[0]
+        while job < limit:
+            row_block = job // col_blocks
+            col_block = job % col_blocks
+            row = row_block * 16 + tid // 8
+            col = col_block * 128 + (tid % 8) * 16
             vals = cute.make_rmem_tensor((16,), cutlass.Float32)
             if col < self.width:
                 raw = cute.make_rmem_tensor((16,), self.dtype)
@@ -524,11 +542,11 @@ class DualPack:
                 for j in cutlass.range_constexpr(16):
                     vals[j] = sm[j * 128 + tid].to(cutlass.Float32)
                 packed, scale = _encode_block(vals, norm_val)
-                at = ((base[0] + offset + row_block // 16) * self.width + channel) * 16 + row_block % 16
-                data = cute.make_ptr(cutlass.Int64, table[self.data_field], cute.AddressSpace.gmem)
-                scales = cute.make_ptr(cutlass.Uint8, table[self.scale_field], cute.AddressSpace.gmem)
+                at = ((tile_base + row_block // 16) * self.width + channel) * 16 + row_block % 16
                 cute.arch.store(data + at, packed)
                 cute.arch.store(scales + at, scale.bitcast(cutlass.Uint8))
+            cute.arch.sync_threads()
+            job += cute.arch.grid_dim()[0]
 
     kernel.set_name_prefix("cudnn", remove_cutlass_symbol=True)
 
@@ -542,15 +560,17 @@ class DualPack:
         table: cute.Tensor,
         base: cute.Tensor,
         offset: cutlass.Int32,
+        grid_x: cutlass.Int32,
         stream: cuda.CUstream,
         slots=None,
         prob=None,
     ):
         self.kernel(x, norm, feature, fs, table, base, offset, slots, prob).launch(
-            grid=(self.rows // 16, (self.width + 127) // 128, 1), block=(128, 1, 1), stream=stream
+            grid=(grid_x, 1, 1), block=(128, 1, 1), stream=stream
         )
 
     def run(self, x, norm, table, base, offset):
+        total_jobs = (self.rows // 16) * ((self.width + 127) // 128)
         self.fn(
             x.view(-1),
             norm.view(1),
@@ -559,6 +579,7 @@ class DualPack:
             table,
             base.reshape(-1),
             offset,
+            min(total_jobs, 1024),
             cuda.CUstream(torch.cuda.current_stream().cuda_stream),
         )
 
@@ -583,6 +604,7 @@ class RepackSaved:
             flat(cutlass.Int64, cute.sym_int()),
             flat(cutlass.Float32, 1),
             flat(cutlass.Int64, 1),
+            cutlass.Int32(1024),
             make_fake_stream(use_tvm_ffi_env_stream=False),
             options="--enable-tvm-ffi",
         )
@@ -667,11 +689,12 @@ class RepackSaved:
         experts: cute.Tensor,
         encode: cute.Tensor,
         live: cute.Tensor,
+        grid_x: cutlass.Int32,
         stream: cuda.CUstream,
     ):
-        self.kernel(x, xs, data, sf, norms, experts, encode, live).launch(grid=(1024, 1, 1), block=(128, 1, 1), stream=stream)
+        self.kernel(x, xs, data, sf, norms, experts, encode, live).launch(grid=(grid_x, 1, 1), block=(128, 1, 1), stream=stream)
 
-    def run(self, x, xs, data, sf, norms, experts, encode, live):
+    def run(self, x, xs, data, sf, norms, experts, encode, live, *, grid_x=1024):
         self.fn(
             x.view(torch.int64).view(-1),
             xs.view(-1),
@@ -681,5 +704,6 @@ class RepackSaved:
             experts,
             encode.view(1),
             live.view(1),
+            grid_x,
             cuda.CUstream(torch.cuda.current_stream().cuda_stream),
         )

@@ -3,6 +3,8 @@
 
 """Windowed expert dgrad. A 256-row segment belongs to exactly one expert."""
 
+import os
+
 import torch
 from cuda.bindings import driver as cuda
 
@@ -101,12 +103,17 @@ class BackwardWindow:
         groups = width // t
         base = state.bounds if state.bounded_groups else state.run_base
 
+        recv_ctas = int(os.environ.get("CUDNN_NVFP4_RECV_CTAS", "128"))
+
         def receive(group):
             buffer = group % 2
             slots = record.route_slots[group * rows : (group + 1) * rows]
             if self.packed is None:
                 self.get(exchange.ptrs, slots, self.dy[buffer], self.p[buffer], cuda.CUstream(reader.cuda_stream))
             else:
+                # Group 0 is on the critical path; subsequent groups overlap on
+                # get_stream and cap CTAs so swiglu_pack / dgrad never starve.
+                max_ctas = recv_ctas if (overlap and group > 0) else 1024
                 self.fc2.pack.receive(
                     exchange.ptrs,
                     slots,
@@ -117,6 +124,7 @@ class BackwardWindow:
                     base,
                     group * t,
                     cuda.CUstream(reader.cuda_stream),
+                    max_ctas=max_ctas,
                 )
             self.received[buffer].record(reader)
 

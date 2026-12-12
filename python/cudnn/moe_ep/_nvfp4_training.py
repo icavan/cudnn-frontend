@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from dataclasses import fields
+import os
 
 from cuda.bindings import driver as cuda
 import torch
@@ -451,6 +452,8 @@ class Nvfp4Training:
         exchange.begin(dy, prob, overlap)
         torch.searchsorted(record.expert_offsets, self.tile_starts, right=True, out=self.tile_experts)
         torch.div(record.expert_offsets[-1], TILE, rounding_mode="floor", out=self.live_tiles)
+        repack_ctas = int(os.environ.get("CUDNN_NVFP4_REPACK_CTAS", "64")) if overlap else 1024
+        bind_ctas = int(os.environ.get("CUDNN_NVFP4_BIND_CTAS", "64")) if overlap else 512
         worker.wait_stream(main)
         with torch.cuda.stream(worker):
             self.repack_x.run(
@@ -462,6 +465,7 @@ class Nvfp4Training:
                 self.tile_experts,
                 self.norm[self.path.x_wgrad_norm],
                 self.live_tiles,
+                grid_x=repack_ctas,
             )
             self.repack_a.run(
                 record.saved_a,
@@ -472,9 +476,10 @@ class Nvfp4Training:
                 self.tile_experts,
                 self.norm[self.path.a_wgrad_norm],
                 self.live_tiles,
+                grid_x=repack_ctas,
             )
             if dw1 is not None:
-                self._bind_saved_wgrad(record.expert_offsets, out.fc1_wgrad_a, out.fc1_wgrad_sfa, out.fc2_a, out.fc2_sfa)
+                self._bind_saved_wgrad(record.expert_offsets, out.fc1_wgrad_a, out.fc1_wgrad_sfa, out.fc2_a, out.fc2_sfa, grid_x=bind_ctas)
         self.read_window.bind(record)
         self.write_window.bind(out)
         self.dgrad_divisors[0].fill_(divisor1)
@@ -584,12 +589,12 @@ class Nvfp4Training:
         self._bind_saved_wgrad(bundle.expert_offsets, bundle.fc1_a, bundle.fc1_sfa, bundle.fc2_a, bundle.fc2_sfa)
         self._grouped_wgrad(bundle.fc1_b, bundle.fc1_sfb, bundle.fc2_b, bundle.fc2_sfb, dw1, dw2)
 
-    def _bind_saved_wgrad(self, ends, x, sx, a, sa):
+    def _bind_saved_wgrad(self, ends, x, sx, a, sa, *, grid_x=512):
         # X/A depend only on this microbatch's forward record. Prepare the
         # native K-grouped layout while the main stream produces dY and dGU.
         self.group_ends.copy_(ends)
-        self.grouped[1].b.bind(a, sa, self.tile_experts, self.group_ends)
-        self.grouped[0].b.bind(x, sx, self.tile_experts, self.group_ends)
+        self.grouped[1].b.bind(a, sa, self.tile_experts, self.group_ends, grid_x=grid_x)
+        self.grouped[0].b.bind(x, sx, self.tile_experts, self.group_ends, grid_x=grid_x)
 
     def _grouped_wgrad(self, gu, sgu, y, sy, dw1, dw2):
         self.grouped[1].run(dw2, y, sy, self.tile_experts, self.group_ends)
