@@ -243,8 +243,10 @@ def _prepare_local(bounds, cp_group, strategy, pieces_per_rank, boundary_split):
                 plan.strategy = strategy = "doc_boundary"
                 # Keep the edge fragments separate: the cost bound used their true lengths.
                 automatic = False
-            else:
+            elif slab >= 4096 or alternative == "baseline":
                 plan.compact_pieces = CrossingPieceExchange(bounds, size, rank, cu.device)
+            else:
+                plan.piece_exchange = PieceExchange(bounds, size, rank, 2, cu.device, partition=partition)
         else:
             count = pieces_per_rank or 2
             partition = PiecePartition(bounds, size, count)
@@ -259,12 +261,12 @@ def _prepare_local(bounds, cp_group, strategy, pieces_per_rank, boundary_split):
         # token rows per head). Keep at least 1K tokens per row on this rank.
         split = _auto_boundary_split(bounds, size) if automatic and batched else boundary_split
         if automatic and split is not None and len(layout.offsets) - 1 <= slab // 1024:
-            # Skip packing local docs into a crossing edge if the nearest cut would bloat
-            # a small crossing fragment (< 50% slab) into > 80% of the rank's tokens.
+            # On large slabs (>=16K), skip packing local docs into a crossing edge if the nearest
+            # cut would bloat a small crossing fragment (< 50% slab) into > 80% of the rank's tokens.
             offs = layout.offsets
             left, right = bool(layout.preceding), bool(layout.following)
             lopsided = False
-            if (left or right) and len(offs) > 2:
+            if slab >= 16384 and (left or right) and len(offs) > 2:
                 cut = min(range(1, len(offs) - 1), key=lambda i: abs(offs[i] - split * slab))
                 left_len, right_len = offs[cut], slab - offs[cut]
                 if (right and right_len > int(0.80 * slab) and (slab - offs[-2]) < slab // 2) or (
