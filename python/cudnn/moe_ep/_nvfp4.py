@@ -87,14 +87,6 @@ class TileGemm:
 
     @staticmethod
     def select_dgrad_tiler(n, k, tiles, *, peer_store=False):
-        env_key = "CUDNN_NVFP4_FC1_DGRAD_CFG" if peer_store else "CUDNN_NVFP4_FC2_DGRAD_CFG"
-        override = os.environ.get(env_key, os.environ.get("CUDNN_NVFP4_DGRAD_CFG", "auto"))
-        if override != "auto":
-            t_str, c_str = override.split("_")
-            tiler = tuple(int(v) for v in t_str.split("x"))
-            cluster = tuple(int(v) for v in c_str.split("x"))
-            if n % (tiler[1] * cluster[1]) == 0 and k >= 512:
-                return tiler, cluster
         if peer_store:
             # PeerDgradStore drains FP32 subtiles over NVLink inside the epilogue.
             # Keep mma_tiler_mn[1] == 128 so num_acc_stage == 2 double-buffers TMEM

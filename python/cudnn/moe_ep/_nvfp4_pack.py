@@ -3,8 +3,6 @@
 
 """Prepared reduction-axis FP4 packing, including direct feature-to-token requantization."""
 
-import os
-
 import cutlass
 from cutlass import cute
 from cutlass.cute.runtime import make_fake_compact_tensor, make_fake_stream
@@ -475,10 +473,10 @@ class DualPack:
             cuda.CUstream(torch.cuda.current_stream().cuda_stream),
         )
 
-    def receive(self, ptrs, slots, prob, packed, norm, table, base, offset, stream, *, max_ctas=1024):
+    def receive(self, ptrs, slots, prob, packed, norm, table, base, offset, stream, *, max_ctas=0):
         payload, sf = packed
         total_jobs = (self.rows // 16) * ((self.width + 127) // 128)
-        grid_x = min(total_jobs, max_ctas)
+        grid_x = min(total_jobs, max_ctas) if max_ctas > 0 else total_jobs
         self.fn(ptrs, norm.view(1), payload.view(torch.int64).view(-1), sf.view(-1), table, base.reshape(-1), offset, grid_x, stream, slots, prob)
 
     @cute.kernel
@@ -579,7 +577,7 @@ class DualPack:
             table,
             base.reshape(-1),
             offset,
-            min(total_jobs, 1024),
+            total_jobs,
             cuda.CUstream(torch.cuda.current_stream().cuda_stream),
         )
 
@@ -604,7 +602,6 @@ class RepackSaved:
             flat(cutlass.Int64, cute.sym_int()),
             flat(cutlass.Float32, 1),
             flat(cutlass.Int64, 1),
-            cutlass.Int32(1024),
             make_fake_stream(use_tvm_ffi_env_stream=False),
             options="--enable-tvm-ffi",
         )
@@ -689,12 +686,11 @@ class RepackSaved:
         experts: cute.Tensor,
         encode: cute.Tensor,
         live: cute.Tensor,
-        grid_x: cutlass.Int32,
         stream: cuda.CUstream,
     ):
-        self.kernel(x, xs, data, sf, norms, experts, encode, live).launch(grid=(grid_x, 1, 1), block=(128, 1, 1), stream=stream)
+        self.kernel(x, xs, data, sf, norms, experts, encode, live).launch(grid=(1024, 1, 1), block=(128, 1, 1), stream=stream)
 
-    def run(self, x, xs, data, sf, norms, experts, encode, live, *, grid_x=1024):
+    def run(self, x, xs, data, sf, norms, experts, encode, live):
         self.fn(
             x.view(torch.int64).view(-1),
             xs.view(-1),
@@ -704,6 +700,5 @@ class RepackSaved:
             experts,
             encode.view(1),
             live.view(1),
-            grid_x,
             cuda.CUstream(torch.cuda.current_stream().cuda_stream),
         )

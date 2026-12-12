@@ -31,7 +31,6 @@ class GroupedOperand:
             flat(cutlass.Int32, experts),
             flat(cutlass.Int64, dim * rows // 16),
             flat(cutlass.Uint8, self.padded * rows // 16),
-            cutlass.Int32(512),
             make_fake_stream(use_tvm_ffi_env_stream=False),
             options="--enable-tvm-ffi",
         )
@@ -75,19 +74,11 @@ class GroupedOperand:
 
     @cute.jit
     def reorder(
-        self,
-        data: cute.Tensor,
-        sf: cute.Tensor,
-        experts: cute.Tensor,
-        ends: cute.Tensor,
-        ordered: cute.Tensor,
-        blocked: cute.Tensor,
-        grid_x: cutlass.Int32,
-        stream: cuda.CUstream,
+        self, data: cute.Tensor, sf: cute.Tensor, experts: cute.Tensor, ends: cute.Tensor, ordered: cute.Tensor, blocked: cute.Tensor, stream: cuda.CUstream
     ):
-        self.kernel(data, sf, experts, ends, ordered, blocked).launch(grid=(grid_x, 1, 1), block=(256, 1, 1), stream=stream)
+        self.kernel(data, sf, experts, ends, ordered, blocked).launch(grid=(512, 1, 1), block=(256, 1, 1), stream=stream)
 
-    def bind(self, data, sf, experts, ends, *, grid_x=512):
+    def bind(self, data, sf, experts, ends):
         self.launch(
             data.view(torch.int64).view(-1),
             sf.view(torch.uint8).view(-1),
@@ -95,7 +86,6 @@ class GroupedOperand:
             ends,
             self.data.view(torch.int64).view(-1),
             self.sf.view(torch.uint8).view(-1),
-            grid_x,
             cuda.CUstream(torch.cuda.current_stream().cuda_stream),
         )
 

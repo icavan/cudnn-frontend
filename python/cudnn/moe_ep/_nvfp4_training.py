@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 from dataclasses import fields
-import os
 
 from cuda.bindings import driver as cuda
 import torch
@@ -113,7 +112,14 @@ class Nvfp4Training:
         self.buffers = {
             name: torch.empty(self.requirements[name][0], device=device, dtype=self.requirements[name][2]) for name in ("output", "grad_activation")
         }
-        comm_sms = 4 if self.topology.ep_size > 1 else 0
+        # Use longer transfer/MMA groups once balanced routing averages four
+        # or more 256-row tiles per local expert. Skew still uses live bounds.
+        large_batch = t * k // e >= 1024 and tiles >= 64
+        self.bounded_groups = large_batch and i % 256 == 0
+        routes_per_rank = t * k
+        long_return = routes_per_rank >= 262144 or (routes_per_rank >= 512 * TILE and routes_per_rank // e >= 16 * TILE)
+        self.long_recv_overlap = self.bounded_groups and self.topology.ep_size == 8 and long_return and h >= 6144 and i >= 3072
+        comm_sms = 12 if self.long_recv_overlap else (4 if self.topology.ep_size > 1 else 0)
         self.gemms = {
             shape: TileGemm(*shape, device, communication_sms=comm_sms) for shape in sorted({(TILE, 2 * i, h), (TILE, h, i), (TILE, i, h), (TILE, h, 2 * i)})
         }
@@ -165,18 +171,12 @@ class Nvfp4Training:
         from ._nvfp4_schedule import WindowRoutes, RouteConditions, WindowBindings
 
         self.conditions = RouteConditions(device)
-        # Use longer transfer/MMA groups once balanced routing averages four
-        # or more 256-row tiles per local expert. Skew still uses live bounds.
-        large_batch = t * k // e >= 1024 and tiles >= 64
         from ._nvfp4_batch import BackwardWindow
 
-        self.bounded_groups = large_batch and i % 256 == 0
         # A long EP8 batch amortizes direct peer stores from the FC1 epilogue.
-        routes_per_rank = t * k
         # Top-6 V4 has fewer routes than top-8 at the same context length.
         # At 512+ tiles, a dense expert (16+ tiles on average) amortizes
         # the 64-tile direct-store group; smaller bounded-group batches use 32-tile direct stores.
-        long_return = routes_per_rank >= 262144 or (routes_per_rank >= 512 * TILE and routes_per_rank // e >= 16 * TILE)
         self.group_tiles = 64 if long_return else 32
         fc1_tiler, fc1_cluster = TileGemm.select_dgrad_tiler(h, 2 * i, self.group_tiles, peer_store=True)
         self.direct_return = (
@@ -452,8 +452,6 @@ class Nvfp4Training:
         exchange.begin(dy, prob, overlap)
         torch.searchsorted(record.expert_offsets, self.tile_starts, right=True, out=self.tile_experts)
         torch.div(record.expert_offsets[-1], TILE, rounding_mode="floor", out=self.live_tiles)
-        repack_ctas = int(os.environ.get("CUDNN_NVFP4_REPACK_CTAS", "64")) if overlap else 1024
-        bind_ctas = int(os.environ.get("CUDNN_NVFP4_BIND_CTAS", "64")) if overlap else 512
         worker.wait_stream(main)
         with torch.cuda.stream(worker):
             self.repack_x.run(
@@ -465,7 +463,6 @@ class Nvfp4Training:
                 self.tile_experts,
                 self.norm[self.path.x_wgrad_norm],
                 self.live_tiles,
-                grid_x=repack_ctas,
             )
             self.repack_a.run(
                 record.saved_a,
@@ -476,10 +473,9 @@ class Nvfp4Training:
                 self.tile_experts,
                 self.norm[self.path.a_wgrad_norm],
                 self.live_tiles,
-                grid_x=repack_ctas,
             )
             if dw1 is not None:
-                self._bind_saved_wgrad(record.expert_offsets, out.fc1_wgrad_a, out.fc1_wgrad_sfa, out.fc2_a, out.fc2_sfa, grid_x=bind_ctas)
+                self._bind_saved_wgrad(record.expert_offsets, out.fc1_wgrad_a, out.fc1_wgrad_sfa, out.fc2_a, out.fc2_sfa)
         self.read_window.bind(record)
         self.write_window.bind(out)
         self.dgrad_divisors[0].fill_(divisor1)
@@ -589,12 +585,12 @@ class Nvfp4Training:
         self._bind_saved_wgrad(bundle.expert_offsets, bundle.fc1_a, bundle.fc1_sfa, bundle.fc2_a, bundle.fc2_sfa)
         self._grouped_wgrad(bundle.fc1_b, bundle.fc1_sfb, bundle.fc2_b, bundle.fc2_sfb, dw1, dw2)
 
-    def _bind_saved_wgrad(self, ends, x, sx, a, sa, *, grid_x=512):
+    def _bind_saved_wgrad(self, ends, x, sx, a, sa):
         # X/A depend only on this microbatch's forward record. Prepare the
         # native K-grouped layout while the main stream produces dY and dGU.
         self.group_ends.copy_(ends)
-        self.grouped[1].b.bind(a, sa, self.tile_experts, self.group_ends, grid_x=grid_x)
-        self.grouped[0].b.bind(x, sx, self.tile_experts, self.group_ends, grid_x=grid_x)
+        self.grouped[1].b.bind(a, sa, self.tile_experts, self.group_ends)
+        self.grouped[0].b.bind(x, sx, self.tile_experts, self.group_ends)
 
     def _grouped_wgrad(self, gu, sgu, y, sy, dw1, dw2):
         self.grouped[1].run(dw2, y, sy, self.tile_experts, self.group_ends)
