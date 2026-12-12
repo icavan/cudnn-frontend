@@ -129,6 +129,7 @@ class BoundaryExchange:
             if needed and links is None:
                 peer = plan.ranks[rank + direction]
                 self.links[direction] = (peer, plan.group, torch.cuda.Stream(device=device))
+        self.can_batch_pair = ("middle" not in self.by_role) and (-1 in self.links) and (1 in self.links)
         self.forward_summary_tokens = 0
         self.backward_summary_tokens = 0
 
@@ -162,12 +163,7 @@ class BoundaryExchange:
             plan.sent_bytes += outgoing.nbytes
         stream.wait_stream(torch.cuda.current_stream(self.device))
         with torch.cuda.stream(stream):
-            if self.batched:
-                works = dist.batch_isend_irecv(jobs)
-            else:
-                # An interior fragment needs the incoming state before producing its send.
-                (job,) = jobs
-                works = [job.op(job.tensor, peer, group)]
+            works = dist.batch_isend_irecv(jobs)
             for job in jobs:
                 job.tensor.record_stream(stream)
         return works
@@ -177,7 +173,7 @@ class BoundaryExchange:
             return None, ()
         _, k, v, g, _ = inputs
         state = torch.empty((1, g.shape[1], v.shape[2], k.shape[2]), device=self.device, dtype=torch.float32)
-        if self.batched and -direction in self.links:
+        if self.can_batch_pair and -direction in self.links:
             # Different documents cross the two edges. Post the receive when the send is ready.
             return state, ()
         return state, self.exchange(-direction, state, None, plan)
@@ -247,7 +243,7 @@ class BoundaryExchange:
                 **gate,
             )
             if role == "start":
-                if self.batched and seed is not None:
+                if self.can_batch_pair and seed is not None:
                     recv = self.exchange(1, seed, result[1][-1:], plan)
                 else:
                     send = self.exchange(1, None, result[1][-1:], plan)
@@ -303,7 +299,7 @@ class BoundaryExchange:
             )
             _accumulate_gate_grads(parameter_grads, result)
             if role == "end":
-                if self.batched and end is not None:
+                if self.can_batch_pair and end is not None:
                     recv = self.exchange(-1, end, result[5][:1], plan)
                 else:
                     send = self.exchange(-1, None, result[5][:1], plan)

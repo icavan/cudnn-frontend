@@ -233,7 +233,13 @@ def _prepare_local(bounds, cp_group, strategy, pieces_per_rank, boundary_split):
         if automatic and pieces_per_rank is None:
             partition = PiecePartition(bounds, size, 2)
             alternative = partition.compact_route(bounds)
-            if alternative == "doc_boundary":
+            slab = layout.offsets[-1]
+            # When an interior doc has a long tail (> 35% slab on >=16K slabs), doc_boundary
+            # serializes bwd(tail) ahead of bwd(middle), whereas CrossingPieceExchange runs in parallel.
+            long_interior_tail = slab >= 16384 and any(
+                (b - 1) // slab > a // slab + 1 and (b - 1) % slab + 1 > int(0.35 * slab) for a, b in zip(bounds, bounds[1:])
+            )
+            if alternative == "doc_boundary" and not long_interior_tail:
                 plan.strategy = strategy = "doc_boundary"
                 # Keep the edge fragments separate: the cost bound used their true lengths.
                 automatic = False
