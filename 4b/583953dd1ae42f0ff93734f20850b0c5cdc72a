@@ -1,0 +1,16 @@
+python/cudnn/linear_attention/frost/kernel/kda_summary_config.py
+  h_4fcb07cc3ccaae 41-43
+python/cudnn/linear_attention/kimi_cp.py
+  h_4fcb07cc3ccaae 261-275
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b583953dd1ae42f0ff93734f20850b0c5cdc72a",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
