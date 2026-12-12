@@ -228,17 +228,21 @@ def _prepare_local(bounds, cp_group, strategy, pieces_per_rank, boundary_split):
     ranks = tuple(dist.get_global_rank(cp_group, i) for i in range(size))
     plan = Plan(layout, cp_group, ranks, cu, strategy)
     if strategy == "pieces":
-        from ._kimi_cp_pieces import PieceExchange, PiecePartition
+        from ._kimi_cp_pieces import CrossingPieceExchange, PieceExchange, PiecePartition
 
-        count = pieces_per_rank or 2
-        partition = PiecePartition(bounds, size, count)
-        alternative = partition.compact_route(bounds) if automatic and pieces_per_rank is None else None
-        if alternative is None:
-            plan.piece_exchange = PieceExchange(bounds, size, rank, count, cu.device, partition=partition)
+        if automatic and pieces_per_rank is None:
+            partition = PiecePartition(bounds, size, 2)
+            alternative = partition.compact_route(bounds)
+            if alternative == "doc_boundary":
+                plan.strategy = strategy = "doc_boundary"
+                # Keep the edge fragments separate: the cost bound used their true lengths.
+                automatic = False
+            else:
+                plan.compact_pieces = CrossingPieceExchange(bounds, size, rank, cu.device)
         else:
-            plan.strategy = strategy = alternative
-            # Keep the edge fragments separate: the cost bound used their true lengths.
-            automatic = False
+            count = pieces_per_rank or 2
+            partition = PiecePartition(bounds, size, count)
+            plan.piece_exchange = PieceExchange(bounds, size, rank, count, cu.device, partition=partition)
     if strategy == "doc_boundary":
         from ._kimi_cp_boundary import BoundaryExchange
 
@@ -281,6 +285,8 @@ def _prepare_local(bounds, cp_group, strategy, pieces_per_rank, boundary_split):
             plan.offset_tensors += tuple(b.cu for b in plan.compact_pieces.blocks if b.cu is not None)
         else:
             plan.offset_tensors += (plan.piece_exchange.cu,)
+    elif plan.compact_pieces is not None:
+        plan.offset_tensors += tuple(b.cu for b in plan.compact_pieces.blocks if b.cu is not None)
     plan.ready = torch.cuda.current_stream(cu.device).record_event()
     return plan
 

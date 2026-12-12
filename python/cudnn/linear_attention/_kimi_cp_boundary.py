@@ -58,9 +58,33 @@ def _middle_offsets(tokens, pieces):
 
 
 def _middle_piece_count(tokens, heads, sms):
-    # Keep at least 1K tokens per piece and at most one wave of head tiles.
-    budget = max(1, min(8, tokens // 1024, sms // heads))
-    return 1 << (budget.bit_length() - 1)
+    # Pick a chunk-aligned piece count up to 2 waves of SM100 head tiles (which is
+    # also 1 full wave for 2-CTA/SM bprop_summary), maximizing SM wave efficiency.
+    max_p = max(1, min(8, tokens // 1024))
+    if max_p == 1:
+        return 1
+    cap = min(max_p, max(1, (2 * sms) // heads))
+    # Limit to <= 4 pieces for large head counts (>= 64) to keep state-chain tiny.
+    if heads >= 64:
+        cap = min(cap, 4)
+    if cap == 1:
+        return 1
+    eff_1 = heads / (((heads + sms - 1) // sms) * sms)
+    best_eff = eff_1
+    effs = [(1, eff_1)]
+    for p in range(2, cap + 1):
+        if tokens < p * 4096 and p * heads > sms:
+            continue
+        tiles = p * heads
+        waves = (tiles + sms - 1) // sms
+        eff = tiles / (waves * sms)
+        effs.append((p, eff))
+        if eff > best_eff:
+            best_eff = eff
+    # Only split beyond 1 piece if wave efficiency improves meaningfully (or fills 2-CTA wave cleanly).
+    if best_eff <= eff_1 + 0.05:
+        return 1
+    return max(p for p, eff in effs if eff >= best_eff - 0.02)
 
 
 class BoundaryExchange:
@@ -86,8 +110,8 @@ class BoundaryExchange:
             if role == "middle":
                 if middle_pieces is None:
                     self.middle_sms = torch.cuda.get_device_properties(device).multi_processor_count
-                    max_count = _middle_piece_count(offsets[-1], 1, self.middle_sms)
-                    counts = tuple(1 << i for i in range(max_count.bit_length()))
+                    max_count = min(8, max(1, offsets[-1] // 1024))
+                    counts = tuple(range(1, max_count + 1))
                 else:
                     counts = (middle_pieces,)
             for count in counts:

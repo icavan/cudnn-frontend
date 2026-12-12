@@ -36,6 +36,30 @@ class PieceScan:
             out = torch.cat([block[:count] for block, count in zip(out.split(self.capacity), self.counts)])
         return out
 
+    def gather_pair(self, h, m, plan):
+        """Pack [h, m] into one all_gather_into_tensor when shapes match."""
+        if len(self.counts) == 1:
+            return h, m
+        if h.shape != m.shape or h.dtype != m.dtype:
+            return self.gather(h, plan), self.gather(m, plan)
+        cap = self.capacity
+        packed = h.new_zeros((2 * cap, *h.shape[1:]))
+        if h.shape[0]:
+            packed[: h.shape[0]].copy_(h)
+            packed[cap : cap + m.shape[0]].copy_(m)
+        out = h.new_empty((len(self.counts), 2, cap, *h.shape[1:]))
+        dist.all_gather_into_tensor(out.view(len(self.counts) * 2 * cap, *h.shape[1:]), packed, group=plan.group)
+        remote_bytes = packed.nbytes * (len(self.counts) - 1)
+        plan.sent_bytes += remote_bytes
+        plan.received_bytes += remote_bytes
+        if min(self.counts) == cap:
+            h_all = out[:, 0].reshape(-1, *h.shape[1:])
+            m_all = out[:, 1].reshape(-1, *h.shape[1:])
+        else:
+            h_all = torch.cat([out[r, 0, :c] for r, c in enumerate(self.counts)])
+            m_all = torch.cat([out[r, 1, :c] for r, c in enumerate(self.counts)])
+        return h_all, m_all
+
     def fold(self, updates, transitions, reverse):
         from .frost.common.piece_chain import build_state_chain, run_state_chain
 
@@ -139,12 +163,13 @@ class PieceExchange(PieceScan):
 
         q, k, v, g, beta = inputs
         h, m = ops.kimi_delta_attention_summary(k, v, g, beta, self.cu, plan_name="kda_summary_frost", **gate)
-        seed = self.fold(self.gather(h, plan), self.gather(m, plan), False)
+        h_all, m_all = self.gather_pair(h, m, plan)
+        seed = self.fold(h_all, m_all, False)
         # A view into a document-wide fold would retain remote ranks' entry states until backward.
         if seed.untyped_storage().nbytes() > seed.nbytes:
             seed = seed.clone()
         out = ops.kimi_delta_attention(q, k, v, g, beta, self.cu, scale, initial_state=seed, plan_name="kda_frost", checkpoint_every_n_tokens=cadence, **gate)
-        return out[0], seed, out[2] if cadence else None, m
+        return out[0], seed, out[2] if cadence else None, m_all
 
     def backward(self, dout, saved, parameter_grads):
         from . import ops
@@ -153,7 +178,7 @@ class PieceExchange(PieceScan):
         grad = ops.kimi_delta_attention_summary_bwd(
             q, k, g, beta, dout, self.cu, scale=saved.scale, plan_name="kda_summary_frost", checkpoint_every_n_tokens=saved.cadence, **saved.gate
         )
-        end = self.fold(self.gather(grad, saved.plan), self.gather(saved.piece_transitions, saved.plan), True)
+        end = self.fold(self.gather(grad, saved.plan), saved.piece_transitions, True)
         result = torch.ops.cudnn.kimi_delta_attention_bwd(
             dout,
             *saved.inputs,
@@ -293,17 +318,22 @@ class CompactPieces:
             boundary = None
             if block.scan is not None:
                 update = empty
-                if block.cu is None:
-                    m = empty
-                elif reverse:
-                    update = ops.kimi_delta_attention_summary_bwd(
-                        q, k, g, beta, dout[block.tokens], block.cu, scale=scale, plan_name="kda_summary_frost", checkpoint_every_n_tokens=interval, **gate
-                    )
-                    self.backward_summary_tokens += len(q)
+                if reverse:
+                    if block.cu is not None:
+                        update = ops.kimi_delta_attention_summary_bwd(
+                            q, k, g, beta, dout[block.tokens], block.cu, scale=scale, plan_name="kda_summary_frost", checkpoint_every_n_tokens=interval, **gate
+                        )
+                        self.backward_summary_tokens += len(q)
+                    rows = block.scan.gather(update, plan)
+                    trans = m
                 else:
-                    update, m = ops.kimi_delta_attention_summary(k, v, g, beta, block.cu, plan_name="kda_summary_frost", **gate)
-                    self.forward_summary_tokens += len(q)
-                rows, trans = block.scan.gather(update, plan), block.scan.gather(m, plan)
+                    if block.cu is None:
+                        m_local = empty
+                    else:
+                        update, m_local = ops.kimi_delta_attention_summary(k, v, g, beta, block.cu, plan_name="kda_summary_frost", **gate)
+                        self.forward_summary_tokens += len(q)
+                    rows, trans = block.scan.gather_pair(update, m_local, plan)
+                    m = trans
                 if block.cu is None:
                     continue
                 boundary = block.scan.fold(rows, trans, reverse)
@@ -347,3 +377,277 @@ class CompactPieces:
         if reverse:
             return outputs
         return outputs[0], Saved(inputs, plan, None, None, scale, cadence, torch.cuda.current_stream(plan.cu.device), frames=frames)
+
+
+def _fragment_cuts(length, pieces):
+    chunks = (length + 15) // 16
+    pieces = max(1, min(chunks, pieces))
+    return [16 * (i * chunks // pieces) for i in range(pieces)] + [length]
+
+
+class CrossingPieceExchange:
+    """Crossing-only compact piece exchange with wave-optimal cuts and saved gathered M.
+
+    Wholly-local documents on every rank never run summary kernels and never enter
+    collectives. Crossing fragments across all ranks are exchanged in ONE compact
+    packed [H, M] all_gather in forward (saved for backward) and ONE G-only
+    all_gather in backward.
+    """
+
+    def __init__(self, bounds, size, rank, device):
+        self.bounds = tuple(bounds)
+        self.size = size
+        self.rank = rank
+        self.device = device
+        self.slab = bounds[-1] // size
+        self.sms = torch.cuda.get_device_properties(device).multi_processor_count if device.type == "cuda" else 148
+        self.forward_summary_tokens = 0
+        self.backward_summary_tokens = 0
+
+        # Identify crossing documents globally (same order on every rank).
+        self.crossing_docs = []
+        for a, b in zip(bounds, bounds[1:]):
+            if a // self.slab != (b - 1) // self.slab:
+                self.crossing_docs.append((a, b))
+
+        # Partition this rank's slab into wholly-local batches and crossing fragments.
+        lo = rank * self.slab
+        hi = lo + self.slab
+        self.blocks = []  # local PieceBlocks (index 0..len(local)-1) for single-chunk checks & offset_tensors
+        self.local_blocks = []
+        local_bounds = []
+        for a, b in zip(bounds, bounds[1:]):
+            if b <= lo or a >= hi:
+                continue
+            if a >= lo and b <= hi:
+                if not local_bounds:
+                    local_bounds.append(a - lo)
+                local_bounds.append(b - lo)
+            else:
+                if local_bounds:
+                    for batch, short in _local_batches(local_bounds):
+                        cu = torch.tensor([x - batch[0] for x in batch], dtype=torch.int32, device=device)
+                        blk = PieceBlock(slice(batch[0], batch[-1]), cu, None, short)
+                        self.local_blocks.append(blk)
+                        self.blocks.append(blk)
+                    local_bounds = []
+        if local_bounds:
+            for batch, short in _local_batches(local_bounds):
+                cu = torch.tensor([x - batch[0] for x in batch], dtype=torch.int32, device=device)
+                blk = PieceBlock(slice(batch[0], batch[-1]), cu, None, short)
+                self.local_blocks.append(blk)
+                self.blocks.append(blk)
+
+        self._by_heads = {}
+
+    def _schedule_for_heads(self, heads):
+        sched = self._by_heads.get(heads)
+        if sched is not None:
+            return sched
+        from ._kimi_cp_boundary import _middle_piece_count
+
+        slab, size, rank = self.slab, self.size, self.rank
+        # For every rank r, list its crossing fragments: (doc_idx, local_lo, local_hi, piece_cuts)
+        per_rank_frags = [[] for _ in range(size)]
+        for doc_idx, (a, b) in enumerate(self.crossing_docs):
+            r0, r1 = a // slab, (b - 1) // slab
+            for r in range(r0, r1 + 1):
+                r_lo, r_hi = r * slab, (r + 1) * slab
+                f_lo = max(a, r_lo) - r_lo
+                f_hi = min(b, r_hi) - r_lo
+                length = f_hi - f_lo
+                # Wave-optimal piece count for long crossing fragments (>= 4K tokens).
+                p = _middle_piece_count(length, heads, self.sms) if length >= 4096 else 1
+                cuts = _fragment_cuts(length, p)
+                per_rank_frags[r].append((doc_idx, f_lo, f_hi, cuts))
+
+        counts = [sum(len(cuts) - 1 for _, _, _, cuts in frags) for frags in per_rank_frags]
+        # Track global row interval [doc_lo, doc_hi) for each crossing doc (guaranteed contiguous!).
+        doc_lo = {}
+        doc_hi = {}
+        rank_frag_row_ranges = []
+        row_cursor = 0
+        for r, frags in enumerate(per_rank_frags):
+            for doc_idx, f_lo, f_hi, cuts in frags:
+                np = len(cuts) - 1
+                if doc_idx not in doc_lo:
+                    doc_lo[doc_idx] = row_cursor
+                doc_hi[doc_idx] = row_cursor + np
+                if r == rank:
+                    rank_frag_row_ranges.append((doc_idx, f_lo, f_hi, cuts, row_cursor, row_cursor + np))
+                row_cursor += np
+
+        spans = []
+        for doc_idx, _, _, _, r_start, r_stop in rank_frag_row_ranges:
+            lo_g, hi_g = doc_lo[doc_idx], doc_hi[doc_idx]
+            spans.append((lo_g, hi_g, r_start - lo_g, r_stop - lo_g))
+
+        # Merge contiguous crossing fragments on this rank (no local docs in between) into ONE KDA/summary call!
+        crossing_runs = []
+        for doc_idx, f_lo, f_hi, cuts, _, _ in rank_frag_row_ranges:
+            np = len(cuts) - 1
+            if crossing_runs and crossing_runs[-1][1] == f_lo:
+                prev_lo, prev_hi, prev_cuts, prev_np = crossing_runs[-1]
+                shift = f_lo - prev_lo
+                merged_cuts = prev_cuts + [shift + c for c in cuts[1:]]
+                crossing_runs[-1] = (prev_lo, f_hi, merged_cuts, prev_np + np)
+            else:
+                crossing_runs.append((f_lo, f_hi, list(cuts), np))
+
+        run_objs = []
+        for f_lo, f_hi, merged_cuts, np in crossing_runs:
+            cu = torch.tensor(merged_cuts, dtype=torch.int32, device=self.device)
+            run_objs.append((slice(f_lo, f_hi), cu, np))
+
+        scan = PieceScan(counts, spans, self.device)
+        sched = (scan, run_objs)
+        self._by_heads[heads] = sched
+        return sched
+
+    def apply(self, inputs, plan, scale, cadence, dout=None, saved=None, *, gate, parameter_grads=None):
+        from . import ops
+        from .kimi_cp import Saved
+        from .ops.kda import _run_kda_bwd_into, run_kda_fwd
+
+        reverse = dout is not None
+        q, k, v, g, _ = inputs
+        heads = g.shape[1]
+        scan, crossing_runs = self._schedule_for_heads(heads)
+        current = torch.cuda.current_stream(self.device)
+        for _, cu, _ in crossing_runs:
+            cu.record_stream(current)
+
+        outputs = tuple(x.new_empty(x.shape) for x in inputs) if reverse else (q.new_empty((len(q), heads, v.shape[2])),)
+        frames = {}
+
+        # ---- 1. Exchange crossing fragments in ONE compact collective ----------------
+        crossing_boundary = None
+        m_all = saved.piece_transitions if reverse else None
+        if scan.capacity > 0:
+            if reverse:
+                if crossing_runs:
+                    g_parts = []
+                    for tok_slice, cu, _ in crossing_runs:
+                        rq, rk, _, rg, rbeta = (x[tok_slice] for x in inputs)
+                        g_parts.append(
+                            ops.kimi_delta_attention_summary_bwd(
+                                rq, rk, rg, rbeta, dout[tok_slice], cu, scale=scale, plan_name="kda_summary_frost", checkpoint_every_n_tokens=cadence, **gate
+                            )
+                        )
+                        self.backward_summary_tokens += len(rq)
+                    g_loc = g_parts[0] if len(g_parts) == 1 else torch.cat(g_parts, dim=0)
+                else:
+                    g_loc = g.new_empty((0, heads, v.shape[2], k.shape[2]), dtype=torch.float32)
+                g_all = scan.gather(g_loc, plan)
+                if crossing_runs:
+                    crossing_boundary = scan.fold(g_all, m_all, True)
+            else:
+                if crossing_runs:
+                    h_parts, m_parts = [], []
+                    for tok_slice, cu, _ in crossing_runs:
+                        _, rk, rv, rg, rbeta = (x[tok_slice] for x in inputs)
+                        h_p, m_p = ops.kimi_delta_attention_summary(rk, rv, rg, rbeta, cu, plan_name="kda_summary_frost", **gate)
+                        h_parts.append(h_p)
+                        m_parts.append(m_p)
+                        self.forward_summary_tokens += len(rk)
+                    h_loc = h_parts[0] if len(h_parts) == 1 else torch.cat(h_parts, dim=0)
+                    m_loc = m_parts[0] if len(m_parts) == 1 else torch.cat(m_parts, dim=0)
+                else:
+                    h_loc = g.new_empty((0, heads, v.shape[2], k.shape[2]), dtype=torch.float32)
+                    m_loc = g.new_empty((0, heads, k.shape[2], k.shape[2]), dtype=torch.float32)
+                h_all, m_all = scan.gather_pair(h_loc, m_loc, plan)
+                if crossing_runs:
+                    crossing_boundary = scan.fold(h_all, m_all, False)
+                    if crossing_boundary.untyped_storage().nbytes() > crossing_boundary.nbytes:
+                        crossing_boundary = crossing_boundary.clone()
+
+        # ---- 2. Run local batches (zero summaries, zero communication) ---------------
+        for i, block in enumerate(self.local_blocks):
+            interval = 0 if block.single_chunk else cadence
+            rq, rk, rv, rg, rbeta = (x[block.tokens] for x in inputs)
+            if reverse:
+                _, checkpoints = saved.frames[i]
+                result = _run_kda_bwd_into(
+                    tuple(x[block.tokens] for x in outputs),
+                    dout[block.tokens],
+                    rq,
+                    rk,
+                    rv,
+                    rg,
+                    rbeta,
+                    block.cu,
+                    scale,
+                    initial_state=None,
+                    d_final_state=None,
+                    state_checkpoints=checkpoints,
+                    checkpoint_every_n_tokens=interval,
+                    plan_name="kda_frost",
+                    **gate,
+                )
+                _accumulate_gate_grads(parameter_grads, result)
+            else:
+                out = run_kda_fwd(
+                    rq,
+                    rk,
+                    rv,
+                    rg,
+                    rbeta,
+                    block.cu,
+                    scale,
+                    initial_state=None,
+                    checkpoint_every_n_tokens=interval,
+                    plan_name="kda_frost",
+                    output_buffer=outputs[0][block.tokens],
+                    **gate,
+                )
+                frames[i] = (None, out[2] if interval else None)
+
+        # ---- 3. Run crossing fragment(s) with exact boundary states ------------------
+        row_off = 0
+        base_idx = len(self.local_blocks)
+        for j, (tok_slice, cu, np) in enumerate(crossing_runs):
+            rq, rk, rv, rg, rbeta = (x[tok_slice] for x in inputs)
+            bnd = crossing_boundary[row_off : row_off + np]
+            row_off += np
+            if reverse:
+                seed, checkpoints = saved.frames[base_idx + j]
+                result = _run_kda_bwd_into(
+                    tuple(x[tok_slice] for x in outputs),
+                    dout[tok_slice],
+                    rq,
+                    rk,
+                    rv,
+                    rg,
+                    rbeta,
+                    cu,
+                    scale,
+                    initial_state=seed,
+                    d_final_state=bnd,
+                    state_checkpoints=checkpoints,
+                    checkpoint_every_n_tokens=cadence,
+                    plan_name="kda_frost",
+                    **gate,
+                )
+                _accumulate_gate_grads(parameter_grads, result)
+            else:
+                if bnd.untyped_storage().nbytes() > bnd.nbytes:
+                    bnd = bnd.clone()
+                out = run_kda_fwd(
+                    rq,
+                    rk,
+                    rv,
+                    rg,
+                    rbeta,
+                    cu,
+                    scale,
+                    initial_state=bnd,
+                    checkpoint_every_n_tokens=cadence,
+                    plan_name="kda_frost",
+                    output_buffer=outputs[0][tok_slice],
+                    **gate,
+                )
+                frames[base_idx + j] = (bnd, out[2] if cadence else None)
+
+        if reverse:
+            return outputs
+        return outputs[0], Saved(inputs, plan, None, None, scale, cadence, current, piece_transitions=m_all, frames=frames)
