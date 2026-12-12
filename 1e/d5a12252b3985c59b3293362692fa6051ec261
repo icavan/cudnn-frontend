@@ -1,0 +1,55 @@
+docs/operations/sparse_attention/dsa.md
+  s_0ae6ecdba64479::t_1edce48109cbdb 875,880-885
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm90.py
+  s_0ae6ecdba64479::t_9c72fc981e6dc9 169,231-233,562-563,569,579,582
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_0ae6ecdba64479::t_fec2af0d605f31 4696-4700,4845-4850,4876,4892-4896,4901-4903,4905-4915
+  s_0ae6ecdba64479::t_4d34e118dfd867 7532-7534,7687,7697,7722-7724
+  s_0ae6ecdba64479::t_3d73f5b38c07c5 7725
+test/python/determinism_goldens/70c200b13182bbc2/dsa-sm90-fp32-dkv-shards-d512.json
+  s_0ae6ecdba64479::t_1edce48109cbdb 1-111
+test/python/determinism_goldens/70c200b13182bbc2/dsa-sm90-fp32-dkv-records-d512.json
+  s_0ae6ecdba64479::t_1edce48109cbdb 1-111
+test/python/determinism_goldens/70c200b13182bbc2/dsa-sm90-fp32-dkv-shards-d576.json
+  s_0ae6ecdba64479::t_1edce48109cbdb 1-111
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_determinism.py
+  s_0ae6ecdba64479::t_4d34e118dfd867 406-407,410-413,415-420,422
+  s_0ae6ecdba64479::t_aaa325eab8e787 389
+  s_0ae6ecdba64479::t_f0ad339b932dd9 6-7,34,90,121,123-126,129,137,142,330,382-388,390-405,408-409,414,421,423-428
+docs/operations/determinism.md
+  s_0ae6ecdba64479::t_1edce48109cbdb 170,1031-1035
+test/python/determinism_goldens/README.md
+  s_0ae6ecdba64479::t_381cea2535f5bf 3078,7723,7726,7758-7789
+  s_0ae6ecdba64479::t_83bdaf59e9d4eb 7790
+test/python/determinism_goldens/70c200b13182bbc2/dsa-sm90-fp32-dkv-records-d576.json
+  s_0ae6ecdba64479::t_1edce48109cbdb 1-111
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm90.py
+  s_0ae6ecdba64479::t_9c72fc981e6dc9 3055,3057-3059,3169,3200
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/api.py
+  s_0ae6ecdba64479::t_9c72fc981e6dc9 73,379,689,720-721,843
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1ed5a12252b3985c59b3293362692fa6051ec261",
+  "prompts": {},
+  "sessions": {
+    "s_0ae6ecdba64479": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26aac-60b0-78a0-b301-a53cb1132437",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1edce48109cbdb": 1,
+    "t_381cea2535f5bf": 1,
+    "t_4d34e118dfd867": 1,
+    "t_9c72fc981e6dc9": 1,
+    "t_aaa325eab8e787": 1,
+    "t_f0ad339b932dd9": 1,
+    "t_fec2af0d605f31": 1
+  }
+}
