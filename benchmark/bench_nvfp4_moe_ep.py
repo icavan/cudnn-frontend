@@ -110,6 +110,7 @@ def measure(args, t, rank, device):
         MoeEpParallelConfig,
         MoeFormat,
         MoeEpNvfp4ForwardWeights,
+        MoeEpNvfp4FusedForwardWeights,
         MoeEpNvfp4BackwardWeights,
         MoeEpTrainingForwardOutputs,
         MoeEpTrainingBackwardOutputs,
@@ -117,7 +118,12 @@ def measure(args, t, rank, device):
 
     e, h, i, k = args.experts, args.hidden, args.intermediate, args.top_k
     local = e // dist.get_world_size()
-    path = MoeEpDataPathConfig(compute_format=MoeFormat.NVFP4, gate_up_clamp=args.clamp)
+    path = MoeEpDataPathConfig(
+        compute_format=MoeFormat.NVFP4,
+        gate_up_clamp=args.clamp,
+        nvfp4_fused_forward=args.trt_fused_forward,
+        fc1_ring_slots=args.fc1_ring_slots,
+    )
     config = MoeEpConfig(
         model=MoeEpModelConfig(num_experts=e, hidden_size=h, intermediate_size=i, top_k=k),
         parallel=MoeEpParallelConfig(ep_group=dist.group.WORLD, max_tokens_per_rank=t),
@@ -144,6 +150,8 @@ def measure(args, t, rank, device):
 
     one = torch.ones(local, dtype=torch.float32, device=device)
     fw = MoeEpNvfp4ForwardWeights(matrix(2 * i, h), matrix(h, i), one[0], one, one, one)
+    if args.trt_fused_forward and args.prepack_weights:
+        fw = MoeEpNvfp4FusedForwardWeights.from_logical(fw)
     bw = MoeEpNvfp4BackwardWeights(matrix(h, 2 * i), matrix(i, h), 1.0, 1.0)
     x, dy, ids, p = workload(t, h, e, k, rank, device, args.route_scale)
     w1, w2 = [torch.empty(shape, dtype=torch.float32, device=device) for shape in ((local, 2 * i, h), (local, h, i))]
@@ -261,6 +269,9 @@ def main():
     parser.add_argument("--verify", action="store_true", help="Compare every gradient byte after timing both schedules")
     parser.add_argument("--graph", action="store_true", help="Measure CUDA Graph replay")
     parser.add_argument("--measure-step", action="store_true", help="Also time eager forward followed by the overlapped backward")
+    parser.add_argument("--trt-fused-forward", action="store_true", help="Use MegaMoE fused NVFP4 forward")
+    parser.add_argument("--fc1-ring-slots", type=int, default=0, help="Native FC1 ring slot budget")
+    parser.add_argument("--prepack-weights", action="store_true", help="Prepack TRT-native forward weights")
     parser.add_argument("--profile", action="store_true", help="Profile an extra untimed overlapped replay on rank 0")
     args = parser.parse_args()
     configure_model(args)

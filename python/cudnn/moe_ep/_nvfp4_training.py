@@ -18,6 +18,7 @@ from ._nvfp4 import TileGemm
 from ._types import (
     MoeEpNvfp4BackwardWeights,
     MoeEpNvfp4ForwardWeights,
+    MoeEpNvfp4FusedForwardWeights,
     MoeEpNativeWeightStorageMode,
     MoeEpTrainingBackwardOutputs,
     MoeEpTrainingForwardOutputs,
@@ -91,10 +92,12 @@ class Nvfp4Training:
             stride = torch.empty(shape, device="meta").stride()
             self.requirements[name] = (shape, stride, dtype, 16)
 
-        for name, dim in (("fc1_a", h), ("saved_a", i)):
-            spec(name, (p, dim // 2), u8)
-        for name, dim in (("fc1_sfa", h), ("saved_sfa", i)):
-            spec(name, (p, dim // 16), sf)
+        self.compact_fc1_a = bool(self.path.nvfp4_fused_forward)
+        fc1_a_rows = t * self.topology.ep_size if self.compact_fc1_a else p
+        spec("fc1_a", (fc1_a_rows, h // 2), u8)
+        spec("saved_a", (p, i // 2), u8)
+        spec("fc1_sfa", (fc1_a_rows, h // 16), sf)
+        spec("saved_sfa", (p, i // 16), sf)
         for name, dim in (("fc1_wgrad_a", h), ("fc1_b", 2 * i), ("fc2_a", i), ("fc2_b", h)):
             spec(name, (tiles, dim, TILE // 2), u8)
         for name, dim in (("fc1_wgrad_sfa", h), ("fc1_sfb", 2 * i), ("fc2_sfa", i), ("fc2_sfb", h)):
@@ -136,8 +139,8 @@ class Nvfp4Training:
         self.grouped = [GroupedWgrad(m, n, p, e, self.group_ends, device, t * k // e, norm) for (m, n), norm in zip(((2 * i, h), (h, i)), wgrad_norms)]
         from ._nvfp4_pack import PackTile, RepackSaved, SwiGLUBackward, SwiGLUForward
 
-        self.repack_x = RepackSaved(h, 0)
-        self.repack_a = RepackSaved(i, 1)
+        self.repack_x = RepackSaved(h, 0, indirect_k=k if self.compact_fc1_a else 0)
+        self.repack_a = RepackSaved(i, 1, mask_padding=self.compact_fc1_a)
         self.pack_x = PackTile(h, torch.bfloat16, False, False, forward=True)
         self.pack_a = PackTile(i, torch.float32, False, False, forward=True)
         self.activation_fwd = SwiGLUForward(i, self.path.gate_up_clamp, device)
@@ -159,9 +162,16 @@ class Nvfp4Training:
         from ._nvfp4_peer import TileExchange
 
         self.exchange = TileExchange(self)
-        from ._nvfp4_forward import ExpertForward
+        self.fused = None
+        if self.path.nvfp4_fused_forward:
+            from ._nvfp4_fused import FusedForward
 
-        self.grouped_forward = ExpertForward(self) if h % 128 == 0 and i % 128 == 0 else None
+            self.fused = FusedForward(self)
+            self.grouped_forward = None
+        else:
+            from ._nvfp4_forward import ExpertForward
+
+            self.grouped_forward = ExpertForward(self) if h % 128 == 0 and i % 128 == 0 else None
         return_rows = 2 * TILE
         self.dx = torch.empty((return_rows, h), device=device, dtype=torch.float32)
         self.dp = torch.empty((return_rows, 1), device=device, dtype=torch.float32)
@@ -249,6 +259,9 @@ class Nvfp4Training:
             self.eager_graphs.clear()
             self.conditions.close()
             self.exchange.close()
+            if self.fused is not None:
+                self.fused.close()
+                self.fused = None
 
     def _live_windows(self, banks, overlap):
         record = MoeEpTrainingForwardOutputs(**self.window_inputs)
@@ -303,6 +316,8 @@ class Nvfp4Training:
                 raise ValueError("retained NVFP4 record capacity must be a positive number of whole route tiles within the plan capacity")
             if rows < self.rows:
                 for name in _ROUTE_ROW_FIELDS:
+                    if self.compact_fc1_a and name in ("fc1_a", "fc1_sfa"):
+                        continue
                     shape, stride, dtype, align = requirements[name]
                     requirements[name] = ((rows, *shape[1:]), stride, dtype, align)
         _validate_named_buffers(items, requirements, device=self.device)
@@ -319,7 +334,8 @@ class Nvfp4Training:
         # Keep a valid device address for kernel arguments on an empty expert
         # rank. The device bounds exclude this dummy tile.
         rows = max(TILE, live)
-        return MoeEpTrainingForwardOutputs(**{name: (value[:rows] if name in _ROUTE_ROW_FIELDS else value).clone() for name, value in items.items()})
+        compact_fields = tuple(n for n in _ROUTE_ROW_FIELDS if not (self.compact_fc1_a and n in ("fc1_a", "fc1_sfa")))
+        return MoeEpTrainingForwardOutputs(**{name: (value[:rows] if name in compact_fields else value).clone() for name, value in items.items()})
 
     def validate_inputs(self, value, ids, prob):
         if not isinstance(value, torch.Tensor) or value.dtype != torch.bfloat16:
@@ -336,6 +352,22 @@ class Nvfp4Training:
 
     def check_weight(self, weights, backward):
         e, h, i = self.topology.experts_per_rank, self.h, self.i
+        if not backward and isinstance(weights, MoeEpNvfp4FusedForwardWeights):
+            if self.fused is None:
+                raise TypeError("MoeEpNvfp4FusedForwardWeights requires nvfp4_fused_forward=True")
+            if weights.fc1_weight.shape != (e, 2 * i, h // 2) or weights.fc2_weight.shape != (e, h, i // 2) or weights.fc1_weight.device != self.device:
+                raise ValueError(f"expected TRT-native NVFP4 weights for {e} experts (H={h}, I={i}) on {self.device}")
+            items = dict(
+                payload0=weights.fc1_weight,
+                sf0=weights.fc1_weight_sf,
+                payload1=weights.fc2_weight,
+                sf1=weights.fc2_weight_sf,
+            )
+            for name in _FORWARD_SCALES:
+                t = getattr(weights, name)
+                if t.device != self.device or t.dtype != torch.float32 or (t.numel() != 1 if name == "input_norm" else t.shape != (e,)):
+                    raise ValueError(f"invalid FP32 checkpoint scale {name} for {e} experts")
+            return items
         cls = MoeEpNvfp4BackwardWeights if backward else MoeEpNvfp4ForwardWeights
         if not isinstance(weights, cls):
             raise TypeError(f"expected {cls.__name__}")
@@ -398,6 +430,8 @@ class Nvfp4Training:
         weight_tensors = self.check_weight(weights, False)
         validate_training_non_aliasing(dict(writable, x=x, ids=ids, prob=prob, **weight_tensors))
         validate_readonly_against_outputs({name: getattr(weights, name) for name in _FORWARD_SCALES}, writable)
+        if self.fused is not None:
+            return self.fused.forward(self, x, ids, prob, weights, out)
         ids = self.gather(ids, self.resolved.public_config.model.num_experts)
         slots, counts, ends = route_table(ids, self.topology.ep_rank * self.topology.experts_per_rank, self.topology.experts_per_rank, self.rows)
         out.route_slots.copy_(slots)
@@ -463,6 +497,7 @@ class Nvfp4Training:
                 self.tile_experts,
                 self.norm[self.path.x_wgrad_norm],
                 self.live_tiles,
+                record.route_slots if self.compact_fc1_a else None,
             )
             self.repack_a.run(
                 record.saved_a,
@@ -473,6 +508,7 @@ class Nvfp4Training:
                 self.tile_experts,
                 self.norm[self.path.a_wgrad_norm],
                 self.live_tiles,
+                record.route_slots if self.compact_fc1_a else None,
             )
             if dw1 is not None:
                 self._bind_saved_wgrad(record.expert_offsets, out.fc1_wgrad_a, out.fc1_wgrad_sfa, out.fc2_a, out.fc2_sfa)

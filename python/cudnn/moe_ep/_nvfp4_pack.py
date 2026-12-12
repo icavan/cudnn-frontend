@@ -636,29 +636,33 @@ class DualPack:
 class RepackSaved:
     """Convert a live prefix of forward E2M1 tiles directly into the token-axis bundle."""
 
-    def __init__(self, width, norm_column):
+    def __init__(self, width, norm_column, *, indirect_k: int = 0, mask_padding: bool = False):
         self.width, self.column = width, norm_column
+        self.indirect_k = indirect_k
+        self.use_slots = indirect_k > 0 or mask_padding
 
         def flat(dt, length, align=8):
             return make_fake_compact_tensor(dt, (length,), stride_order=(0,), assumed_align=align)
 
-        groups = cute.sym_int()
+        src_groups = cute.sym_int()
+        dst_groups = cute.sym_int()
         self.fn = cute.compile(
             self,
-            flat(cutlass.Int64, groups),
-            flat(cutlass.Float8E4M3FN, groups),
-            flat(cutlass.Int64, groups, align=16),
-            flat(cutlass.Uint8, groups, align=16),
+            flat(cutlass.Int64, src_groups),
+            flat(cutlass.Float8E4M3FN, src_groups),
+            flat(cutlass.Int64, dst_groups, align=16),
+            flat(cutlass.Uint8, dst_groups, align=16),
             flat(cutlass.Float32, cute.sym_int()),
             flat(cutlass.Int64, cute.sym_int()),
             flat(cutlass.Float32, 1),
             flat(cutlass.Int64, 1),
+            flat(cutlass.Int64, cute.sym_int()) if self.use_slots else None,
             make_fake_stream(use_tvm_ffi_env_stream=False),
             options="--enable-tvm-ffi",
         )
 
     @cute.kernel
-    def kernel(self, x, xs, data, sf, norms, experts, encode, live):
+    def kernel(self, x, xs, data, sf, norms, experts, encode, live, route_slots):
         tid = cute.arch.thread_idx()[0]
         groups = (self.width + 127) // 128
         job = cute.arch.block_idx()[0]
@@ -678,31 +682,43 @@ class RepackSaved:
                     rb = g4 * 4 + sub
                     row = tile * 256 + rb * 16 + tid // 8
                     if col < self.width:
-                        group = row.to(cutlass.Int64) * (self.width // 16) + col // 16
-                        raw = cute.make_rmem_tensor((16,), cutlass.Float4E2M1FN)
-                        cute.recast_tensor(raw, cutlass.Int64)[0] = x[group]
-                        vals = cute.make_rmem_tensor((16,), cutlass.Float32)
-                        vals.store(raw.load().to(cutlass.Float32))
                         decoded = cute.make_rmem_tensor((16,), cutlass.Float32)
-                        block_scale = xs[group].to(cutlass.Float32)
-                        if source_norm == 1.0:
-                            decoded.store(vals.load() * block_scale)
-                        elif source_norm >= cutlass.Float32(2.0**-110) and source_norm <= cutlass.Float32(2.0**110):
-                            # All nonzero E2M1 magnitudes are 1 or 1.5 times a power
-                            # of two. Every nonzero decoded E4M3/E2M1 product here is
-                            # normal and finite, so power-of-two scaling commutes with RN.
-                            one = div_rn_f32(block_scale, source_norm)
-                            one_and_half = div_rn_f32(1.5 * block_scale, source_norm)
-                            # E2M1 has only one fraction bit. Clearing it in the FP32
-                            # representation leaves the signed power of two (or signed zero).
-                            bits = cute.recast_tensor(vals, cutlass.Uint32)
-                            for j in cutlass.range_constexpr(16):
-                                word = bits[j]
-                                factor = cutlass.select_((word & 0x00400000) != 0, one_and_half, one)
-                                decoded[j] = (word & cutlass.Uint32(0xFFBFFFFF)).bitcast(cutlass.Float32) * factor
+                        valid_row = cutlass.Boolean(True)
+                        src_row = row.to(cutlass.Int64)
+                        if cutlass.const_expr(self.use_slots):
+                            slot = route_slots[row]
+                            valid_row = slot >= cutlass.Int64(0)
+                            if cutlass.const_expr(self.indirect_k > 0):
+                                if valid_row:
+                                    src_row = slot // cutlass.Int64(self.indirect_k)
+                        if valid_row:
+                            group = src_row * (self.width // 16) + col // 16
+                            raw = cute.make_rmem_tensor((16,), cutlass.Float4E2M1FN)
+                            cute.recast_tensor(raw, cutlass.Int64)[0] = x[group]
+                            vals = cute.make_rmem_tensor((16,), cutlass.Float32)
+                            vals.store(raw.load().to(cutlass.Float32))
+                            block_scale = xs[group].to(cutlass.Float32)
+                            if source_norm == 1.0:
+                                decoded.store(vals.load() * block_scale)
+                            elif source_norm >= cutlass.Float32(2.0**-110) and source_norm <= cutlass.Float32(2.0**110):
+                                # All nonzero E2M1 magnitudes are 1 or 1.5 times a power
+                                # of two. Every nonzero decoded E4M3/E2M1 product here is
+                                # normal and finite, so power-of-two scaling commutes with RN.
+                                one = div_rn_f32(block_scale, source_norm)
+                                one_and_half = div_rn_f32(1.5 * block_scale, source_norm)
+                                # E2M1 has only one fraction bit. Clearing it in the FP32
+                                # representation leaves the signed power of two (or signed zero).
+                                bits = cute.recast_tensor(vals, cutlass.Uint32)
+                                for j in cutlass.range_constexpr(16):
+                                    word = bits[j]
+                                    factor = cutlass.select_((word & 0x00400000) != 0, one_and_half, one)
+                                    decoded[j] = (word & cutlass.Uint32(0xFFBFFFFF)).bitcast(cutlass.Float32) * factor
+                            else:
+                                for j in cutlass.range_constexpr(16):
+                                    decoded[j] = div_rn_f32(vals[j] * block_scale, source_norm)
                         else:
                             for j in cutlass.range_constexpr(16):
-                                decoded[j] = div_rn_f32(vals[j] * block_scale, source_norm)
+                                decoded[j] = cutlass.Float32(0.0)
                         _stage_vectors(decoded, sm, tid, 4)
                     cute.arch.sync_threads()
                     if channel < self.width:
@@ -737,19 +753,21 @@ class RepackSaved:
         experts: cute.Tensor,
         encode: cute.Tensor,
         live: cute.Tensor,
+        route_slots,
         stream: cuda.CUstream,
     ):
-        self.kernel(x, xs, data, sf, norms, experts, encode, live).launch(grid=(1024, 1, 1), block=(128, 1, 1), stream=stream)
+        self.kernel(x, xs, data, sf, norms, experts, encode, live, route_slots).launch(grid=(1024, 1, 1), block=(128, 1, 1), stream=stream)
 
-    def run(self, x, xs, data, sf, norms, experts, encode, live):
+    def run(self, x, xs, data, sf, norms, experts, encode, live, route_slots=None):
         self.fn(
             x.view(torch.int64).view(-1),
             xs.view(-1),
-            data.view(torch.int64).view(-1)[: xs.numel()],
-            sf.view(torch.uint8).view(-1)[: xs.numel()],
+            data.view(torch.int64).view(-1),
+            sf.view(torch.uint8).view(-1),
             norms.view(-1),
             experts,
             encode.view(1),
             live.view(1),
+            route_slots if self.use_slots else None,
             cuda.CUstream(torch.cuda.current_stream().cuda_stream),
         )

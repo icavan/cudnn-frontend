@@ -86,13 +86,20 @@ def main():
     parser.add_argument("--intermediate", type=int, default=128)
     parser.add_argument("--top-k", type=int, default=2)
     parser.add_argument("--nonunit-norms", action="store_true", help="Exercise FP32 division after each GEMM")
+    parser.add_argument("--trt-fused-forward", action="store_true")
+    parser.add_argument("--fc1-ring-slots", type=int, default=0)
     args = parser.parse_args()
     t, h, i, k = args.tokens, args.hidden, args.intermediate, args.top_k
     local_experts = 2
     experts = 8 * local_experts
     if not 2 <= k <= experts:
         parser.error(f"the duplicate-slot regression requires top-k between 2 and {experts}")
-    path = MoeEpDataPathConfig(compute_format=MoeFormat.NVFP4, gate_up_clamp=2.0)
+    path = MoeEpDataPathConfig(
+        compute_format=MoeFormat.NVFP4,
+        gate_up_clamp=2.0,
+        nvfp4_fused_forward=args.trt_fused_forward,
+        fc1_ring_slots=args.fc1_ring_slots,
+    )
     if args.nonunit_norms:
         path = replace(path, dy_norm=3.0, dgu_norm=5.0, x_wgrad_norm=1.25, a_wgrad_norm=7.0)
     op = MoeEp(
@@ -129,6 +136,9 @@ def main():
     rec = buffers(req, MoeEpTrainingForwardOutputs, device)
     out = buffers(req, MoeEpTrainingBackwardOutputs, device)
     fw, bw, w1, w2 = fixture(local_experts, h, i, device, expert_offset=rank * local_experts)
+    from cudnn.moe_ep import MoeEpNvfp4FusedForwardWeights
+
+    run_fw = MoeEpNvfp4FusedForwardWeights.from_logical(fw) if args.trt_fused_forward else fw
 
     def gather_experts(local):
         global_value = local.new_empty((experts, *local.shape[1:]))
@@ -166,7 +176,7 @@ def main():
     dw1, dw2 = torch.empty_like(w1), torch.empty_like(w2)
 
     def run(overlap):
-        y = op.training_forward(x, ids[src], prob[src], weights=fw, out=rec)
+        y = op.training_forward(x, ids[src], prob[src], weights=run_fw, out=rec)
         debug_mode = torch.cuda.get_sync_debug_mode()
         torch.cuda.set_sync_debug_mode("error")
         try:
@@ -335,7 +345,7 @@ def main():
         count = int(rank == 1)
         ids.zero_()
         exchange.prob.fill_(float("nan"))
-        y = op.training_forward(x[:count], ids[src][:count], prob[src][:count], weights=fw, out=rec)
+        y = op.training_forward(x[:count], ids[src][:count], prob[src][:count], weights=run_fw, out=rec)
         dx, dp, _ = op.training_backward(dy[:count], ids[src][:count], prob[src][:count], weights=bw, forward_record=rec, out=out, dw1=dw1, dw2=dw2)
         if rank == 0:
             assert rec.valid_route_counts.tolist() == [k, 0]
