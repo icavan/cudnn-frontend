@@ -171,6 +171,7 @@ class KdaBpropBars(NamedTuple):
 
     mb_raw_ready: MBarrier
     mb_raw_done: MBarrier
+    mb_gate_deriv_done: MBarrier
     mb_do_ready: MBarrier
     mb_do_done: MBarrier
     mb_state_ready: MBarrier
@@ -256,6 +257,7 @@ def make_bars(cfg) -> KdaBpropBars:
     return KdaBpropBars(
         mb_raw_ready=MBarrier(alloc(cfg.smem_raw_stages), try_wait=True, stages=cfg.smem_raw_stages, init_count=1, producer=Producer.TMA_LOAD),
         mb_raw_done=MBarrier(alloc(cfg.smem_raw_stages), try_wait=True, stages=cfg.smem_raw_stages, init_count=CG0 + CG2 + CG1, producer=Producer.THREAD),
+        mb_gate_deriv_done=MBarrier(alloc(cfg.smem_raw_stages), try_wait=True, stages=cfg.smem_raw_stages, init_count=CG2, producer=Producer.THREAD),
         mb_do_ready=MBarrier(alloc(cfg.smem_raw_stages), try_wait=True, stages=cfg.smem_raw_stages, init_count=1, producer=Producer.TMA_LOAD),
         # Epilogue reads plus CG1's acknowledgement of all dO-reading MMAs.
         mb_do_done=MBarrier(alloc(cfg.smem_raw_stages), try_wait=True, stages=cfg.smem_raw_stages, init_count=WARP + CG1, producer=Producer.THREAD),
@@ -1646,6 +1648,8 @@ def compute0_warp_group(
     sK_inv_raw,
     sGate_raw,
     sGate_load_ptr,
+    sGateDeriv_raw,
+    fuse_safe_gate,
     sK_raw,
     sQ_raw,
     sState_raw,
@@ -1681,6 +1685,8 @@ def compute0_warp_group(
         channel_dim = cg0_warp * channel_rows + lane_idx % channel_rows
     cg0_a_log_exp = cutlass.Float32(1.0)
     cg0_dt_bias_value = cutlass.Float32(0.0)
+    cg0_lb = cutlass.Float32(cfg.gate_scale_log2 / LOG2_E)
+    cg0_lb_exp_a = cg0_lb
     nvvm.barrier_cta_sync(cfg.tmem_lifecycle_barrier_id, thread_count=cfg.tmem_user_threads)
     tmem_base = tmem_base_holder.load()
     tmem_col = tmem_base & 0xFFFF
@@ -1699,6 +1705,8 @@ def compute0_warp_group(
         if cutlass.const_expr(mA_log is not None):
             if num_compute_chunks > 0:
                 cg0_a_log_exp = cute.math.exp2(mA_log[head_idx].to(cutlass.Float32) * LOG2_E, fastmath=True)
+                if cutlass.const_expr(fuse_safe_gate):
+                    cg0_lb_exp_a = cg0_lb * cg0_a_log_exp
         if cutlass.const_expr(mDt_bias is not None):
             if num_compute_chunks > 0:
                 cg0_dt_bias_value = mDt_bias[head_idx, channel_dim].to(cutlass.Float32)
@@ -1746,6 +1754,11 @@ def compute0_warp_group(
                 raw_seg_base = raw_segment * (cfg.b_t * 64)
                 raw_col = channel_dim - raw_segment * 64
             gate_raw = cutlass.Array(cutlass.Float32, cfg.b_t, alignment=16)
+            if cutlass.const_expr(fuse_safe_gate):
+                bars.mb_gate_deriv_done[raw_stage].wait(((chunk_serial // cfg.smem_raw_stages) + 1) % 2)
+                sGateDeriv_ptr = sGateDeriv_raw.data_ptr() + raw_stage * (cfg.d_k * cfg.b_t)
+                one_f32 = cutlass.Float32(1.0)
+                g_scale_f32 = cutlass.Float32(cfg.gate_scale_log2)
             prefix_acc = cutlass.Float32(0.0)
             exp_g_last = cutlass.Float32(0.0)
             for row_pair in cutlass.range_constexpr(cfg.b_t // 2):
@@ -1764,14 +1777,32 @@ def compute0_warp_group(
                 token_idx0 = chunk_idx * cutlass.Int32(cfg.b_t) + row0
                 token_idx1 = chunk_idx * cutlass.Int32(cfg.b_t) + row1
                 if cutlass.const_expr(cfg.safe_gate):
-                    if token_idx0 < batch_seqlen:
-                        gate0 = gate_scale(cfg, cg0_a_log_exp * (gate0 + cg0_dt_bias_value))
+                    if cutlass.const_expr(fuse_safe_gate):
+                        y0, y1 = fadd2(gate0, gate1, cg0_dt_bias_value, cg0_dt_bias_value)
+                        z0, z1 = fmul2(cg0_a_log_exp, cg0_a_log_exp, y0, y1)
+                        sig0, sig1 = sigmoid2(z0, z1)
+                        gv0, gv1 = fmul2(sig0, sig1, g_scale_f32, g_scale_f32)
+                        c0, c1 = fadd2(one_f32, one_f32, -sig0, -sig1)
+                        k0, k1 = fmul2(sig0, sig1, c0, c1)
+                        d0, d1 = fmul2(k0, k1, cg0_lb_exp_a, cg0_lb_exp_a)
+                        gate0 = gv0 if token_idx0 < batch_seqlen else cutlass.Float32(0.0)
+                        gate1 = gv1 if token_idx1 < batch_seqlen else cutlass.Float32(0.0)
+                        d0 = d0 if token_idx0 < batch_seqlen else cutlass.Float32(0.0)
+                        d1 = d1 if token_idx1 < batch_seqlen else cutlass.Float32(0.0)
+                        if channel_active:
+                            deriv_idx0 = f32_segment * (cfg.b_t * 32) + row0 * 32 + swizzle_xor_128b(row0 ^ f32_segment, f32_segment_dim, elem_bytes=4)
+                            deriv_idx1 = f32_segment * (cfg.b_t * 32) + row1 * 32 + swizzle_xor_128b(row1 ^ f32_segment, f32_segment_dim, elem_bytes=4)
+                            (sGateDeriv_ptr + deriv_idx0).store(d0)
+                            (sGateDeriv_ptr + deriv_idx1).store(d1)
                     else:
-                        gate0 = cutlass.Float32(0.0)
-                    if token_idx1 < batch_seqlen:
-                        gate1 = gate_scale(cfg, cg0_a_log_exp * (gate1 + cg0_dt_bias_value))
-                    else:
-                        gate1 = cutlass.Float32(0.0)
+                        if token_idx0 < batch_seqlen:
+                            gate0 = gate_scale(cfg, cg0_a_log_exp * (gate0 + cg0_dt_bias_value))
+                        else:
+                            gate0 = cutlass.Float32(0.0)
+                        if token_idx1 < batch_seqlen:
+                            gate1 = gate_scale(cfg, cg0_a_log_exp * (gate1 + cg0_dt_bias_value))
+                        else:
+                            gate1 = cutlass.Float32(0.0)
                 else:
                     if token_idx0 < batch_seqlen:
                         gate0 = gate_scale(cfg, gate0)
@@ -2731,8 +2762,7 @@ def compute2_warp_group(
     tmem_base_holder,
     warp_idx,
     mGate,
-    mA_log,
-    mDt_bias,
+    sGateDeriv_raw,
     sQ_raw,
     sK_raw,
     sGate_raw,
@@ -2783,9 +2813,6 @@ def compute2_warp_group(
     dv_halves = cutlass.const_expr(cfg.d_v // 64)
     row_lo_addr = tmem_row << 16
     dstate_scratch = mDstateScratch.iterator + bidx * cfg.dstate_scratch_cosize
-    cg2_exp_a = cutlass.Float32(1.0)
-    cg2_dt_bias = cutlass.Float32(0.0)
-    cg2_dt_bias_hi = cutlass.Float32(0.0)
 
     raw_index = PipelineState.start(phase=0)
     dq_acc_index = PipelineState.start(phase=0)
@@ -2802,16 +2829,6 @@ def compute2_warp_group(
             cfg, tile_idx, mWorkItems
         )
         num_compute_chunks = compute_end - write_start
-        if cutlass.const_expr(fuse_safe_gate):
-            if num_compute_chunks > 0:
-                if cutlass.const_expr(mA_log is not None):
-                    cg2_exp_a = cute.math.exp(mA_log[head_idx].to(cutlass.Float32), fastmath=True)
-                if cutlass.const_expr(mDt_bias is not None):
-                    if cutlass.const_expr(split_channels):
-                        cg2_dt_bias = mDt_bias[head_idx, channel_lo].to(cutlass.Float32)
-                        cg2_dt_bias_hi = mDt_bias[head_idx, channel_hi].to(cutlass.Float32)
-                    else:
-                        cg2_dt_bias = mDt_bias[head_idx, channel].to(cutlass.Float32)
         for rev_idx in cutlass.range(num_compute_chunks, unroll=1):
             chunk_idx = compute_end - cutlass.Int32(1) - rev_idx
             chunk_serial = chunk_serial_base + rev_idx
@@ -3490,33 +3507,20 @@ def compute2_warp_group(
             dgate_base = dgate_stage * (cfg.b_t * cfg.d_k)
             if cutlass.const_expr(split_channels):
                 if cutlass.const_expr(fuse_safe_gate):
-                    one = cutlass.Float32(1.0)
-                    lb = cutlass.Float32(cfg.gate_scale_log2 / LOG2_E)
-                    raw_g_frag = cutlass.Array(cutlass.Float32, 8, alignment=16)
+                    sGateDeriv_ptr = sGateDeriv_raw.data_ptr() + raw_stage * (cfg.d_k * cfg.b_t)
                     for cs in cutlass.range_constexpr(2):
                         channel_cs = channel_lo if cs == 0 else channel_hi
-                        for rep in cutlass.range_constexpr(2):
-                            for n in cutlass.range_constexpr(2):
-                                k = rep * 4 + cs * 2 + n
-                                token_idx = chunk_start + fragment_quad * 2 + cutlass.Int32(rep * 8 + n)
-                                raw_g_frag[k] = (
-                                    mGate[batch_start + token_idx, head_idx, channel_cs].to(cutlass.Float32)
-                                    if token_idx < batch_seqlen
-                                    else cutlass.Float32(0.0)
-                                )
-                    for cs in cutlass.range_constexpr(2):
-                        bias_cs = cg2_dt_bias if cs == 0 else cg2_dt_bias_hi
+                        seg_cs = channel_cs // 32
+                        dim_cs = channel_cs - seg_cs * 32
                         for rep in cutlass.range_constexpr(2):
                             k0 = rep * 4 + cs * 2
                             k1 = k0 + 1
-                            y_lo, y_hi = fadd2(raw_g_frag[k0], raw_g_frag[k1], bias_cs, bias_cs)
-                            z_lo, z_hi = fmul2(cg2_exp_a, cg2_exp_a, y_lo, y_hi)
-                            sig_lo, sig_hi = sigmoid2(z_lo, z_hi)
-                            c_lo, c_hi = fadd2(one, one, -sig_lo, -sig_hi)
-                            k_lo, k_hi = fmul2(sig_lo, sig_hi, c_lo, c_hi)
-                            b_lo, b_hi = fmul2(dgate_frag[k0], dgate_frag[k1], lb, lb)
-                            w_lo, w_hi = fmul2(b_lo, b_hi, k_lo, k_hi)
-                            dgate_frag[k0], dgate_frag[k1] = fmul2(w_lo, w_hi, cg2_exp_a, cg2_exp_a)
+                            tok0 = fragment_quad * 2 + cutlass.Int32(rep * 8)
+                            tok1 = tok0 + cutlass.Int32(1)
+                            d0 = (sGateDeriv_ptr + seg_cs * (cfg.b_t * 32) + tok0 * 32 + swizzle_xor_128b(tok0 ^ seg_cs, dim_cs, elem_bytes=4)).load()
+                            d1 = (sGateDeriv_ptr + seg_cs * (cfg.b_t * 32) + tok1 * 32 + swizzle_xor_128b(tok1 ^ seg_cs, dim_cs, elem_bytes=4)).load()
+                            dgate_frag[k0], dgate_frag[k1] = fmul2(dgate_frag[k0], dgate_frag[k1], d0, d1)
+                    bars.mb_gate_deriv_done[raw_stage].arrive()
                 for cs in cutlass.range_constexpr(2):
                     channel_cs = channel_lo if cs == 0 else channel_hi
                     for rep in cutlass.range_constexpr(2):
@@ -3539,27 +3543,14 @@ def compute2_warp_group(
                                 (sDgate_raw.data_ptr() + dgate_base + dgate_idx).store(dgate_frag[k].to(cfg.gate_dtype))
             else:
                 if cutlass.const_expr(fuse_safe_gate):
-                    one = cutlass.Float32(1.0)
-                    lb = cutlass.Float32(cfg.gate_scale_log2 / LOG2_E)
-                    raw_g = cutlass.Array(cutlass.Float32, cfg.b_t, alignment=16)
-                    for t in cutlass.range_constexpr(cfg.b_t):
-                        token_idx = chunk_start + cutlass.Int32(t)
-                        raw_g[t] = (
-                            mGate[batch_start + token_idx, head_idx, channel].to(cutlass.Float32)
-                            if token_idx < batch_seqlen
-                            else cutlass.Float32(0.0)
-                        )
+                    sGateDeriv_ptr = sGateDeriv_raw.data_ptr() + raw_stage * (cfg.d_k * cfg.b_t)
                     for t2 in cutlass.range_constexpr(cfg.b_t // 2):
                         t0 = 2 * t2
                         t1 = t0 + 1
-                        y_lo, y_hi = fadd2(raw_g[t0], raw_g[t1], cg2_dt_bias, cg2_dt_bias)
-                        z_lo, z_hi = fmul2(cg2_exp_a, cg2_exp_a, y_lo, y_hi)
-                        sig_lo, sig_hi = sigmoid2(z_lo, z_hi)
-                        c_lo, c_hi = fadd2(one, one, -sig_lo, -sig_hi)
-                        k_lo, k_hi = fmul2(sig_lo, sig_hi, c_lo, c_hi)
-                        b_lo, b_hi = fmul2(dgate_regs[t0], dgate_regs[t1], lb, lb)
-                        w_lo, w_hi = fmul2(b_lo, b_hi, k_lo, k_hi)
-                        dgate_regs[t0], dgate_regs[t1] = fmul2(w_lo, w_hi, cg2_exp_a, cg2_exp_a)
+                        d0 = (sGateDeriv_ptr + f32_seg * (cfg.b_t * 32) + t0 * 32 + swizzle_xor_128b(t0 ^ f32_seg, f32_dim, elem_bytes=4)).load()
+                        d1 = (sGateDeriv_ptr + f32_seg * (cfg.b_t * 32) + t1 * 32 + swizzle_xor_128b(t1 ^ f32_seg, f32_dim, elem_bytes=4)).load()
+                        dgate_regs[t0], dgate_regs[t1] = fmul2(dgate_regs[t0], dgate_regs[t1], d0, d1)
+                    bars.mb_gate_deriv_done[raw_stage].arrive()
                 if cutlass.const_expr(linear_gate):
                     for t in cutlass.range_constexpr(cfg.b_t):
                         token_idx = chunk_start + cutlass.Int32(t)
@@ -4031,7 +4022,9 @@ def frost_kda_bprop(
     sNorm_raw = cutlass.Array(cutlass.Float32, cfg.tmem_qk_raw_stages * 2 * cfg.b_t, space=SMEM, alignment=64)
     sReduction_raw = cutlass.Array(cutlass.Float32, 4 * cfg.b_t, space=SMEM, alignment=64)
     sRed1_raw = cutlass.Array(cutlass.Float32, 5 * cfg.b_t, space=SMEM, alignment=64)
-    sProj_raw = cutlass.Array(cutlass.Float32, 2 * cfg.b_t * cfg.cg2_threads, space=SMEM, alignment=64)
+    fuse_safe_gate = cutlass.const_expr(cfg.safe_gate and mGate is not None)
+    sProj_raw = cutlass.Array(cutlass.Float32, 2 * cfg.b_t * cfg.cg2_threads if cfg.l2norm else 1, space=SMEM, alignment=64)
+    sGateDeriv_raw = cutlass.Array(cutlass.Float32, cfg.raw_gate_cosize if fuse_safe_gate else 1, space=SMEM, alignment=1024)
     sBetaM_raw = cutlass.Array(cutlass.Float32, cfg.b_t, space=SMEM, alignment=64)
     sDaDiag_raw = cutlass.Array(cutlass.Float32, cfg.smem_da_diag_stages * cfg.b_t, space=SMEM, alignment=64)
     sState_raw = cutlass.Array(cfg.io_dtype, cfg.state_cosize, space=SMEM, alignment=cfg.buffer_align_bytes)
@@ -4179,6 +4172,7 @@ def frost_kda_bprop(
             for stage in cutlass.range_constexpr(cfg.smem_raw_stages):
                 bars.mb_raw_ready[stage].init()
                 bars.mb_raw_done[stage].init()
+                bars.mb_gate_deriv_done[stage].init()
                 bars.mb_do_ready[stage].init()
                 bars.mb_do_done[stage].init()
             for stage in cutlass.range_constexpr(cfg.smem_beta_stages):
@@ -4388,6 +4382,8 @@ def frost_kda_bprop(
             sK_inv_raw,
             sGate_raw,
             sGate_load_ptr,
+            sGateDeriv_raw,
+            fuse_safe_gate,
             sK_raw,
             sQ_raw,
             sState_raw,
@@ -4417,8 +4413,7 @@ def frost_kda_bprop(
             tmem_base_holder,
             warp_idx,
             mGate,
-            mA_log,
-            mDt_bias,
+            sGateDeriv_raw,
             sQ_raw,
             sK_raw,
             sGate_raw,
