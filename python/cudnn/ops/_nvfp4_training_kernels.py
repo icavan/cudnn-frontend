@@ -146,7 +146,7 @@ class _Nvfp4RowwiseQuantKernel:
 
 
 class _Nvfp4DualQuantKernel:
-    """Single-pass 16x128 SMEM-tiled dual (rowwise + colwise transposed) NVFP4 quantizer with RHT16 & SR."""
+    """Single-pass 64x64 SMEM-tiled dual (rowwise + colwise transposed) NVFP4 quantizer with coalesced 32B stores."""
 
     def __init__(
         self,
@@ -181,39 +181,38 @@ class _Nvfp4DualQuantKernel:
         rng_seed: Uint32,
         rng_offset: Uint32,
     ):
-        # 128 threads/CTA process one [16 rows x 128 cols] macro-tile = 8 blocks of 16x16.
+        # 256 threads/CTA process one [64 rows x 64 cols] macro-tile = 4x4 blocks of 16x16.
+        # Adjacent 4 threads share a row/col and write 4 contiguous Int64 words (32B = 1 full L2 sector).
         tid = cute.arch.thread_idx()[0]
-        rb = cute.arch.block_idx()[0]  # 0 .. ceil(M/16)-1
-        cb = cute.arch.block_idx()[1]  # 0 .. ceil(K/128)-1
-        # Pad row stride by +4 floats (132) to eliminate SMEM bank conflicts on transpose read.
-        sm = cutlass.memory.SmemAllocator().allocate_tensor(Float32, cute.make_layout(16 * 132), byte_alignment=16)
+        rb = cute.arch.block_idx()[0]  # 0 .. ceil(M/64)-1
+        cb = cute.arch.block_idx()[1]  # 0 .. ceil(K/64)-1
+        # Pad row stride by +8 elements (72) for 16-byte alignment and zero SMEM bank conflicts on transpose read.
+        sm = cutlass.memory.SmemAllocator().allocate_tensor(self.in_dtype, cute.make_layout(64 * 72), byte_alignment=16)
 
         encode = encode_scale[0]
-        local_r = tid // 8  # 0..15
-        local_g = tid % 8  # 0..7
-        row = Int64(rb) * Int64(16) + Int64(local_r)
-        grp_k = Int64(cb) * Int64(8) + Int64(local_g)
+        local_r = tid // 4  # 0..63
+        local_g = tid % 4  # 0..3
+        row = Int64(rb) * Int64(64) + Int64(local_r)
+        grp_k = Int64(cb) * Int64(4) + Int64(local_g)
         k_groups = Int64(k_cols) >> Int64(4)
         m_groups = (Int64(m_rows) + Int64(15)) >> Int64(4)
 
-        vals = cute.make_rmem_tensor((16,), Float32)
+        raw = cute.make_rmem_tensor((16,), self.in_dtype)
         in_row_bounds = row < Int64(m_rows) and grp_k < k_groups
         if in_row_bounds:
             src_off = row * Int64(k_cols) + grp_k * Int64(16)
-            raw = cute.make_rmem_tensor((16,), self.in_dtype)
             cute.autovec_copy(cute.make_tensor((x.iterator + src_off).align(16), cute.make_layout(16)), raw)
-            vals.store(raw.load().to(Float32))
         else:
-            for j in cutlass.range_constexpr(16):
-                vals[j] = Float32(0.0)
+            raw.fill(0)
 
-        # Stage raw (pre-row-RHT) values into SMEM for exact colwise transpose.
-        sm_base = local_r * 132 + local_g * 16
-        for j in cutlass.range_constexpr(16):
-            sm[sm_base + j] = vals[j]
+        # Stage raw (pre-row-RHT) input values into SMEM using vectorized copy.
+        sm_base = local_r * 72 + local_g * 16
+        cute.autovec_copy(raw, cute.make_tensor((sm.iterator + sm_base).align(16), cute.make_layout(16)))
 
         # 1) Emit rowwise NVFP4 block.
         if in_row_bounds:
+            vals = cute.make_rmem_tensor((16,), Float32)
+            vals.store(raw.load().to(Float32))
             if cutlass.const_expr(self.rht_row):
                 rht16_inplace(vals, self.rht_sign_mask)
             amax_r = cute.math.abs(vals.load()).reduce(cute.ReductionOp.MAX, Float32(0.0), 0)
@@ -241,18 +240,22 @@ class _Nvfp4DualQuantKernel:
 
         cute.arch.sync_threads()
 
-        # 2) Emit colwise (transposed [K, ceil(M/16)*16]) NVFP4 block.
-        col = Int64(cb) * Int64(128) + Int64(tid)
-        if col < Int64(k_cols):
+        # 2) Emit colwise (transposed [K, ceil(M/16)*16]) NVFP4 block with 32B-coalesced writes.
+        local_c = tid // 4  # 0..63
+        local_rg = tid % 4  # 0..3
+        col = Int64(cb) * Int64(64) + Int64(local_c)
+        grp_m = Int64(rb) * Int64(4) + Int64(local_rg)
+        if col < Int64(k_cols) and grp_m < m_groups:
             cvals = cute.make_rmem_tensor((16,), Float32)
+            r0_sm = local_rg * 16
             for j in cutlass.range_constexpr(16):
-                cvals[j] = sm[j * 132 + tid]
+                cvals[j] = sm[(r0_sm + j) * 72 + local_c].to(Float32)
             if cutlass.const_expr(self.rht_col):
                 rht16_inplace(cvals, self.rht_sign_mask)
             amax_c = cute.math.abs(cvals.load()).reduce(cute.ReductionOp.MAX, Float32(0.0), 0)
             scale_c, inv_c = _compute_scale_and_inv(amax_c, encode)
             if cutlass.const_expr(self.sr):
-                gid_c = col * m_groups + Int64(rb)
+                gid_c = col * m_groups + grp_m
                 r0, r1, r2, r3 = philox4x32_7(
                     (gid_c & Int64(0xFFFFFFFF)).to(Uint32),
                     (gid_c >> Int64(32)).to(Uint32),
@@ -264,10 +267,10 @@ class _Nvfp4DualQuantKernel:
                 word_c = pack_e2m1_16_sr(cvals, inv_c, r0, r1, r2, r3)
             else:
                 word_c = pack_e2m1_16_rn(cvals, inv_c)
-            out_c_idx = col * m_groups + Int64(rb)
+            out_c_idx = col * m_groups + grp_m
             col_packed[out_c_idx] = word_c
             if cutlass.const_expr(self.swizzle_scales):
-                sc_idx = scale_index_f8_128x4(col, Int64(rb), Int64(m_groups_pad))
+                sc_idx = scale_index_f8_128x4(col, grp_m, Int64(m_groups_pad))
             else:
                 sc_idx = out_c_idx
             col_scales[sc_idx] = scale_c
@@ -293,11 +296,11 @@ class _Nvfp4DualQuantKernel:
     ):
         self.kernel(
             x, encode_scale, row_packed, row_scales, col_packed, col_scales, m_rows, k_cols, m_groups_pad, k_groups_pad, rng_seed, rng_offset
-        ).launch(grid=(grid_x, grid_y, 1), block=(128, 1, 1), stream=stream)
+        ).launch(grid=(grid_x, grid_y, 1), block=(256, 1, 1), stream=stream)
 
 
 class _Nvfp4Weight2DQuantKernel:
-    """Single-pass 2D 16x16 block-scaled weight quantizer emitting bitwise-consistent W and W^T."""
+    """Single-pass 64x64 SMEM-tiled 2D 16x16 weight quantizer with coalesced 32B stores for W and W^T."""
 
     def __init__(self, *, in_dtype, return_transpose: bool, swizzle_scales: bool):
         self.in_dtype = in_dtype
@@ -320,51 +323,52 @@ class _Nvfp4Weight2DQuantKernel:
         w_sf_stride_e: Int64,
         wt_sf_stride_e: Int64,
     ):
-        # 128 threads/CTA process one [16 rows x 128 cols] tile (= 8 blocks of 16x16) for expert e.
+        # 256 threads/CTA process one [64 rows x 64 cols] macro-tile (= 4x4 blocks of 16x16) for expert e.
         tid = cute.arch.thread_idx()[0]
-        nb = cute.arch.block_idx()[0]  # 0 .. N/16 - 1
-        kb = cute.arch.block_idx()[1]  # 0 .. ceil(K/128) - 1
+        nb = cute.arch.block_idx()[0]  # 0 .. ceil(N/64)-1
+        kb = cute.arch.block_idx()[1]  # 0 .. ceil(K/64)-1
         ex = Int64(cute.arch.block_idx()[2])  # 0 .. E - 1
 
         alloc = cutlass.memory.SmemAllocator()
-        sm = alloc.allocate_tensor(Float32, cute.make_layout(16 * 132), byte_alignment=16)
-        sm_amax = alloc.allocate_tensor(Float32, cute.make_layout(8 * 16), byte_alignment=16)
+        sm = alloc.allocate_tensor(self.in_dtype, cute.make_layout(64 * 72), byte_alignment=16)
+        sm_amax = alloc.allocate_tensor(Float32, cute.make_layout(16 * 16), byte_alignment=16)
 
         encode = encode_scale[0]
-        local_r = tid // 8  # 0..15
-        local_g = tid % 8  # 0..7
-        row = Int64(nb) * Int64(16) + Int64(local_r)
-        grp_k = Int64(kb) * Int64(8) + Int64(local_g)
+        local_r = tid // 4  # 0..63
+        local_g = tid % 4  # 0..3
+        row = Int64(nb) * Int64(64) + Int64(local_r)
+        grp_k = Int64(kb) * Int64(4) + Int64(local_g)
         k_groups = Int64(k_cols) >> Int64(4)
         n_groups = Int64(n_rows) >> Int64(4)
 
+        raw = cute.make_rmem_tensor((16,), self.in_dtype)
         vals = cute.make_rmem_tensor((16,), Float32)
         row_amax = Float32(0.0)
         in_bounds = row < Int64(n_rows) and grp_k < k_groups
         if in_bounds:
             src_off = (ex * Int64(n_rows) + row) * Int64(k_cols) + grp_k * Int64(16)
-            raw = cute.make_rmem_tensor((16,), self.in_dtype)
             cute.autovec_copy(cute.make_tensor((w.iterator + src_off).align(16), cute.make_layout(16)), raw)
             vals.store(raw.load().to(Float32))
             row_amax = cute.math.abs(vals.load()).reduce(cute.ReductionOp.MAX, Float32(0.0), 0)
         else:
-            for j in cutlass.range_constexpr(16):
-                vals[j] = Float32(0.0)
+            raw.fill(0)
 
-        sm_amax[local_g * 16 + local_r] = row_amax
+        blk_r = local_r // 16  # 0..3
+        r_in_blk = local_r % 16  # 0..15
+        blk_id = blk_r * 4 + local_g  # 0..15
+        sm_amax[blk_id * 16 + r_in_blk] = row_amax
         if cutlass.const_expr(self.return_transpose):
-            sm_base = local_r * 132 + local_g * 16
-            for j in cutlass.range_constexpr(16):
-                sm[sm_base + j] = vals[j]
+            sm_base = local_r * 72 + local_g * 16
+            cute.autovec_copy(raw, cute.make_tensor((sm.iterator + sm_base).align(16), cute.make_layout(16)))
         cute.arch.sync_threads()
 
         # Reduce 16 row amaxes -> ONE shared 2D (16x16) block amax & E4M3 scale!
-        block_amax = sm_amax[local_g * 16]
+        block_amax = sm_amax[blk_id * 16]
         for r_idx in cutlass.range_constexpr(1, 16):
-            block_amax = cute.math.max(block_amax, sm_amax[local_g * 16 + r_idx])
+            block_amax = cute.math.max(block_amax, sm_amax[blk_id * 16 + r_idx])
         scale_2d, inv_2d = _compute_scale_and_inv(block_amax, encode)
 
-        # Store forward W [E, N, K/2] & W_scale (broadcasting scale_2d across all 16 rows).
+        # Store forward W [E, N, K/2] & W_scale (32B-coalesced).
         if in_bounds:
             word_w = pack_e2m1_16_rn(vals, inv_2d)
             out_w_idx = (ex * Int64(n_rows) + row) * k_groups + grp_k
@@ -375,23 +379,27 @@ class _Nvfp4Weight2DQuantKernel:
                 sw_idx = out_w_idx
             w_scales[sw_idx] = scale_2d
 
-        # Store transpose-consistent backward W^T [E, K, N/2] & WT_scale using IDENTICAL scale_2d & inv_2d!
+        # Store transpose-consistent backward W^T [E, K, N/2] & WT_scale using IDENTICAL 2D scale (32B-coalesced!).
         if cutlass.const_expr(self.return_transpose):
-            col = Int64(kb) * Int64(128) + Int64(tid)
-            if col < Int64(k_cols):
-                col_g = tid // 16  # 0..7 -> exact same 16x16 block!
-                col_amax = sm_amax[col_g * 16]
+            local_c = tid // 4  # 0..63
+            local_rg = tid % 4  # 0..3
+            col = Int64(kb) * Int64(64) + Int64(local_c)
+            grp_n = Int64(nb) * Int64(4) + Int64(local_rg)
+            if col < Int64(k_cols) and grp_n < n_groups:
+                t_blk_id = local_rg * 4 + (local_c // 16)
+                col_amax = sm_amax[t_blk_id * 16]
                 for r_idx in cutlass.range_constexpr(1, 16):
-                    col_amax = cute.math.max(col_amax, sm_amax[col_g * 16 + r_idx])
+                    col_amax = cute.math.max(col_amax, sm_amax[t_blk_id * 16 + r_idx])
                 scale_t, inv_t = _compute_scale_and_inv(col_amax, encode)
                 cvals = cute.make_rmem_tensor((16,), Float32)
+                r0_sm = local_rg * 16
                 for j in cutlass.range_constexpr(16):
-                    cvals[j] = sm[j * 132 + tid]
+                    cvals[j] = sm[(r0_sm + j) * 72 + local_c].to(Float32)
                 word_wt = pack_e2m1_16_rn(cvals, inv_t)
-                out_wt_idx = (ex * Int64(k_cols) + col) * n_groups + Int64(nb)
+                out_wt_idx = (ex * Int64(k_cols) + col) * n_groups + grp_n
                 wt_packed[out_wt_idx] = word_wt
                 if cutlass.const_expr(self.swizzle_scales):
-                    swt_idx = ex * wt_sf_stride_e + scale_index_f8_128x4(col, Int64(nb), Int64(n_groups_pad))
+                    swt_idx = ex * wt_sf_stride_e + scale_index_f8_128x4(col, grp_n, Int64(n_groups_pad))
                 else:
                     swt_idx = out_wt_idx
                 wt_scales[swt_idx] = scale_t
@@ -429,14 +437,15 @@ class _Nvfp4Weight2DQuantKernel:
             k_groups_pad,
             w_sf_stride_e,
             wt_sf_stride_e,
-        ).launch(grid=(grid_x, grid_y, grid_z), block=(128, 1, 1), stream=stream)
+        ).launch(grid=(grid_x, grid_y, grid_z), block=(256, 1, 1), stream=stream)
 
 
 class _RmsNormRhtNvfp4QuantKernel:
-    """Single-pass fused RMSNorm + optional 16-pt RHT + NVFP4 quantize (zero BF16 round-trip)."""
+    """Single-read fused RMSNorm + optional 16-pt RHT + NVFP4 quantize (zero BF16 round-trip, SMEM row cache)."""
 
     THREADS = 256
     WARPS = 8
+    SMEM_CAP = 8192
 
     def __init__(
         self,
@@ -476,17 +485,22 @@ class _RmsNormRhtNvfp4QuantKernel:
         k_gp64 = Int64(k_groups_pad)
         encode = encode_scale[0]
         inv_k = Float32(1.0) / k_cols.to(Float32)
+        cache_in_smem = k_cols <= Int32(self.SMEM_CAP)
 
-        sm_sum = cutlass.memory.SmemAllocator().allocate_tensor(Float32, cute.make_layout(self.WARPS), byte_alignment=16)
+        alloc = cutlass.memory.SmemAllocator()
+        sm_sum = alloc.allocate_tensor(Float32, cute.make_layout(self.WARPS), byte_alignment=16)
+        sm_x = alloc.allocate_tensor(self.in_dtype, cute.make_layout(self.SMEM_CAP), byte_alignment=16)
 
         while row < Int64(m_rows):
-            # Pass 1: Compute sum(x^2) across row using vectorized 16-element loads.
+            # Pass 1: Compute sum(x^2) across row; cache row in SMEM when K <= 8192 for single HBM read.
             sq = Float32(0.0)
             g = Int64(tid)
             while g < k_groups:
                 src_off = row * Int64(k_cols) + g * Int64(16)
                 raw = cute.make_rmem_tensor((16,), self.in_dtype)
                 cute.autovec_copy(cute.make_tensor((x.iterator + src_off).align(16), cute.make_layout(16)), raw)
+                if cache_in_smem:
+                    cute.autovec_copy(raw, cute.make_tensor((sm_x.iterator + g * Int64(16)).align(16), cute.make_layout(16)))
                 vals = cute.make_rmem_tensor((16,), Float32)
                 vals.store(raw.load().to(Float32))
                 for j in cutlass.range_constexpr(16):
@@ -509,10 +523,13 @@ class _RmsNormRhtNvfp4QuantKernel:
             # Pass 2: RMSNorm * weight -> optional RHT16 -> NVFP4 pack (SR or RNE).
             g = Int64(tid)
             while g < k_groups:
-                src_off = row * Int64(k_cols) + g * Int64(16)
                 raw_x = cute.make_rmem_tensor((16,), self.in_dtype)
                 raw_w = cute.make_rmem_tensor((16,), self.in_dtype)
-                cute.autovec_copy(cute.make_tensor((x.iterator + src_off).align(16), cute.make_layout(16)), raw_x)
+                if cache_in_smem:
+                    cute.autovec_copy(cute.make_tensor((sm_x.iterator + g * Int64(16)).align(16), cute.make_layout(16)), raw_x)
+                else:
+                    src_off = row * Int64(k_cols) + g * Int64(16)
+                    cute.autovec_copy(cute.make_tensor((x.iterator + src_off).align(16), cute.make_layout(16)), raw_x)
                 cute.autovec_copy(cute.make_tensor((weight.iterator + g * Int64(16)).align(16), cute.make_layout(16)), raw_w)
                 vals = cute.make_rmem_tensor((16,), Float32)
                 vals.store((raw_x.load().to(Float32) * rstd) * raw_w.load().to(Float32))

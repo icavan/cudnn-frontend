@@ -126,8 +126,8 @@ class Nvfp4Training:
         self.bounded_groups = large_batch and i % 256 == 0
         routes_per_rank = t * k
         long_return = routes_per_rank >= 262144 or (routes_per_rank >= 512 * TILE and routes_per_rank // e >= 16 * TILE)
-        self.long_recv_overlap = self.bounded_groups and self.topology.ep_size == 8 and expected_tiles >= 64
-        comm_sms = 16 if self.long_recv_overlap else (4 if self.topology.ep_size > 1 else 0)
+        self.long_recv_overlap = self.bounded_groups and self.topology.ep_size == 8 and long_return and h >= 6144 and i >= 3072
+        comm_sms = 12 if self.long_recv_overlap else (4 if self.topology.ep_size > 1 else 0)
         self.gemms = {
             shape: TileGemm(*shape, device, communication_sms=comm_sms) for shape in sorted({(TILE, 2 * i, h), (TILE, h, i), (TILE, i, h), (TILE, h, 2 * i)})
         }
@@ -147,12 +147,14 @@ class Nvfp4Training:
         self.rng_state = torch.zeros(2, dtype=torch.int32, device=device)
         self.recomp_alpha = torch.ones(e, dtype=torch.float32, device=device)
         self.recomp_bounds = torch.zeros(2, dtype=torch.int64, device=device)
+        self._recomp_fc1_cache = None
         self.repack_x = RepackSaved(
             h,
             0,
             indirect_k=k if self.compact_fc1_a else 0,
             rht_wgrad=self.path.rht_wgrad,
             rht_sign_mask=self.path.rht_sign_mask,
+            fused_grouped=True,
         )
         self.repack_a = (
             None
@@ -163,6 +165,7 @@ class Nvfp4Training:
                 mask_padding=self.compact_fc1_a,
                 rht_wgrad=self.path.rht_wgrad,
                 rht_sign_mask=self.path.rht_sign_mask,
+                fused_grouped=True,
             )
         )
         self.tile_recomp_gather = GatherSwizzleX(h, TILE, device, indirect_k=k if self.compact_fc1_a else 0) if self.recompute_fc1 else None
@@ -593,6 +596,9 @@ class Nvfp4Training:
         if isinstance(forward_weights, MoeEpNvfp4ForwardWeights):
             return forward_weights.fc1, forward_weights.fc31_alpha
         if isinstance(forward_weights, MoeEpNvfp4FusedForwardWeights):
+            key = (forward_weights.fc1_weight.data_ptr(), forward_weights.fc1_weight_sf.data_ptr())
+            if self._recomp_fc1_cache is not None and self._recomp_fc1_cache[0] == key:
+                return self._recomp_fc1_cache[1], forward_weights.fc31_alpha
             # Decode TRT-native gate/up interleave + F8_128x4 scales back to logical BlockScaledTensor.
             from ._types import BlockScaledTensor
 
@@ -607,7 +613,9 @@ class Nvfp4Training:
             logical = logical.reshape(experts, row_tiles * 128, col_tiles * 4)[:, :rows, :cols]
             data_l = data.reshape(experts, rows // 32, 2, 16, -1).transpose(1, 2).reshape(experts, rows, -1).contiguous()
             sf_l = logical.reshape(experts, rows // 32, 2, 16, -1).transpose(1, 2).reshape(experts, rows, -1).contiguous().view(torch.float8_e4m3fn)
-            return BlockScaledTensor(data_l, sf_l, MoeFormat.NVFP4, (experts, rows, 2 * k_bytes)), forward_weights.fc31_alpha
+            blk = BlockScaledTensor(data_l, sf_l, MoeFormat.NVFP4, (experts, rows, 2 * k_bytes))
+            self._recomp_fc1_cache = (key, blk)
+            return blk, forward_weights.fc31_alpha
         raise TypeError("recompute_fc1=True requires forward_weights (MoeEpNvfp4ForwardWeights or MoeEpNvfp4FusedForwardWeights)")
 
     @torch.no_grad()
@@ -667,6 +675,7 @@ class Nvfp4Training:
         torch.div(record.expert_offsets[-1], TILE, rounding_mode="floor", out=self.live_tiles)
         worker.wait_stream(main)
         with torch.cuda.stream(worker):
+            self.group_ends.copy_(record.expert_offsets)
             self.repack_x.run(
                 record.fc1_a,
                 record.fc1_sfa,
@@ -677,6 +686,8 @@ class Nvfp4Training:
                 self.norm[self.path.x_wgrad_norm],
                 self.live_tiles,
                 record.route_slots if self.compact_fc1_a else None,
+                grouped_dst=self.grouped[0].b,
+                ends=self.group_ends,
             )
             if not self.recompute_fc1:
                 self.repack_a.run(
@@ -689,12 +700,9 @@ class Nvfp4Training:
                     self.norm[self.path.a_wgrad_norm],
                     self.live_tiles,
                     record.route_slots if self.compact_fc1_a else None,
+                    grouped_dst=self.grouped[1].b,
+                    ends=self.group_ends,
                 )
-            if dw1 is not None:
-                self.group_ends.copy_(record.expert_offsets)
-                self.grouped[0].b.bind(out.fc1_wgrad_a, out.fc1_wgrad_sfa, self.tile_experts, self.group_ends)
-                if not self.recompute_fc1:
-                    self.grouped[1].b.bind(out.fc2_a, out.fc2_sfa, self.tile_experts, self.group_ends)
         self.read_window.bind(record)
         self.write_window.bind(out)
         self.dgrad_divisors[0].fill_(divisor1)

@@ -465,18 +465,26 @@ class DualPack:
         if active:
             div_val = divisor[0]
             norm_val = norm[0]
+            p_row = prob[row]
             total = cutlass.Float32(0)
-            for part in cutlass.range_constexpr(8):
-                col = chunk * 256 + part * 32 + lane
-                g = cute.arch.load(pre_ptr + col, cutlass.Float32)
-                u = cute.arch.load(pre_ptr + inner + col, cutlass.Float32)
-                grad = da[row * inner + col]
-                if div_val != 1.0:
-                    grad = div_rn_f32(grad, div_val)
-                dg, du, total = _swiglu_grad(g, u, grad, prob[row], total, self.limit)
-                at = warp * pitch + part * 32 + lane
-                sm[at] = dg
-                sm[16 * pitch + at] = du
+            for part in cutlass.range_constexpr(2):
+                col = chunk * 256 + part * 128 + lane * 4
+                gv = cute.make_rmem_tensor((4,), cutlass.Float32)
+                uv = cute.make_rmem_tensor((4,), cutlass.Float32)
+                dv = cute.make_rmem_tensor((4,), cutlass.Float32)
+                cute.autovec_copy(cute.make_tensor((pre_ptr + col).align(16), cute.make_layout(4)), gv)
+                cute.autovec_copy(cute.make_tensor((pre_ptr + inner + col).align(16), cute.make_layout(4)), uv)
+                cute.autovec_copy(cute.make_tensor((da.iterator + row * inner + col).align(16), cute.make_layout(4)), dv)
+                dgv = cute.make_rmem_tensor((4,), cutlass.Float32)
+                duv = cute.make_rmem_tensor((4,), cutlass.Float32)
+                for j in cutlass.range_constexpr(4):
+                    grad = dv[j]
+                    if div_val != 1.0:
+                        grad = div_rn_f32(grad, div_val)
+                    dgv[j], duv[j], total = _swiglu_grad(gv[j], uv[j], grad, p_row, total, self.limit)
+                at = warp * pitch + part * 128 + lane * 4
+                cute.autovec_copy(dgv, cute.make_tensor((sm.iterator + at).align(16), cute.make_layout(4)))
+                cute.autovec_copy(duv, cute.make_tensor((sm.iterator + 16 * pitch + at).align(16), cute.make_layout(4)))
             total = cute.arch.warp_reduction_sum(total)
             if lane == 0:
                 partials[row * self.chunks + chunk] = total
@@ -795,14 +803,26 @@ class DualPack:
 
 
 class RepackSaved:
-    """Convert a live prefix of forward E2M1 tiles directly into the token-axis bundle."""
+    """Convert a live prefix of forward E2M1 tiles directly into the token-axis bundle (and optionally fused GroupedOperand)."""
 
-    def __init__(self, width, norm_column, *, indirect_k: int = 0, mask_padding: bool = False, rht_wgrad: bool = False, rht_sign_mask: int = DEFAULT_RHT_SIGN_MASK):
+    def __init__(
+        self,
+        width,
+        norm_column,
+        *,
+        indirect_k: int = 0,
+        mask_padding: bool = False,
+        rht_wgrad: bool = False,
+        rht_sign_mask: int = DEFAULT_RHT_SIGN_MASK,
+        fused_grouped: bool = False,
+    ):
         self.width, self.column = width, norm_column
+        self.padded_width = (width + 127) // 128 * 128
         self.indirect_k = indirect_k
         self.use_slots = indirect_k > 0 or mask_padding
         self.rht_wgrad = rht_wgrad
         self.rht_sign_mask = rht_sign_mask
+        self.fused_grouped = fused_grouped
 
         def flat(dt, length, align=8):
             return make_fake_compact_tensor(dt, (length,), stride_order=(0,), assumed_align=align)
@@ -820,12 +840,15 @@ class RepackSaved:
             flat(cutlass.Float32, 1),
             flat(cutlass.Int64, 1),
             flat(cutlass.Int64, cute.sym_int()) if self.use_slots else None,
+            flat(cutlass.Int64, cute.sym_int(), align=16) if self.fused_grouped else None,
+            flat(cutlass.Uint8, cute.sym_int(), align=16) if self.fused_grouped else None,
+            flat(cutlass.Int32, cute.sym_int(), align=4) if self.fused_grouped else None,
             make_fake_stream(use_tvm_ffi_env_stream=False),
             options="--enable-tvm-ffi",
         )
 
     @cute.kernel
-    def kernel(self, x, xs, data, sf, norms, experts, encode, live, route_slots):
+    def kernel(self, x, xs, data, sf, norms, experts, encode, live, route_slots, ordered, blocked, ends):
         tid = cute.arch.thread_idx()[0]
         groups = (self.width + 127) // 128
         job = cute.arch.block_idx()[0]
@@ -837,10 +860,18 @@ class RepackSaved:
             cb = job % groups
             col = cb * 128 + tid % 8 * 16
             channel = cb * 128 + _staged_channel(tid, 4)
-            source_norm = norms[experts[tile] * 2 + self.column]
+            e_id = experts[tile].to(cutlass.Int32)
+            source_norm = norms[e_id * 2 + self.column]
+            start = cutlass.Int32(0)
+            blocks = cutlass.Int32(0)
+            if cutlass.const_expr(self.fused_grouped):
+                if e_id > 0:
+                    start = ends[e_id - 1] // 256
+                blocks = ends[e_id] // 256 - start
             tok_scales = cute.make_rmem_tensor((16,), cutlass.Uint8)
             for g4 in cutlass.range_constexpr(4):
                 tok_packed = cute.make_rmem_tensor((4,), cutlass.Int64)
+                tok_scales4 = cute.make_rmem_tensor((4,), cutlass.Uint8)
                 for sub in cutlass.range_constexpr(4):
                     rb = g4 * 4 + sub
                     row = tile * 256 + rb * 16 + tid // 8
@@ -890,11 +921,22 @@ class RepackSaved:
                             vals2[j] = sm[j * 128 + tid]
                         packed, scale = _encode_block(vals2, encode_val, rht=self.rht_wgrad, rht_sign_mask=self.rht_sign_mask)
                         tok_packed[sub] = packed
-                        tok_scales[rb] = scale.bitcast(cutlass.Uint8)
+                        s_u8 = scale.bitcast(cutlass.Uint8)
+                        tok_scales[rb] = s_u8
+                        tok_scales4[sub] = s_u8
                     cute.arch.sync_threads()
                 if channel < self.width:
                     out4 = (tile.to(cutlass.Int64) * self.width + channel) * 16 + g4 * 4
                     cute.autovec_copy(tok_packed, cute.make_tensor((data.iterator + out4).align(16), cute.make_layout(4)))
+                    if cutlass.const_expr(self.fused_grouped):
+                        col_g = (tile - start) * 16 + g4 * 4
+                        dst = cutlass.Int64(start) * self.width * 16 + cutlass.Int64(channel) * blocks * 16 + col_g
+                        cute.autovec_copy(tok_packed, cute.make_tensor((ordered.iterator + dst).align(16), cute.make_layout(4)))
+                        sf_atom = cutlass.Int64(channel // 128) * blocks * 4 + col_g // 4
+                        swz = (channel % 32) * 16 + (channel % 128 // 32) * 4
+                        sf_idx = cutlass.Int64(start) * self.padded_width * 16 + sf_atom * 512 + swz
+                        s4_word = cute.recast_tensor(tok_scales4, cutlass.Uint32)[0]
+                        cute.arch.store(cute.recast_ptr((blocked.iterator + sf_idx).align(4), dtype=cutlass.Uint32), s4_word)
             if channel < self.width:
                 out_sf = (tile.to(cutlass.Int64) * self.width + channel) * 16
                 cute.autovec_copy(
@@ -917,11 +959,16 @@ class RepackSaved:
         encode: cute.Tensor,
         live: cute.Tensor,
         route_slots,
+        ordered,
+        blocked,
+        ends,
         stream: cuda.CUstream,
     ):
-        self.kernel(x, xs, data, sf, norms, experts, encode, live, route_slots).launch(grid=(1024, 1, 1), block=(128, 1, 1), stream=stream)
+        self.kernel(x, xs, data, sf, norms, experts, encode, live, route_slots, ordered, blocked, ends).launch(
+            grid=(1024, 1, 1), block=(128, 1, 1), stream=stream
+        )
 
-    def run(self, x, xs, data, sf, norms, experts, encode, live, route_slots=None):
+    def run(self, x, xs, data, sf, norms, experts, encode, live, route_slots=None, grouped_dst=None, ends=None):
         self.fn(
             x.view(torch.int64).view(-1),
             xs.view(-1),
@@ -932,6 +979,9 @@ class RepackSaved:
             encode.view(1),
             live.view(1),
             route_slots if self.use_slots else None,
+            grouped_dst.data.view(torch.int64).view(-1) if self.fused_grouped else None,
+            grouped_dst.sf.view(torch.uint8).view(-1) if self.fused_grouped else None,
+            ends if self.fused_grouped else None,
             cuda.CUstream(torch.cuda.current_stream().cuda_stream),
         )
 
@@ -1052,13 +1102,21 @@ class RecomputePreScaleAndPackA:
             if col < self.inner:
                 row_base = row * (2 * self.inner)
                 sm_base = local_r * 132 + local_g * 16
+                gv = cute.make_rmem_tensor((16,), cutlass.Float32)
+                uv = cute.make_rmem_tensor((16,), cutlass.Float32)
+                av = cute.make_rmem_tensor((16,), cutlass.Float32)
+                cute.autovec_copy(cute.make_tensor((pre.iterator + row_base + col).align(16), cute.make_layout(16)), gv)
+                cute.autovec_copy(cute.make_tensor((pre.iterator + row_base + self.inner + col).align(16), cute.make_layout(16)), uv)
                 for j in cutlass.range_constexpr(16):
-                    g = pre[row_base + col + j] * a_val
-                    u = pre[row_base + self.inner + col + j] * a_val
-                    pre[row_base + col + j] = g
-                    pre[row_base + self.inner + col + j] = u
+                    g = gv[j] * a_val
+                    u = uv[j] * a_val
+                    gv[j] = g
+                    uv[j] = u
                     gc, uc, sig = _gate_values(g, u, self.limit)
-                    sm[sm_base + j] = ((uc * gc) * sig) * p_val
+                    av[j] = ((uc * gc) * sig) * p_val
+                cute.autovec_copy(gv, cute.make_tensor((pre.iterator + row_base + col).align(16), cute.make_layout(16)))
+                cute.autovec_copy(uv, cute.make_tensor((pre.iterator + row_base + self.inner + col).align(16), cute.make_layout(16)))
+                cute.autovec_copy(av, cute.make_tensor((sm.iterator + sm_base).align(16), cute.make_layout(16)))
             cute.arch.sync_threads()
             ch = cb * 128 + tid
             if ch < self.inner:

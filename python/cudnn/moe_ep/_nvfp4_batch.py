@@ -168,10 +168,10 @@ class BackwardWindow:
             if self.packed is None:
                 self.get(exchange.ptrs, slots, self.dy[buffer], self.p[buffer], cuda.CUstream(reader.cuda_stream))
             else:
-                # Reserve comm_sms in TileGemm and cap overlapped receive CTAs so
-                # full-duplex NVLink RX runs concurrently with swiglu_pack and
-                # NVLink-TX-bound FC1 dgrad without SM starvation.
-                max_ctas = 128 if (overlap and group > 0 and state.long_recv_overlap) else 0
+                # For long wide batches where dgrad reserves 12 communication SMs,
+                # cap overlapped receive CTAs to 256 so swiglu_pack and FC1 dgrad
+                # co-schedule without SM starvation.
+                max_ctas = 256 if (overlap and group > 0 and state.long_recv_overlap) else 0
                 self.fc2.pack.receive(
                     exchange.ptrs,
                     slots,

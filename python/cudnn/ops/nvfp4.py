@@ -408,7 +408,7 @@ def nvfp4_block_scale_dequantize(packed_tensor, scale_tensor, decode_scale):
 def _auto_encode_scale(tensor):
     import torch
 
-    amax = tensor.abs().amax().to(torch.float32).clamp_min(1e-12)
+    amax = torch.linalg.vector_norm(tensor, ord=float("inf")).to(torch.float32).clamp_min(1e-12)
     return ((6.0 * 448.0) / amax).reshape(1)
 
 
@@ -536,8 +536,8 @@ def nvfp4_quantize(
             k_groups_pad,
             seed_u32,
             off_u32,
-            m_groups,
-            (k + 127) // 128,
+            (m + 63) // 64,
+            (k + 63) // 64,
             custream,
         )
     return TupleDict(
@@ -626,8 +626,8 @@ def nvfp4_quantize_weight_2d(
             k_groups_pad,
             w_sf_stride_e,
             wt_sf_stride_e,
-            n_groups,
-            (k + 127) // 128,
+            (n + 63) // 64,
+            (k + 63) // 64,
             e,
             custream,
         )

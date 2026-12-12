@@ -779,6 +779,8 @@ class FusedForward:
         self.native_weights = None
         self.output = None
         self.row_ids = None
+        self._bound_cache_key = None
+        self._bound_cache_args = None
         self.device = dev
         fp4 = torch.float4_e2m1fn_x2
         base_args = dict(
@@ -868,25 +870,41 @@ class FusedForward:
     def bind_weights(self, weights, output_tensor):
         from ._types import MoeEpNvfp4FusedForwardWeights
 
-        args = dict(self.args)
         fp4 = torch.float4_e2m1fn_x2
         if isinstance(weights, MoeEpNvfp4FusedForwardWeights):
+            key = (
+                weights.fc1_weight.data_ptr(),
+                weights.fc1_weight_sf.data_ptr(),
+                weights.fc2_weight.data_ptr(),
+                weights.fc2_weight_sf.data_ptr(),
+                output_tensor.data_ptr(),
+                output_tensor.shape,
+            )
+            if self._bound_cache_key == key:
+                return self._bound_cache_args
+            args = dict(self.args)
             for name in ("fc1_weight", "fc1_weight_sf", "fc2_weight", "fc2_weight_sf"):
                 value = getattr(weights, name)
                 v = value.view(torch.float8_e4m3fn) if name.endswith("_sf") else value.view(fp4).transpose(1, 2)
                 args[name] = ct.from_dlpack(v, assumed_align=16).mark_layout_dynamic(leading_dim=ct.get_leading_dim(v))
-        else:
-            if self.native_weights is None:
-                self.native_weights = make_native_banks(self.local_experts, self.h, self.i, self.device)
-            pack_weights(weights, self.native_weights)
-            (w1, s1), (w2, s2) = self.native_weights
-            for name, v in (
-                ("fc1_weight", w1.view(fp4).transpose(1, 2)),
-                ("fc1_weight_sf", s1.view(self.local_experts, -1)),
-                ("fc2_weight", w2.view(fp4).transpose(1, 2)),
-                ("fc2_weight_sf", s2.view(self.local_experts, -1)),
-            ):
-                args[name] = ct.from_dlpack(v, assumed_align=16).mark_layout_dynamic(leading_dim=ct.get_leading_dim(v))
+            args["output_activation"] = ct.from_dlpack(output_tensor, assumed_align=self.out_align).mark_layout_dynamic(
+                leading_dim=ct.get_leading_dim(output_tensor)
+            )
+            self._bound_cache_key = key
+            self._bound_cache_args = args
+            return args
+        args = dict(self.args)
+        if self.native_weights is None:
+            self.native_weights = make_native_banks(self.local_experts, self.h, self.i, self.device)
+        pack_weights(weights, self.native_weights)
+        (w1, s1), (w2, s2) = self.native_weights
+        for name, v in (
+            ("fc1_weight", w1.view(fp4).transpose(1, 2)),
+            ("fc1_weight_sf", s1.view(self.local_experts, -1)),
+            ("fc2_weight", w2.view(fp4).transpose(1, 2)),
+            ("fc2_weight_sf", s2.view(self.local_experts, -1)),
+        ):
+            args[name] = ct.from_dlpack(v, assumed_align=16).mark_layout_dynamic(leading_dim=ct.get_leading_dim(v))
         args["output_activation"] = ct.from_dlpack(output_tensor, assumed_align=self.out_align).mark_layout_dynamic(
             leading_dim=ct.get_leading_dim(output_tensor)
         )
