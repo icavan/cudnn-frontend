@@ -3,8 +3,6 @@
 
 """Deterministic expert-grouped NVFP4 weight gradients over a ragged token K."""
 
-import os
-
 import cutlass
 from cutlass import cute
 from cutlass.cute.runtime import make_fake_compact_tensor, make_fake_stream
@@ -106,11 +104,6 @@ class GroupedWgrad:
         tile, cluster = (128, 128), (1, 1)
         if min(m, n) >= 1024 and m % 256 == 0 and n % 512 == 0:
             tile, cluster = ((256, 256), (2, 1)) if expected_routes >= 1024 else ((128, 256), (1, 2))
-        wgrad_override = os.environ.get("CUDNN_NVFP4_WGRAD_CFG", "auto")
-        if wgrad_override != "auto":
-            t_str, c_str = wgrad_override.split("_")
-            tile = tuple(int(v) for v in t_str.split("x"))
-            cluster = tuple(int(v) for v in c_str.split("x"))
         self.op = GroupedGemmWgradBlockScaledAPI(
             self.lhs,
             self.rhs,

@@ -3,8 +3,6 @@
 
 """Prepared reduction-axis FP4 packing, including direct feature-to-token requantization."""
 
-import os
-
 import cutlass
 from cutlass import cute
 from cutlass.cute.runtime import make_fake_compact_tensor, make_fake_stream
@@ -320,8 +318,6 @@ class DualPack:
             return make_fake_compact_tensor(dt, (size,), stride_order=(0,), assumed_align=16)
 
         elements = rows * width
-        rb_override = os.environ.get("CUDNN_NVFP4_PACK_RB", "4")
-        self.rb_per_cta = int(rb_override) if rb_override in ("4", "8", "16") else 4
         if activation is not None:
             self.limit, self.pre_field, fields = activation
             self.chunks = width // 512
@@ -364,92 +360,66 @@ class DualPack:
 
     @cute.kernel
     def swiglu_pack(self, pre, da, prob, divisor, norm, feature, fs, table, base, offset, partials):
-        rb_group, chunk, _ = cute.arch.block_idx()
+        rb, chunk, _ = cute.arch.block_idx()
         tid = cute.arch.thread_idx()[0]
         warp = tid // 32
         lane = cute.arch.lane_idx()
+        row = rb * 16 + warp
         inner = self.width // 2
         tile_base = base[0] + offset
-        rb_base = rb_group * self.rb_per_cta
-        tile_idx = rb_base // 16
+        pre_ptr = cute.make_ptr(cutlass.Float32, pre[self.pre_field], cute.AddressSpace.gmem)
+        pre_ptr = pre_ptr + (tile_base * 256 + row) * self.width
         pitch = 260
         sm = cutlass.utils.SmemAllocator().allocate_tensor(cutlass.Float32, cute.make_layout(2 * 16 * pitch), byte_alignment=16)
         active = True
         if cutlass.const_expr(self.masked):
-            active = tile_base + tile_idx < base[1]
+            active = tile_base + rb // 16 < base[1]
         if active:
-            pre_base = cute.make_ptr(cutlass.Float32, pre[self.pre_field], cute.AddressSpace.gmem)
-            data_base = cute.make_ptr(cutlass.Int64, table[self.data_field], cute.AddressSpace.gmem)
-            scales_base = cute.make_ptr(cutlass.Uint8, table[self.scale_field], cute.AddressSpace.gmem)
+            div_val = divisor[0]
+            norm_val = norm[0]
+            total = cutlass.Float32(0)
+            for part in cutlass.range_constexpr(8):
+                col = chunk * 256 + part * 32 + lane
+                g = cute.arch.load(pre_ptr + col, cutlass.Float32)
+                u = cute.arch.load(pre_ptr + inner + col, cutlass.Float32)
+                grad = da[row * inner + col]
+                if div_val != 1.0:
+                    grad = div_rn_f32(grad, div_val)
+                dg, du, total = _swiglu_grad(g, u, grad, prob[row], total, self.limit)
+                at = warp * pitch + part * 32 + lane
+                sm[at] = dg
+                sm[16 * pitch + at] = du
+            total = cute.arch.warp_reduction_sum(total)
+            if lane == 0:
+                partials[row * self.chunks + chunk] = total
+            cute.arch.sync_threads()
+
+            # Each quarter CTA packs a 16 x 128 fragment in both directions.
+            # dG/dU move from FP32 registers to shared memory without a conversion.
             half = tid // 256
             panel = tid // 128 % 2
             thread = tid % 128
             first_col = half * inner + chunk * 256 + panel * 128
             frag = sm.iterator + half * 16 * pitch + panel * 128
-            div_val = divisor[0]
-            norm_val = norm[0]
-            tok_scales = cute.make_rmem_tensor((self.rb_per_cta,), cutlass.Uint8)
-            for g4 in cutlass.range_constexpr(self.rb_per_cta // 4):
-                tok_packed = cute.make_rmem_tensor((4,), cutlass.Int64)
-                for sub in cutlass.range_constexpr(4):
-                    rb = rb_base + g4 * 4 + sub
-                    row = rb * 16 + warp
-                    pre_ptr = pre_base + (tile_base * 256 + row) * self.width
-                    total = cutlass.Float32(0)
-                    for part in cutlass.range_constexpr(8):
-                        col = chunk * 256 + part * 32 + lane
-                        g = cute.arch.load(pre_ptr + col, cutlass.Float32)
-                        u = cute.arch.load(pre_ptr + inner + col, cutlass.Float32)
-                        grad = da[row * inner + col]
-                        if div_val != 1.0:
-                            grad = div_rn_f32(grad, div_val)
-                        dg, du, total = _swiglu_grad(g, u, grad, prob[row], total, self.limit)
-                        at = warp * pitch + part * 32 + lane
-                        sm[at] = dg
-                        sm[16 * pitch + at] = du
-                    total = cute.arch.warp_reduction_sum(total)
-                    if lane == 0:
-                        partials[row * self.chunks + chunk] = total
-                    cute.arch.sync_threads()
-
-                    # Each quarter CTA packs a 16 x 128 fragment in both directions.
-                    # dG/dU move from FP32 registers to shared memory without a conversion.
-                    row_p = rb * 16 + thread // 8
-                    col_p = first_col + thread % 8 * 16
-                    vals = cute.make_rmem_tensor((16,), cutlass.Float32)
-                    ptr = frag + thread // 8 * pitch + thread % 8 * 16
-                    cute.autovec_copy(cute.make_tensor(ptr.align(16), cute.make_layout(16)), vals)
-                    packed, scale = _encode_block(vals, norm_val)
-                    feature[row_p * (self.width // 16) + col_p // 16] = packed
-                    sf_block = (row_p // 128) * (self.width // 64) + col_p // 64
-                    fs[sf_block * 512 + row_p % 32 * 16 + (row_p % 128 // 32) * 4 + col_p % 64 // 16] = scale
-                    for j in cutlass.range_constexpr(16):
-                        vals[j] = cute.arch.load(frag + j * pitch + thread, cutlass.Float32)
-                    packed, scale = _encode_block(vals, norm_val)
-                    tok_packed[sub] = packed
-                    tok_scales[g4 * 4 + sub] = scale.bitcast(cutlass.Uint8)
-                    if cutlass.const_expr(g4 * 4 + sub + 1 < self.rb_per_cta):
-                        cute.arch.sync_threads()
-                # Emit a contiguous 32-byte L2 sector store for 4 consecutive row blocks.
-                at4 = ((tile_base + tile_idx) * self.width + first_col + thread) * 16 + rb_base % 16 + g4 * 4
-                cute.autovec_copy(tok_packed, cute.make_tensor((data_base + at4).align(16), cute.make_layout(4)))
-            at_sf = ((tile_base + tile_idx) * self.width + first_col + thread) * 16 + rb_base % 16
-            if cutlass.const_expr(self.rb_per_cta == 4):
-                cute.arch.store(
-                    cute.recast_ptr((scales_base + at_sf).align(4), dtype=cutlass.Uint32),
-                    cute.recast_tensor(tok_scales, cutlass.Uint32)[0],
-                )
-            else:
-                cute.autovec_copy(
-                    cute.recast_tensor(tok_scales, cutlass.Uint32),
-                    cute.make_tensor(
-                        cute.recast_ptr((scales_base + at_sf).align(self.rb_per_cta), dtype=cutlass.Uint32),
-                        cute.make_layout(self.rb_per_cta // 4),
-                    ),
-                )
+            row = rb * 16 + thread // 8
+            col = first_col + thread % 8 * 16
+            vals = cute.make_rmem_tensor((16,), cutlass.Float32)
+            ptr = frag + thread // 8 * pitch + thread % 8 * 16
+            cute.autovec_copy(cute.make_tensor(ptr.align(16), cute.make_layout(16)), vals)
+            packed, scale = _encode_block(vals, norm_val)
+            feature[row * (self.width // 16) + col // 16] = packed
+            sf_block = (row // 128) * (self.width // 64) + col // 64
+            fs[sf_block * 512 + row % 32 * 16 + (row % 128 // 32) * 4 + col % 64 // 16] = scale
+            for j in cutlass.range_constexpr(16):
+                vals[j] = cute.arch.load(frag + j * pitch + thread, cutlass.Float32)
+            packed, scale = _encode_block(vals, norm_val)
+            at = ((tile_base + rb // 16) * self.width + first_col + thread) * 16 + rb % 16
+            data = cute.make_ptr(cutlass.Int64, table[self.data_field], cute.AddressSpace.gmem)
+            scales = cute.make_ptr(cutlass.Uint8, table[self.scale_field], cute.AddressSpace.gmem)
+            cute.arch.store(data + at, packed)
+            cute.arch.store(scales + at, scale.bitcast(cutlass.Uint8))
         elif lane == 0:
-            for s in cutlass.range_constexpr(self.rb_per_cta):
-                partials[((rb_base + s) * 16 + warp) * self.chunks + chunk] = 0.0
+            partials[(rb * 16 + warp) * self.chunks + chunk] = 0.0
 
     swiglu_pack.set_name_prefix("cudnn", remove_cutlass_symbol=True)
 
@@ -481,7 +451,7 @@ class DualPack:
         stream: cuda.CUstream,
     ):
         self.swiglu_pack(pre, da, prob, divisor, norm, feature, fs, table, base, offset, partials).launch(
-            grid=(self.rows // (16 * self.rb_per_cta), self.chunks, 1), block=(512, 1, 1), stream=stream
+            grid=(self.rows // 16, self.chunks, 1), block=(512, 1, 1), stream=stream
         )
         self.finish_dp(partials, dp).launch(grid=(self.rows // 128, 1, 1), block=(128, 1, 1), stream=stream)
 
@@ -508,84 +478,57 @@ class DualPack:
 
     @cute.kernel
     def kernel(self, x, norm, feature, fs, table, base, offset, slots, prob):
-        rb_group, col_block, _ = cute.arch.block_idx()
+        row_block, col_block, _ = cute.arch.block_idx()
         tid = cute.arch.thread_idx()[0]
-        rb_base = rb_group * self.rb_per_cta
-        tile_idx = rb_base // 16
-        tile_base = base[0] + offset
+        row = row_block * 16 + tid // 8
         col = col_block * 128 + (tid % 8) * 16
         sm = cutlass.utils.SmemAllocator().allocate_tensor(self.dtype, cute.make_layout(16 * 128), byte_alignment=16)
         active = True
         if cutlass.const_expr(self.masked):
-            active = tile_base + tile_idx < base[1]
+            active = base[0] + offset + row_block // 16 < base[1]
         if active:
             norm_val = norm[0]
-            data_base = cute.make_ptr(cutlass.Int64, table[self.data_field], cute.AddressSpace.gmem)
-            scales_base = cute.make_ptr(cutlass.Uint8, table[self.scale_field], cute.AddressSpace.gmem)
-            channel = col_block * 128 + _staged_channel(tid, self.vector)
-            tok_scales = cute.make_rmem_tensor((self.rb_per_cta,), cutlass.Uint8)
-            for g4 in cutlass.range_constexpr(self.rb_per_cta // 4):
-                tok_packed = cute.make_rmem_tensor((4,), cutlass.Int64)
-                for sub in cutlass.range_constexpr(4):
-                    row_block = rb_base + g4 * 4 + sub
-                    row = row_block * 16 + tid // 8
-                    vals = cute.make_rmem_tensor((16,), cutlass.Float32)
-                    if col < self.width:
-                        raw = cute.make_rmem_tensor((16,), self.dtype)
-                        if cutlass.const_expr(slots is None):
-                            cute.autovec_copy(cute.make_tensor(x.iterator + row * self.width + col, cute.make_layout(16)), raw)
-                        else:
-                            # Gather the BF16 source value once into registers for both
-                            # pack directions. Padding contributes exactly zero to both.
-                            slot = slots[row]
-                            raw.fill(0.0)
-                            p = cutlass.Float32(0)
-                            if slot >= 0:
-                                token = slot // self.top_k
-                                peer = x[token // self.tokens]
-                                ptr = cute.make_ptr(cutlass.BFloat16, peer, cute.AddressSpace.gmem)
-                                src = ptr + token % self.tokens * self.width + col
-                                cute.autovec_copy(cute.make_tensor(src.align(16), cute.make_layout(16)), raw)
-                                if col == 0:
-                                    prob_ptr = cute.make_ptr(cutlass.Float32, peer + self.tokens * self.width * 2, cute.AddressSpace.gmem)
-                                    p = cute.arch.load(prob_ptr + slot % (self.top_k * self.tokens), cutlass.Float32)
-                            if col == 0:
-                                prob[row] = p
-                        vals.store(raw.load().to(cutlass.Float32))
-                        packed, scale = _encode_block(vals, norm_val)
-                        feature[row * (self.width // 16) + col // 16] = packed
-                        sf_block = (row // 128) * ((self.width + 63) // 64) + col // 64
-                        fs[sf_block * 512 + row % 32 * 16 + (row % 128 // 32) * 4 + col % 64 // 16] = scale
-                        _stage_vectors(raw, sm, tid, self.vector)
-                    cute.arch.sync_threads()
-                    # Consume shared memory in physical order, then undo the permutation
-                    # for the public token-axis payload and scale addresses.
-                    if channel < self.width:
-                        for j in cutlass.range_constexpr(16):
-                            vals[j] = sm[j * 128 + tid].to(cutlass.Float32)
-                        packed, scale = _encode_block(vals, norm_val)
-                        tok_packed[sub] = packed
-                        tok_scales[g4 * 4 + sub] = scale.bitcast(cutlass.Uint8)
-                    if cutlass.const_expr(g4 * 4 + sub + 1 < self.rb_per_cta):
-                        cute.arch.sync_threads()
-                if channel < self.width:
-                    at4 = ((tile_base + tile_idx) * self.width + channel) * 16 + rb_base % 16 + g4 * 4
-                    cute.autovec_copy(tok_packed, cute.make_tensor((data_base + at4).align(16), cute.make_layout(4)))
-            if channel < self.width:
-                at_sf = ((tile_base + tile_idx) * self.width + channel) * 16 + rb_base % 16
-                if cutlass.const_expr(self.rb_per_cta == 4):
-                    cute.arch.store(
-                        cute.recast_ptr((scales_base + at_sf).align(4), dtype=cutlass.Uint32),
-                        cute.recast_tensor(tok_scales, cutlass.Uint32)[0],
-                    )
+            vals = cute.make_rmem_tensor((16,), cutlass.Float32)
+            if col < self.width:
+                raw = cute.make_rmem_tensor((16,), self.dtype)
+                if cutlass.const_expr(slots is None):
+                    cute.autovec_copy(cute.make_tensor(x.iterator + row * self.width + col, cute.make_layout(16)), raw)
                 else:
-                    cute.autovec_copy(
-                        cute.recast_tensor(tok_scales, cutlass.Uint32),
-                        cute.make_tensor(
-                            cute.recast_ptr((scales_base + at_sf).align(self.rb_per_cta), dtype=cutlass.Uint32),
-                            cute.make_layout(self.rb_per_cta // 4),
-                        ),
-                    )
+                    # Gather the BF16 source value once into registers for both
+                    # pack directions. Padding contributes exactly zero to both.
+                    slot = slots[row]
+                    raw.fill(0.0)
+                    p = cutlass.Float32(0)
+                    if slot >= 0:
+                        token = slot // self.top_k
+                        peer = x[token // self.tokens]
+                        ptr = cute.make_ptr(cutlass.BFloat16, peer, cute.AddressSpace.gmem)
+                        src = ptr + token % self.tokens * self.width + col
+                        cute.autovec_copy(cute.make_tensor(src.align(16), cute.make_layout(16)), raw)
+                        if col == 0:
+                            prob_ptr = cute.make_ptr(cutlass.Float32, peer + self.tokens * self.width * 2, cute.AddressSpace.gmem)
+                            p = cute.arch.load(prob_ptr + slot % (self.top_k * self.tokens), cutlass.Float32)
+                    if col == 0:
+                        prob[row] = p
+                vals.store(raw.load().to(cutlass.Float32))
+                packed, scale = _encode_block(vals, norm_val)
+                feature[row * (self.width // 16) + col // 16] = packed
+                sf_block = (row // 128) * ((self.width + 63) // 64) + col // 64
+                fs[sf_block * 512 + row % 32 * 16 + (row % 128 // 32) * 4 + col % 64 // 16] = scale
+                _stage_vectors(raw, sm, tid, self.vector)
+            cute.arch.sync_threads()
+            # Consume shared memory in physical order, then undo the permutation
+            # for the public token-axis payload and scale addresses.
+            channel = col_block * 128 + _staged_channel(tid, self.vector)
+            if channel < self.width:
+                for j in cutlass.range_constexpr(16):
+                    vals[j] = sm[j * 128 + tid].to(cutlass.Float32)
+                packed, scale = _encode_block(vals, norm_val)
+                at = ((base[0] + offset + row_block // 16) * self.width + channel) * 16 + row_block % 16
+                data = cute.make_ptr(cutlass.Int64, table[self.data_field], cute.AddressSpace.gmem)
+                scales = cute.make_ptr(cutlass.Uint8, table[self.scale_field], cute.AddressSpace.gmem)
+                cute.arch.store(data + at, packed)
+                cute.arch.store(scales + at, scale.bitcast(cutlass.Uint8))
 
     kernel.set_name_prefix("cudnn", remove_cutlass_symbol=True)
 
@@ -604,7 +547,7 @@ class DualPack:
         prob=None,
     ):
         self.kernel(x, norm, feature, fs, table, base, offset, slots, prob).launch(
-            grid=(self.rows // (16 * self.rb_per_cta), (self.width + 127) // 128, 1), block=(128, 1, 1), stream=stream
+            grid=(self.rows // 16, (self.width + 127) // 128, 1), block=(128, 1, 1), stream=stream
         )
 
     def run(self, x, norm, table, base, offset):
