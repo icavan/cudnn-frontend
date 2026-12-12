@@ -151,14 +151,15 @@ def test_middle_pieces():
     from cudnn.linear_attention._kimi_cp_boundary import _middle_offsets, _middle_piece_count
 
     for tokens in (17, 1024, 2047, 4096, 8192, 131072):
-        for heads in (1, 16, 64, 128, 256):
+        for heads in (1, 16, 64, 96, 128, 256):
             for sms in (16, 64, 148):
                 count = _middle_piece_count(tokens, heads, sms)
-                assert count in (1, 2, 4, 8)
-                assert count <= max(1, min(tokens // 1024, sms // heads))
+                assert 1 <= count <= max(1, min(8, tokens // 1024, (2 * sms) // heads))
                 offsets = _middle_offsets(tokens, count)
                 assert len(offsets) == count + 1 and offsets[0] == 0 and offsets[-1] == tokens
                 assert all(a % 16 == 0 and a < b for a, b in zip(offsets, offsets[1:]))
+    assert _middle_piece_count(65536, 96, 148) == 3
+    assert _middle_piece_count(65536, 64, 148) == 4
     assert _middle_offsets(65, 4) == [0, 16, 32, 48, 65]
     assert _middle_offsets(17, 8) == [0, 16, 17]
 
