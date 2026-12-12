@@ -258,8 +258,21 @@ def _prepare_local(bounds, cp_group, strategy, pieces_per_rank, boundary_split):
         # Each packed sequence can need an additional FP32 state row (256 BF16
         # token rows per head). Keep at least 1K tokens per row on this rank.
         split = _auto_boundary_split(bounds, size) if automatic and batched else boundary_split
-        if automatic and len(layout.offsets) - 1 <= slab // 1024:
-            boundary_split = split
+        if automatic and split is not None and len(layout.offsets) - 1 <= slab // 1024:
+            # Skip packing local docs into a crossing edge if the nearest cut would bloat
+            # a small crossing fragment (< 50% slab) into > 80% of the rank's tokens.
+            offs = layout.offsets
+            left, right = bool(layout.preceding), bool(layout.following)
+            lopsided = False
+            if (left or right) and len(offs) > 2:
+                cut = min(range(1, len(offs) - 1), key=lambda i: abs(offs[i] - split * slab))
+                left_len, right_len = offs[cut], slab - offs[cut]
+                if (right and right_len > int(0.80 * slab) and (slab - offs[-2]) < slab // 2) or (
+                    left and left_len > int(0.80 * slab) and offs[1] < slab // 2
+                ):
+                    lopsided = True
+            if not lopsided:
+                boundary_split = split
         plan.doc_boundary = BoundaryExchange(plan, cu.device, batched=batched, fraction=boundary_split, middle_pieces=pieces_per_rank)
         if automatic and split is not None and pieces_per_rank is None:
             from ._kimi_cp_schedule import packed_schedule
