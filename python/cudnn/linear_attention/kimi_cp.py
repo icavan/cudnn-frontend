@@ -269,9 +269,7 @@ def _prepare_local(bounds, cp_group, strategy, pieces_per_rank, boundary_split):
             if slab >= 16384 and (left or right) and len(offs) > 2:
                 cut = min(range(1, len(offs) - 1), key=lambda i: abs(offs[i] - split * slab))
                 left_len, right_len = offs[cut], slab - offs[cut]
-                if (right and right_len > int(0.80 * slab) and (slab - offs[-2]) < slab // 2) or (
-                    left and left_len > int(0.80 * slab) and offs[1] < slab // 2
-                ):
+                if (right and right_len > int(0.80 * slab) and (slab - offs[-2]) < slab // 2) or (left and left_len > int(0.80 * slab) and offs[1] < slab // 2):
                     lopsided = True
             if not lopsided:
                 boundary_split = split

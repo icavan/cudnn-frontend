@@ -967,7 +967,9 @@ class CompiledKdaBwd:
         # One FP32 state and bounded-key ring per persistent CTA; sequential backward kernels share the arena.
         self.steep_mode = steep_mode_for(get_dtype(self.io_name), self.use_qk_l2norm, self.safe_gate, self.gate_lower_bound * bwd_module.LOG2_E, self.b_t)
         dstate_scratch_elements = (
-            max(1, min(2 * self.num_sm, self.num_pieces * HO)) * (V * K + bwd_module.CFG.SMEM_DECAY_STAGES * self.b_t * K) if self.steep_mode != STEEP_OFF else 1
+            max(1, min(2 * self.num_sm, self.num_pieces * HO)) * (V * K + bwd_module.CFG.SMEM_DECAY_STAGES * self.b_t * K)
+            if self.steep_mode != STEEP_OFF
+            else 1
         )
         regions.append(("dstate_scratch", layout.add(dstate_scratch_elements * 4), "float32", (dstate_scratch_elements,)))
         off_scheduler = layout.add(40 if self.chain else 16)
