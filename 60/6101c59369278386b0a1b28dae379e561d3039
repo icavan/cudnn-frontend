@@ -1,0 +1,74 @@
+python/cudnn/moe_ep/_nvfp4_fused.py
+  h_4fcb07cc3ccaae 491,623-624,823
+python/cudnn/moe_ep/_trt_blackwell/api.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/communication/__init__.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/__init__.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/symmetric_buffer.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/token_comm_cta_mainloop.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/helpers/__init__.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/helpers/constants.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/helpers/cute_py_helpers.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/helpers/dlb_expert_count.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/helpers/fc2_ready_geometry.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/helpers/flag_batch.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/helpers/iket_compat.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/helpers/megamoe_aot.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/helpers/smem_workspace.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/helpers/utils.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/__init__.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/__init__.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/__init__.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/__init__.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_extension.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_kernel.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_mainloop.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/dynamic_mainloop.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/__init__.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/base.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/clc_mixed_cga.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/fc12_mapping.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/fc12_scheduler.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/non_clc_mixed_cga.py
+  h_4fcb07cc3ccaae 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/work_id_claim.py
+  h_4fcb07cc3ccaae 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "606101c59369278386b0a1b28dae379e561d3039",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
