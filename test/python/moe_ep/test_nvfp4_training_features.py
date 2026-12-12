@@ -210,9 +210,7 @@ def test_recompute_fc1_fused_forward_and_backward():
         dx_f, dp_f, _ = op_f.training_backward(dy, ids, p, weights=bw, forward_record=rec_f, out=out_f, dw1=dw1_f, dw2=dw2_f)
 
         y_r = op_r.training_forward(x, ids, p, weights=fw_fused, out=rec_r)
-        dx_r, dp_r, _ = op_r.training_backward(
-            dy, ids, p, weights=bw, forward_record=rec_r, out=out_r, dw1=dw1_r, dw2=dw2_r, forward_weights=fw_fused
-        )
+        dx_r, dp_r, _ = op_r.training_backward(dy, ids, p, weights=bw, forward_record=rec_r, out=out_r, dw1=dw1_r, dw2=dw2_r, forward_weights=fw_fused)
 
         # Forward outputs match bitwise (same MegaMoE math!).
         assert torch.equal(y_f.view(torch.uint8), y_r.view(torch.uint8))

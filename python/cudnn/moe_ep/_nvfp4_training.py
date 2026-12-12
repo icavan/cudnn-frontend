@@ -234,13 +234,7 @@ class Nvfp4Training:
         # DualPack.receive overlaps with dgrad across >= 2 groups.
         self.group_tiles = 64 if long_return else (16 if expected_tiles <= 48 else 32)
         fc1_tiler, fc1_cluster = TileGemm.select_dgrad_tiler(h, 2 * i, self.group_tiles, peer_store=True)
-        self.direct_return = (
-            self.bounded_groups
-            and self.topology.ep_size == 8
-            and h >= 1024
-            and h % 128 == 0
-            and h % (fc1_tiler[1] * fc1_cluster[1]) == 0
-        )
+        self.direct_return = self.bounded_groups and self.topology.ep_size == 8 and h >= 1024 and h % 128 == 0 and h % (fc1_tiler[1] * fc1_cluster[1]) == 0
         if self.bounded_groups:
             # Expert padding adds roughly half a tile per local expert under
             # balanced routing. Only the captured group count uses this estimate.

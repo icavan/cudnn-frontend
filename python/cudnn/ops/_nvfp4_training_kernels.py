@@ -294,9 +294,9 @@ class _Nvfp4DualQuantKernel:
         grid_y: Int32,
         stream: cuda.CUstream,
     ):
-        self.kernel(
-            x, encode_scale, row_packed, row_scales, col_packed, col_scales, m_rows, k_cols, m_groups_pad, k_groups_pad, rng_seed, rng_offset
-        ).launch(grid=(grid_x, grid_y, 1), block=(256, 1, 1), stream=stream)
+        self.kernel(x, encode_scale, row_packed, row_scales, col_packed, col_scales, m_rows, k_cols, m_groups_pad, k_groups_pad, rng_seed, rng_offset).launch(
+            grid=(grid_x, grid_y, 1), block=(256, 1, 1), stream=stream
+        )
 
 
 class _Nvfp4Weight2DQuantKernel:

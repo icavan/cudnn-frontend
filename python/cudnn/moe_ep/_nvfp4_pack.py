@@ -1026,7 +1026,9 @@ class GatherSwizzleX:
             word = cutlass.Int64(0)
             scale = cutlass.Float8E4M3FN(0.0)
             if slot >= cutlass.Int64(0):
-                src_row = (slot // cutlass.Int64(self.indirect_k)) if cutlass.const_expr(self.indirect_k > 0) else (cutlass.Int64(base_row) + cutlass.Int64(row))
+                src_row = (
+                    (slot // cutlass.Int64(self.indirect_k)) if cutlass.const_expr(self.indirect_k > 0) else (cutlass.Int64(base_row) + cutlass.Int64(row))
+                )
                 src_idx = src_row * cutlass.Int64(self.groups) + cutlass.Int64(grp)
                 word = src_x[src_idx]
                 scale = src_sf[src_idx]

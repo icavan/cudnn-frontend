@@ -144,17 +144,18 @@ class PeerKernels:
             if chunk == 0 and lane == 0:
                 dprob = cute.make_ptr(cutlass.Float32, peer + self.dp, cute.AddressSpace.gmem)
                 cute.arch.store(dprob + local, dp[row])
-            if cutlass.const_expr(not self.local_reduce):
-                # Each route has exactly one writer per chunk. The CTA barrier
-                # orders all lanes' payload stores before the lane-0 system RMW.
-                # Its acquire/release chain joins the previous K-1 writers; the
-                # second CTA barrier propagates that acquire to the reading lanes.
-                cute.arch.sync_threads()
-                token = local // self.k
-                if lane == 0:
-                    counts = cute.make_ptr(cutlass.Int32, peer + self.flags, cute.AddressSpace.gmem)
-                    prior = cute.arch.atomic_add(counts + token * self.chunks + chunk, cutlass.Int32(1), sem="acq_rel", scope="sys")
+            # Each route has exactly one writer per chunk. The CTA barrier
+            # orders all lanes' payload stores before the lane-0 system RMW.
+            # Its acquire/release chain joins the previous K-1 writers; the
+            # second CTA barrier propagates that acquire to the reading lanes.
+            cute.arch.sync_threads()
+            token = local // self.k
+            if lane == 0:
+                counts = cute.make_ptr(cutlass.Int32, peer + self.flags, cute.AddressSpace.gmem)
+                prior = cute.arch.atomic_add(counts + token * self.chunks + chunk, cutlass.Int32(1), sem="acq_rel", scope="sys")
+                if cutlass.const_expr(not self.local_reduce):
                     last[0] = (prior == generation[0] * self.k + (self.k - 1)).to(cutlass.Int32)
+            if cutlass.const_expr(not self.local_reduce):
                 cute.arch.sync_threads()
                 if last[0] != 0:
                     for part in cutlass.range_constexpr(self.chunk // self.threads):
@@ -179,18 +180,16 @@ class PeerKernels:
             if chunk == 0:
                 dprob = cute.make_ptr(cutlass.Float32, peer + self.dp, cute.AddressSpace.gmem)
                 cute.arch.store(dprob + local, dp[row])
-            if cutlass.const_expr(not self.local_reduce):
-                # The return stream waits for the entire FC1 grid. Its FP32 peer
-                # stores happen before this cumulative system release.
-                counts = cute.make_ptr(cutlass.Int32, peer + self.flags, cute.AddressSpace.gmem)
-                cute.arch.atomic_add(counts + local // self.k * self.chunks + chunk, cutlass.Int32(1), sem="acq_rel", scope="sys")
+            # The return stream waits for the entire FC1 grid. Its FP32 peer
+            # stores happen before this cumulative system release.
+            counts = cute.make_ptr(cutlass.Int32, peer + self.flags, cute.AddressSpace.gmem)
+            cute.arch.atomic_add(counts + local // self.k * self.chunks + chunk, cutlass.Int32(1), sem="acq_rel", scope="sys")
 
     signal_return.set_name_prefix("cudnn", remove_cutlass_symbol=True)
 
     @cute.jit
     def notify(self, base: cute.Tensor, slots: cute.Tensor, dp: cute.Tensor, stream: cuda.CUstream):
-        y_blocks = 1 if cutlass.const_expr(self.local_reduce) else self.chunks
-        self.signal_return(base, slots, dp).launch(grid=(slots.shape[0] // 128, y_blocks, 1), block=(128, 1, 1), stream=stream)
+        self.signal_return(base, slots, dp).launch(grid=(slots.shape[0] // 128, self.chunks, 1), block=(128, 1, 1), stream=stream)
 
     @cute.kernel
     def reduce_all(self, dx, combined, token_count: cutlass.Int32):
@@ -397,9 +396,8 @@ class TileExchange:
         self.writer = self.put_stream if overlap else main
         self.dy[: len(dy)].copy_(dy)
         self.prob[: len(prob)].copy_(prob)
-        if self.combine_all is None:
-            self.gen.add_(1)
-            torch.mul(self.gen.expand_as(self.flags), self.top_k, out=self.flags)
+        self.gen.add_(1)
+        torch.mul(self.gen.expand_as(self.flags), self.top_k, out=self.flags)
         if self.handle is not None:
             self.handle.barrier()
         self.start.record(main)
@@ -427,7 +425,11 @@ class TileExchange:
         self.sent[tile].record(self.writer)
 
     def combine_ready(self, stream):
-        if self.drain is not None:
+        if self.combine_all is not None:
+            dst = getattr(self, "_combine_dst", self.combined)
+            count = getattr(self, "_combine_count", self.combined.shape[0])
+            self.combine_all(self.dx.view(-1), dst.view(-1), count, cuda.CUstream(stream.cuda_stream))
+        elif self.drain is not None:
             self.drain(self.flags, self.gen, self.done, self.dx.view(-1), self.combined.view(-1), cuda.CUstream(stream.cuda_stream))
 
     def finish(self, out, count):
@@ -438,10 +440,15 @@ class TileExchange:
             self.handle.barrier()
         if self.combine_all is not None:
             dst = out.grad_activation
-            if dst.is_contiguous() and dst.data_ptr() % 8 == 0 and dst.numel() == self.combined.numel():
-                self.combine_all(self.dx.view(-1), dst.view(-1), count, cuda.CUstream(main.cuda_stream))
-            else:
-                self.combine_all(self.dx.view(-1), self.combined.view(-1), count, cuda.CUstream(main.cuda_stream))
+            direct = dst.is_contiguous() and dst.data_ptr() % 8 == 0 and dst.numel() == self.combined.numel()
+            self._combine_dst = dst if direct else self.combined
+            self._combine_count = count
+            try:
+                self.combine_ready(main)
+            finally:
+                self._combine_dst = self.combined
+                self._combine_count = self.combined.shape[0]
+            if not direct:
                 dst[:count].copy_(self.combined[:count])
         else:
             self.combine_ready(main)

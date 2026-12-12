@@ -680,7 +680,11 @@ def rmsnorm_rht_nvfp4_quant(
         raise ValueError(f"expected weight shape ({k},) with K % 16 == 0 and M > 0; got x={x.shape}, w={w.shape}")
 
     device = x.device
-    enc = torch.ones((1,), dtype=torch.float32, device=device) if encode_scale is None else encode_scale.to(device=device, dtype=torch.float32).reshape(1).contiguous()
+    enc = (
+        torch.ones((1,), dtype=torch.float32, device=device)
+        if encode_scale is None
+        else encode_scale.to(device=device, dtype=torch.float32).reshape(1).contiguous()
+    )
     k_groups = k // 16
     m_pad = _round_up(m, 128) if swizzle_scales else m
     k_groups_pad = _round_up(k_groups, 4) if swizzle_scales else k_groups
