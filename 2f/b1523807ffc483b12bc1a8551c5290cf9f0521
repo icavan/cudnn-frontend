@@ -1,0 +1,14 @@
+python/cudnn/linear_attention/frost/common/steep_decay.py
+  h_4fcb07cc3ccaae 95-97,206-273,283-308
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2fb1523807ffc483b12bc1a8551c5290cf9f0521",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
