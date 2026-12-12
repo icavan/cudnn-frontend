@@ -1,0 +1,18 @@
+python/cudnn/gemm/cutedsl/dense/amax/dense_blockscaled_gemm_persistent_amax.py
+  h_4fcb07cc3ccaae 642-644
+python/cudnn/moe_ep/_nvfp4.py
+  h_4fcb07cc3ccaae 8,69,88-104,111-117,127-128
+python/cudnn/moe_ep/_nvfp4_training.py
+  h_4fcb07cc3ccaae 177,179-180,186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "28f474ba6fe77661e4214d1430dc387bde943fc7",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
