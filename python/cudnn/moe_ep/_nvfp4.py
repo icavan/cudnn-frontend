@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 import torch
 
 from ._math import NVFP4_INVERSE_SPLIT
@@ -65,6 +66,7 @@ class TileGemm:
         self.output = torch.empty((1, m, n), dtype=torch.float32, device=device).permute(1, 2, 0)
         self.amax = torch.zeros((1, 1, 1), dtype=torch.float32, device=device)
         self.op = GemmAmaxSm100(a, b, sfa, sfb, self.output, self.amax, sf_vec_size=16)
+        self.communication_sms = communication_sms
         self.op.num_cluster_overlap_margin = max(self.op.num_cluster_overlap_margin, communication_sms)
         self.blocked_a = sfa
         self.padded_a = torch.zeros((sfa.shape[1] * 128, sfa.shape[2] * 4), dtype=torch.uint8, device=device)
@@ -83,15 +85,36 @@ class TileGemm:
         self.prepare_expert_bank(experts, n, k, device)
         self.direct = self.compile_dgrad(experts, n, k, 1)
 
+    @staticmethod
+    def select_dgrad_tiler(n, k, tiles):
+        override = os.environ.get("CUDNN_NVFP4_DGRAD_CFG", "auto")
+        if override != "auto":
+            t_str, c_str = override.split("_")
+            tiler = tuple(int(v) for v in t_str.split("x"))
+            cluster = tuple(int(v) for v in c_str.split("x"))
+            if n % (tiler[1] * cluster[1]) == 0 and k >= 512:
+                return tiler, cluster
+        if tiles >= 32 and k >= 512 and n % 512 == 0:
+            if tiles >= 64:
+                return (256, 256), (2, 2)
+            return (256, 256), (2, 1)
+        if tiles >= 8 and k >= 512 and n % 256 == 0:
+            return (256, 128), (2, 1)
+        return (128, 128), (1, 1)
+
     def compile_dgrad(self, experts, n, k, tiles, *, live=False, peer_store=None):
         from cutlass import cute
         import cutlass
         from cutlass.cute.runtime import make_fake_compact_tensor, make_fake_stream
 
         op = self.op
-        impl = op._kernel(sf_vec_size=16, mma_tiler_mn=op.mma_tiler_mn, cluster_shape_mn=op.cluster_shape_mn, collect_amax=False)
-        clusters = cutlass.utils.HardwareInfo().get_max_active_clusters(op.cluster_shape_mn[0] * op.cluster_shape_mn[1])
-        clusters -= op.num_cluster_overlap_margin
+        mma_tiler_mn, cluster_shape_mn = self.select_dgrad_tiler(n, k, tiles)
+        impl = op._kernel(sf_vec_size=16, mma_tiler_mn=mma_tiler_mn, cluster_shape_mn=cluster_shape_mn, collect_amax=False)
+        cluster_ctas = cluster_shape_mn[0] * cluster_shape_mn[1]
+        clusters = cutlass.utils.HardwareInfo().get_max_active_clusters(cluster_ctas)
+        env_margin = int(os.getenv("CUDNNFE_CLUSTER_OVERLAP_MARGIN", "0"))
+        comm_margin = (self.communication_sms + cluster_ctas - 1) // cluster_ctas if self.communication_sms else 0
+        clusters -= max(env_margin, comm_margin)
         if clusters <= 0:
             raise ValueError("max_active_clusters must be > 0 after applying overlap margin; reduce CUDNNFE_CLUSTER_OVERLAP_MARGIN")
         fake = op._make_fake_cute_tensor_from_desc
@@ -101,8 +124,8 @@ class TileGemm:
 
         store_kwargs = {}
         if peer_store is not None:
-            if op.cluster_shape_mn != (1, 1) or n % op.mma_tiler_mn[1]:
-                raise ValueError("direct dX return requires single-CTA clusters and full output column tiles")
+            if n % (mma_tiler_mn[1] * cluster_shape_mn[1]):
+                raise ValueError("direct dX return requires full output column tiles")
 
             def vector(dtype, length):
                 return make_fake_compact_tensor(dtype, (length,), stride_order=(0,), assumed_align=dtype.width // 8)

@@ -174,19 +174,17 @@ class Nvfp4Training:
         routes_per_rank = t * k
         # Top-6 V4 has fewer routes than top-8 at the same context length.
         # At 512+ tiles, a dense expert (16+ tiles on average) amortizes
-        # the 64-tile direct-store group and avoids the intermediate FP32 dX.
+        # the 64-tile direct-store group; smaller bounded-group batches use 32-tile direct stores.
         long_return = routes_per_rank >= 262144 or (routes_per_rank >= 512 * TILE and routes_per_rank // e >= 16 * TILE)
-        fc1_op = self.gemms[TILE, h, 2 * i].op
+        self.group_tiles = 64 if long_return else 32
+        fc1_tiler, fc1_cluster = TileGemm.select_dgrad_tiler(h, 2 * i, self.group_tiles)
         self.direct_return = (
             self.bounded_groups
             and self.topology.ep_size == 8
             and h >= 1024
             and h % 128 == 0
-            and long_return
-            and fc1_op.cluster_shape_mn == (1, 1)
-            and h % fc1_op.mma_tiler_mn[1] == 0
+            and h % (fc1_tiler[1] * fc1_cluster[1]) == 0
         )
-        self.group_tiles = 64 if self.direct_return else 32
         if self.bounded_groups:
             # Expert padding adds roughly half a tile per local expert under
             # balanced routing. Only the captured group count uses this estimate.

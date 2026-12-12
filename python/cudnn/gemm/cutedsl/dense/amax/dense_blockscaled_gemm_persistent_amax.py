@@ -639,7 +639,9 @@ class Sm100BlockScaledPersistentDenseGemmKernel:
             per_route_tile = 256 // self.cta_tile_shape_mnk[0]
             left = (route_bounds[1] - route_bounds[0] - route_offset).to(cutlass.Int32)
             active = max(0, min(m // per_route_tile, left))
-            tile_sched_params = PersistentTileSchedulerParams((max(1, active * per_route_tile), n, (active > 0).to(cutlass.Int32)), (*self.cluster_shape_mn, 1))
+            tile_sched_params = PersistentTileSchedulerParams(
+                (max(self.cluster_shape_mn[0], active * per_route_tile), n, (active > 0).to(cutlass.Int32)), (*self.cluster_shape_mn, 1)
+            )
         warp_idx = cute.arch.warp_idx()
         warp_idx = cute.arch.make_warp_uniform(warp_idx)
 
