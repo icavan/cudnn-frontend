@@ -24,6 +24,9 @@ _LAZY_EXPORTS = {
     "Nvfp4BlockScaleDequantizer": (".nvfp4", "Nvfp4BlockScaleDequantizer"),
     "nvfp4_block_scale_quantize": (".nvfp4", "nvfp4_block_scale_quantize"),
     "nvfp4_block_scale_dequantize": (".nvfp4", "nvfp4_block_scale_dequantize"),
+    "nvfp4_quantize": (".nvfp4", "nvfp4_quantize"),
+    "nvfp4_quantize_weight_2d": (".nvfp4", "nvfp4_quantize_weight_2d"),
+    "rmsnorm_rht_nvfp4_quant": (".nvfp4", "rmsnorm_rht_nvfp4_quant"),
 }
 
 __all__ = list(_LAZY_EXPORTS)
