@@ -1,0 +1,27 @@
+docs/operations/determinism.md
+  s_0ae6ecdba64479::t_a1b420a1adff39 168-170,1029-1036
+test/AGENTS.md
+  s_0ae6ecdba64479::t_5a6c1d132ba98d 240
+test/python/determinism_goldens/README.md
+  s_0ae6ecdba64479::t_5a6c1d132ba98d 7760-7775,7779-7785,7788-7799
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "51eb9e7dc27e90d551abca02a224b3752754be33",
+  "prompts": {},
+  "sessions": {
+    "s_0ae6ecdba64479": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26aac-60b0-78a0-b301-a53cb1132437",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_5a6c1d132ba98d": 2,
+    "t_a1b420a1adff39": 2
+  }
+}
