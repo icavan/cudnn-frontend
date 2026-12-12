@@ -524,7 +524,8 @@ def tcgen05_mma_warp(
     elect_one = nvvm.elect_sync()
 
     nvvm.setmaxregister(cfg.num_regs_other, nvvm.SetMaxRegisterAction.DECREASE)
-    nvvm.tcgen05_alloc(tmem_base_holder, cutlass.Int32(512), group=nvvm.CTAGroup.CTA_1)
+    nvvm.tcgen05_alloc(tmem_base_holder, cutlass.Int32(256), group=nvvm.CTAGroup.CTA_1)
+    nvvm.tcgen05_relinquish_alloc_permit(group=nvvm.CTAGroup.CTA_1)
     nvvm.barrier_cta_sync(cfg.tmem_lifecycle_barrier_id, thread_count=cfg.tmem_user_threads)
     tmem_base = tmem_base_holder.load()
     bytes_per_element = cfg.io_dtype.width // 8
@@ -773,10 +774,9 @@ def tcgen05_mma_warp(
         chunk_serial_base += num_compute_chunks
         tile_idx, scheduler_state = scheduler_next_tile(cfg, bars, sScheduler, scheduler_state, elect_one, rz)
     bars.mb_tmem_done[0].wait(0)
-    nvvm.tcgen05_relinquish_alloc_permit(group=nvvm.CTAGroup.CTA_1)
     nvvm.tcgen05_dealloc(
         nvvm.make_tmem_ptr(tmem_base, cutlass.Int8),
-        cutlass.Int32(512),
+        cutlass.Int32(256),
         group=nvvm.CTAGroup.CTA_1,
     )
 
@@ -952,7 +952,7 @@ def compute0_warp_group(
     operands into tcgen05 SMEM for every chunk."""
     nvvm.setmaxregister(
         cfg.num_regs_compute_group_0,
-        nvvm.SetMaxRegisterAction.INCREASE if cfg.num_regs_compute_group_0 >= 65536 // cfg.threads_per_cta else nvvm.SetMaxRegisterAction.DECREASE,
+        nvvm.SetMaxRegisterAction.INCREASE if cfg.num_regs_compute_group_0 >= 32768 // cfg.threads_per_cta else nvvm.SetMaxRegisterAction.DECREASE,
     )
     elect_one = nvvm.elect_sync()
     cg0_warp = warp_idx - cfg.compute_group_0_warp_ids[0]
@@ -1361,7 +1361,7 @@ def compute1_warp_group(
     dstate recurrence, the d_final_state seed, and the d_initial_state store."""
     nvvm.setmaxregister(
         cfg.num_regs_compute_group_1,
-        nvvm.SetMaxRegisterAction.INCREASE if cfg.num_regs_compute_group_1 >= 65536 // cfg.threads_per_cta else nvvm.SetMaxRegisterAction.DECREASE,
+        nvvm.SetMaxRegisterAction.INCREASE if cfg.num_regs_compute_group_1 >= 32768 // cfg.threads_per_cta else nvvm.SetMaxRegisterAction.DECREASE,
     )
     elect_one = nvvm.elect_sync()
     nvvm.barrier_cta_sync(cfg.tmem_lifecycle_barrier_id, thread_count=cfg.tmem_user_threads)
@@ -1835,7 +1835,7 @@ def host(
 
     # ---- launch ----------------------------------------------------------------------
     n_desc = num_sequences
-    grid_shape = (cutlass.min(cutlass.Int32(cfg.max_active_clusters), cutlass.max(cutlass.Int32(work_items.shape[0]), cutlass.Int32(1))), 1, 1)
+    grid_shape = (cutlass.min(cutlass.Int32(2 * cfg.max_active_clusters), cutlass.max(cutlass.Int32(work_items.shape[0]), cutlass.Int32(1))), 1, 1)
     for launch_idx in cutlass.range_constexpr(2 if cfg.steep_mode == STEEP_FAST else 1):
         frost_kda_bprop_summary(
             cfg if launch_idx == 0 else dataclasses.replace(cfg, steep_mode=STEEP_EXACT),
@@ -1861,7 +1861,7 @@ def host(
             block=(cfg.threads_per_cta, 1, 1),
             stream=stream,
             use_pdl=USE_PDL,
-            min_blocks_per_mp=1,
+            min_blocks_per_mp=2,
         )
 
 
@@ -2213,16 +2213,16 @@ class KdaBpropSummaryCfg:
     # ---- fixed constants stamped from CFG at build time ------------------------------
     compute_group_0_warp_ids: tuple = CFG.COMPUTE_GROUP_0_WARP_IDS
     compute_group_1_warp_ids: tuple = CFG.COMPUTE_GROUP_1_WARP_IDS
-    register_mma_warp_id: int = CFG.REGISTER_MMA_WARP_ID
-    tcgen05_mma_warp_id: int = CFG.TCGEN05_MMA_WARP_ID
-    tma_warp_id: int = CFG.TMA_WARP_ID
-    epilogue_warp_id: int = CFG.EPILOGUE_WARP_ID
+    register_mma_warp_id: int = 8
+    tcgen05_mma_warp_id: int = 9
+    tma_warp_id: int = 10
+    epilogue_warp_id: int = 11
     b_t: int = CFG.B_T
     threads_per_warp: int = CFG.THREADS_PER_WARP
     threads_per_cta: int = 0
-    num_regs_compute_group_0: int = CFG.NUM_REGS_COMPUTE_GROUP_0
-    num_regs_compute_group_1: int = CFG.NUM_REGS_COMPUTE_GROUP_1
-    num_regs_other: int = CFG.NUM_REGS_OTHER
+    num_regs_compute_group_0: int = 96
+    num_regs_compute_group_1: int = 104
+    num_regs_other: int = 40
 
     # ---- named barrier slots (0 is the CTA-wide sync) --------------------------------
     cg0_sync_barrier_id: int = 1
@@ -2302,7 +2302,7 @@ def build_cfg(
         d_k=d_k,
         d_v=d_v,
     )
-    cfg.threads_per_cta = 16 * cfg.threads_per_warp
+    cfg.threads_per_cta = 12 * cfg.threads_per_warp
     cfg.cg0_threads = len(cfg.compute_group_0_warp_ids) * cfg.threads_per_warp
     cfg.tmem_user_threads = (1 + len(cfg.compute_group_1_warp_ids)) * cfg.threads_per_warp
 
@@ -2312,7 +2312,7 @@ def build_cfg(
     cfg.tmem_dy_acc_offset = cfg.tmem_du_acc_offset + cfg.b_t
     cfg.tmem_neg_beta_dy_input_offset = cfg.tmem_dy_acc_offset + cfg.b_t
     cfg.tmem_du_input_offset = cfg.tmem_neg_beta_dy_input_offset + cfg.b_t // 2
-    assert cfg.tmem_du_input_offset + cfg.b_t // 2 <= 512
+    assert cfg.tmem_du_input_offset + cfg.b_t // 2 <= 256
 
     cfg.raw_qk_cosize = cfg.smem_raw_stages * cfg.d_k * cfg.b_t
     cfg.raw_v_cosize = cfg.smem_raw_stages * cfg.d_v * cfg.b_t
