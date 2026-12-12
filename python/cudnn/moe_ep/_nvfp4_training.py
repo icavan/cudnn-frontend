@@ -177,7 +177,7 @@ class Nvfp4Training:
         # the 64-tile direct-store group; smaller bounded-group batches use 32-tile direct stores.
         long_return = routes_per_rank >= 262144 or (routes_per_rank >= 512 * TILE and routes_per_rank // e >= 16 * TILE)
         self.group_tiles = 64 if long_return else 32
-        fc1_tiler, fc1_cluster = TileGemm.select_dgrad_tiler(h, 2 * i, self.group_tiles)
+        fc1_tiler, fc1_cluster = TileGemm.select_dgrad_tiler(h, 2 * i, self.group_tiles, peer_store=True)
         self.direct_return = (
             self.bounded_groups
             and self.topology.ep_size == 8

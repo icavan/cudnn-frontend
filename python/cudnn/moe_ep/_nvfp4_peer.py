@@ -34,6 +34,8 @@ class PeerDgradStore:
         rows_per_column = cta_shape[0] // m
         row_base = tile[0] * cta_shape[0] + subtile % rows_per_column * m
         col_base = tile[1] * cta_shape[1] + subtile // rows_per_column * n
+        div_val = divisor[0]
+        has_div = div_val != 1.0
         for part in cutlass.range_constexpr(m * n // (threads * 4)):
             element = (part * threads + thread) * 4
             row, col = element // n, element % n
@@ -44,9 +46,9 @@ class PeerDgradStore:
                 values = cute.make_rmem_tensor((4,), cutlass.Float32)
                 for j in cutlass.range_constexpr(4):
                     values[j] = shared[row, col + j, stage]
-                if divisor[0] != 1.0:
+                if has_div:
                     for j in cutlass.range_constexpr(4):
-                        values[j] = div_rn_f32(values[j], divisor[0])
+                        values[j] = div_rn_f32(values[j], div_val)
                 cute.autovec_copy(values, cute.make_tensor((dst + offset).align(16), cute.make_layout(4)))
 
 

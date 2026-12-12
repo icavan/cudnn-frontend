@@ -86,14 +86,22 @@ class TileGemm:
         self.direct = self.compile_dgrad(experts, n, k, 1)
 
     @staticmethod
-    def select_dgrad_tiler(n, k, tiles):
-        override = os.environ.get("CUDNN_NVFP4_DGRAD_CFG", "auto")
+    def select_dgrad_tiler(n, k, tiles, *, peer_store=False):
+        env_key = "CUDNN_NVFP4_FC1_DGRAD_CFG" if peer_store else "CUDNN_NVFP4_FC2_DGRAD_CFG"
+        override = os.environ.get(env_key, os.environ.get("CUDNN_NVFP4_DGRAD_CFG", "auto"))
         if override != "auto":
             t_str, c_str = override.split("_")
             tiler = tuple(int(v) for v in t_str.split("x"))
             cluster = tuple(int(v) for v in c_str.split("x"))
             if n % (tiler[1] * cluster[1]) == 0 and k >= 512:
                 return tiler, cluster
+        if peer_store:
+            # PeerDgradStore drains FP32 subtiles over NVLink inside the epilogue.
+            # Keep mma_tiler_mn[1] == 128 so num_acc_stage == 2 double-buffers TMEM
+            # and overlaps the next MMA tile with ongoing NVLink peer stores.
+            if tiles >= 8 and k >= 512 and n % 256 == 0:
+                return (256, 128), (2, 1)
+            return (128, 128), (1, 1)
         if tiles >= 32 and k >= 512 and n % 512 == 0:
             if tiles >= 64:
                 return (256, 256), (2, 2)
@@ -108,7 +116,7 @@ class TileGemm:
         from cutlass.cute.runtime import make_fake_compact_tensor, make_fake_stream
 
         op = self.op
-        mma_tiler_mn, cluster_shape_mn = self.select_dgrad_tiler(n, k, tiles)
+        mma_tiler_mn, cluster_shape_mn = self.select_dgrad_tiler(n, k, tiles, peer_store=peer_store is not None)
         impl = op._kernel(sf_vec_size=16, mma_tiler_mn=mma_tiler_mn, cluster_shape_mn=cluster_shape_mn, collect_amax=False)
         cluster_ctas = cluster_shape_mn[0] * cluster_shape_mn[1]
         clusters = cutlass.utils.HardwareInfo().get_max_active_clusters(cluster_ctas)
