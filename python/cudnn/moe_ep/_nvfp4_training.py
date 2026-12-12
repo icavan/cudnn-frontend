@@ -118,14 +118,16 @@ class Nvfp4Training:
         self.buffers = {
             name: torch.empty(self.requirements[name][0], device=device, dtype=self.requirements[name][2]) for name in ("output", "grad_activation")
         }
-        # Use longer transfer/MMA groups once balanced routing averages four
-        # or more 256-row tiles per local expert. Skew still uses live bounds.
-        large_batch = t * k // e >= 1024 and tiles >= 64
+        # Enable bounded-group direct-return backward for all real MoE shapes
+        # (including medium batches like 512/2048 tokens) while keeping tiny unit
+        # tests on the scalar fallback path.
+        expected_tiles = t * k // TILE + e // 2
+        large_batch = t * k // e >= 128 and tiles >= 32
         self.bounded_groups = large_batch and i % 256 == 0
         routes_per_rank = t * k
         long_return = routes_per_rank >= 262144 or (routes_per_rank >= 512 * TILE and routes_per_rank // e >= 16 * TILE)
-        self.long_recv_overlap = self.bounded_groups and self.topology.ep_size == 8 and long_return and h >= 6144 and i >= 3072
-        comm_sms = 12 if self.long_recv_overlap else (4 if self.topology.ep_size > 1 else 0)
+        self.long_recv_overlap = self.bounded_groups and self.topology.ep_size == 8 and expected_tiles >= 64
+        comm_sms = 16 if self.long_recv_overlap else (4 if self.topology.ep_size > 1 else 0)
         self.gemms = {
             shape: TileGemm(*shape, device, communication_sms=comm_sms) for shape in sorted({(TILE, 2 * i, h), (TILE, h, i), (TILE, i, h), (TILE, h, 2 * i)})
         }
@@ -224,8 +226,10 @@ class Nvfp4Training:
         # A long EP8 batch amortizes direct peer stores from the FC1 epilogue.
         # Top-6 V4 has fewer routes than top-8 at the same context length.
         # At 512+ tiles, a dense expert (16+ tiles on average) amortizes
-        # the 64-tile direct-store group; smaller bounded-group batches use 32-tile direct stores.
-        self.group_tiles = 64 if long_return else 32
+        # the 64-tile direct-store group; medium batches use 32-tile groups,
+        # and compact batches (<= 48 expected tiles) use 16-tile groups so
+        # DualPack.receive overlaps with dgrad across >= 2 groups.
+        self.group_tiles = 64 if long_return else (16 if expected_tiles <= 48 else 32)
         fc1_tiler, fc1_cluster = TileGemm.select_dgrad_tiler(h, 2 * i, self.group_tiles, peer_store=True)
         self.direct_return = (
             self.bounded_groups
