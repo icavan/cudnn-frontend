@@ -99,6 +99,8 @@ class TileGemm:
             # PeerDgradStore drains FP32 subtiles over NVLink inside the epilogue.
             # Keep mma_tiler_mn[1] == 128 so num_acc_stage == 2 double-buffers TMEM
             # and overlaps the next MMA tile with ongoing NVLink peer stores.
+            if tiles >= 32 and k >= 512 and n % 256 == 0:
+                return (256, 128), (2, 2)
             if tiles >= 8 and k >= 512 and n % 256 == 0:
                 return (256, 128), (2, 1)
             return (128, 128), (1, 1)

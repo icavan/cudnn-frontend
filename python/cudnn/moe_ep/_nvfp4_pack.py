@@ -320,14 +320,11 @@ class DualPack:
             return make_fake_compact_tensor(dt, (size,), stride_order=(0,), assumed_align=16)
 
         elements = rows * width
-        rb_override = os.environ.get("CUDNN_NVFP4_PACK_RB", "auto")
+        rb_override = os.environ.get("CUDNN_NVFP4_PACK_RB", "4")
+        self.rb_per_cta = int(rb_override) if rb_override in ("4", "8", "16") else 4
         if activation is not None:
             self.limit, self.pre_field, fields = activation
             self.chunks = width // 512
-            if rb_override in ("4", "8", "16"):
-                self.rb_per_cta = int(rb_override)
-            else:
-                self.rb_per_cta = 16 if (rows // 256) * self.chunks >= 512 else 4
             self.partials = torch.empty((rows, self.chunks), dtype=torch.float32, device=device)
             self.fn = cute.compile(
                 self.swiglu,
@@ -347,10 +344,6 @@ class DualPack:
                 options="--enable-tvm-ffi",
             )
             return
-        if rb_override in ("4", "8", "16"):
-            self.rb_per_cta = int(rb_override)
-        else:
-            self.rb_per_cta = 16 if (rows // 256) * ((width + 127) // 128) >= 512 else 4
         peer_args = ()
         if peers is not None:
             ranks, self.tokens, self.top_k = peers

@@ -190,7 +190,7 @@ class Nvfp4Training:
             # balanced routing. Only the captured group count uses this estimate.
             expected_tiles = t * k // TILE + e // 2
             group = self.group_tiles
-            self.window = min(512, max(group, ((expected_tiles + group - 1) // group) * group))
+            self.window = min(1024, max(group, ((expected_tiles + group - 1) // group) * group))
             self.window_widths = (self.window, group) if self.window > group else (group,)
             batch_sizes = dict.fromkeys(self.window_widths, group)
             fallback = 1

@@ -170,6 +170,6 @@ class BackwardWindow:
             self.ready[buffer].record(main)
             writer.wait_event(self.ready[buffer])
             publish(group, dx)
-            if group % 2 == 0:
+            if overlap and group % 2 == 0 and group + 1 < groups:
                 exchange.combine_ready(writer)
         main.wait_stream(writer)
