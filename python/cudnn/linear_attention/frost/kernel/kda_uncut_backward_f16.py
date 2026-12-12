@@ -945,7 +945,7 @@ def build_uncut_backward(
     io_dtype = get_dtype(q.dtype)
     gate_dtype = get_dtype(gate.dtype)
     gate_scale_log2 = float(gate_lower_bound) * kda_bprop_f16.LOG2_E
-    gate_main = not log_gate and not safe_gate
+    gate_main = (not log_gate and not safe_gate) or (safe_gate and post_buffers[0] is None)
     fold_rows = chain_rows_per_cta(DV, DK, 1, gate.shape[1], num_sm) if fold_buffers[0] is not None else 0
     disk_key = (
         str(q.dtype),
@@ -1388,7 +1388,7 @@ def run_uncut_backward(
         dk,
         dv,
         gate,
-        gate if not log_gate and not safe_gate else None,
+        gate if (not log_gate and not safe_gate) or (safe_gate and post_buffers[0] is None) else None,
         beta,
         a_log,
         dt_bias,

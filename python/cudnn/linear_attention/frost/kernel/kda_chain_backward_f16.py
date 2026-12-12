@@ -666,7 +666,7 @@ def build_chain_backward(
     io_dtype = get_dtype(q.dtype)
     gate_dtype = get_dtype(gate.dtype)
     gate_scale_log2 = float(gate_lower_bound) * kda_bprop_f16.LOG2_E
-    gate_main = not log_gate and not safe_gate
+    gate_main = (not log_gate and not safe_gate) or (safe_gate and post_buffers[0] is None)
     has_seed = seed is not None
     has_dseed = dseed is not None
     seed_name = dtype_name(seed.dtype) if has_seed else "float32"
@@ -988,7 +988,7 @@ def run_chain_backward(
         v,
         do,
         gate,
-        gate if not log_gate and not safe_gate else None,
+        gate if (not log_gate and not safe_gate) or (safe_gate and post_buffers[0] is None) else None,
         beta,
         a_log if safe_gate else None,
         dt_bias if safe_gate else None,

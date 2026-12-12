@@ -1370,8 +1370,9 @@ class CompiledKdaBwd:
         dv_out = region["dv_ho"] if self.fold_dv else dv
         coarse = self.coarse_checkpoints
         checkpoint_series = state_checkpoints if (self.has_state_checkpoints and not coarse) else region["state_checkpoints"]
+        need_gate_post = self.safe_gate and (d_a_log is not None or d_dt_bias is not None)
         post_buffers = (
-            *((dg, g, a_log, dt_bias, region.get("gate_part_a"), region.get("gate_part_dt"), d_a_log, d_dt_bias) if self.safe_gate else (None,) * 8),
+            *((dg, g, a_log, dt_bias, region.get("gate_part_a"), region.get("gate_part_dt"), d_a_log, d_dt_bias) if need_gate_post else (None,) * 8),
             *((dq_out, dq) if self.fold_dq else (None, None)),
             *((dk_out, dk) if self.fold_dk else (None, None)),
             *((dv_out, dv) if self.fold_dv else (None, None)),
