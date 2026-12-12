@@ -302,8 +302,9 @@ def _staged_channel(tid, width: cutlass.Constexpr):
 class DualPack:
     """Build feature- and token-axis packs from local, peer, or SwiGLU gradient inputs."""
 
-    def __init__(self, width, rows, dtype, device, bindings, data_name, sf_name, *, activation=None, peers=None, masked=False):
+    def __init__(self, width, rows, dtype, device, bindings, data_name, sf_name, *, activation=None, peers=None, masked=False, persistent=False):
         self.masked = masked
+        self.persistent = persistent
         self.width, self.rows = width, rows
         self.data_field = bindings.names.index(data_name)
         self.scale_field = bindings.names.index(sf_name)
@@ -482,69 +483,116 @@ class DualPack:
     @cute.kernel
     def kernel(self, x, norm, feature, fs, table, base, offset, slots, prob):
         tid = cute.arch.thread_idx()[0]
-        col_blocks = (self.width + 127) // 128
-        tile_base = base[0] + offset
-        max_tiles = self.rows // 256
-        if cutlass.const_expr(self.masked):
-            live_tiles = base[1] - tile_base
-            if live_tiles < 0:
-                live_tiles = cutlass.Int64(0)
-            if live_tiles > max_tiles:
-                live_tiles = cutlass.Int64(max_tiles)
-            limit = live_tiles.to(cutlass.Int32) * (16 * col_blocks)
-        else:
-            limit = cutlass.Int32(max_tiles * 16 * col_blocks)
         sm = cutlass.utils.SmemAllocator().allocate_tensor(self.dtype, cute.make_layout(16 * 128), byte_alignment=16)
-        norm_val = norm[0]
-        data = cute.make_ptr(cutlass.Int64, table[self.data_field], cute.AddressSpace.gmem)
-        scales = cute.make_ptr(cutlass.Uint8, table[self.scale_field], cute.AddressSpace.gmem)
-        job = cute.arch.block_idx()[0]
-        while job < limit:
-            row_block = job // col_blocks
-            col_block = job % col_blocks
+        if cutlass.const_expr(self.persistent):
+            col_blocks = (self.width + 127) // 128
+            tile_base = base[0] + offset
+            max_tiles = self.rows // 256
+            if cutlass.const_expr(self.masked):
+                live_tiles = base[1] - tile_base
+                if live_tiles < 0:
+                    live_tiles = cutlass.Int64(0)
+                if live_tiles > max_tiles:
+                    live_tiles = cutlass.Int64(max_tiles)
+                limit = live_tiles.to(cutlass.Int32) * (16 * col_blocks)
+            else:
+                limit = cutlass.Int32(max_tiles * 16 * col_blocks)
+            norm_val = norm[0]
+            data = cute.make_ptr(cutlass.Int64, table[self.data_field], cute.AddressSpace.gmem)
+            scales = cute.make_ptr(cutlass.Uint8, table[self.scale_field], cute.AddressSpace.gmem)
+            job = cute.arch.block_idx()[0]
+            while job < limit:
+                row_block = job // col_blocks
+                col_block = job % col_blocks
+                row = row_block * 16 + tid // 8
+                col = col_block * 128 + (tid % 8) * 16
+                vals = cute.make_rmem_tensor((16,), cutlass.Float32)
+                if col < self.width:
+                    raw = cute.make_rmem_tensor((16,), self.dtype)
+                    if cutlass.const_expr(slots is None):
+                        cute.autovec_copy(cute.make_tensor(x.iterator + row * self.width + col, cute.make_layout(16)), raw)
+                    else:
+                        slot = slots[row]
+                        raw.fill(0.0)
+                        p = cutlass.Float32(0)
+                        if slot >= 0:
+                            token = slot // self.top_k
+                            peer = x[token // self.tokens]
+                            ptr = cute.make_ptr(cutlass.BFloat16, peer, cute.AddressSpace.gmem)
+                            src = ptr + token % self.tokens * self.width + col
+                            cute.autovec_copy(cute.make_tensor(src.align(16), cute.make_layout(16)), raw)
+                            if col == 0:
+                                prob_ptr = cute.make_ptr(cutlass.Float32, peer + self.tokens * self.width * 2, cute.AddressSpace.gmem)
+                                p = cute.arch.load(prob_ptr + slot % (self.top_k * self.tokens), cutlass.Float32)
+                        if col == 0:
+                            prob[row] = p
+                    vals.store(raw.load().to(cutlass.Float32))
+                    packed, scale = _encode_block(vals, norm_val)
+                    feature[row * (self.width // 16) + col // 16] = packed
+                    sf_block = (row // 128) * ((self.width + 63) // 64) + col // 64
+                    fs[sf_block * 512 + row % 32 * 16 + (row % 128 // 32) * 4 + col % 64 // 16] = scale
+                    _stage_vectors(raw, sm, tid, self.vector)
+                cute.arch.sync_threads()
+                channel = col_block * 128 + _staged_channel(tid, self.vector)
+                if channel < self.width:
+                    for j in cutlass.range_constexpr(16):
+                        vals[j] = sm[j * 128 + tid].to(cutlass.Float32)
+                    packed, scale = _encode_block(vals, norm_val)
+                    at = ((tile_base + row_block // 16) * self.width + channel) * 16 + row_block % 16
+                    cute.arch.store(data + at, packed)
+                    cute.arch.store(scales + at, scale.bitcast(cutlass.Uint8))
+                cute.arch.sync_threads()
+                job += cute.arch.grid_dim()[0]
+        else:
+            row_block, col_block, _ = cute.arch.block_idx()
             row = row_block * 16 + tid // 8
             col = col_block * 128 + (tid % 8) * 16
-            vals = cute.make_rmem_tensor((16,), cutlass.Float32)
-            if col < self.width:
-                raw = cute.make_rmem_tensor((16,), self.dtype)
-                if cutlass.const_expr(slots is None):
-                    cute.autovec_copy(cute.make_tensor(x.iterator + row * self.width + col, cute.make_layout(16)), raw)
-                else:
-                    # Gather the BF16 source value once into registers for both
-                    # pack directions. Padding contributes exactly zero to both.
-                    slot = slots[row]
-                    raw.fill(0.0)
-                    p = cutlass.Float32(0)
-                    if slot >= 0:
-                        token = slot // self.top_k
-                        peer = x[token // self.tokens]
-                        ptr = cute.make_ptr(cutlass.BFloat16, peer, cute.AddressSpace.gmem)
-                        src = ptr + token % self.tokens * self.width + col
-                        cute.autovec_copy(cute.make_tensor(src.align(16), cute.make_layout(16)), raw)
+            active = True
+            if cutlass.const_expr(self.masked):
+                active = base[0] + offset + row_block // 16 < base[1]
+            if active:
+                norm_val = norm[0]
+                vals = cute.make_rmem_tensor((16,), cutlass.Float32)
+                if col < self.width:
+                    raw = cute.make_rmem_tensor((16,), self.dtype)
+                    if cutlass.const_expr(slots is None):
+                        cute.autovec_copy(cute.make_tensor(x.iterator + row * self.width + col, cute.make_layout(16)), raw)
+                    else:
+                        # Gather the BF16 source value once into registers for both
+                        # pack directions. Padding contributes exactly zero to both.
+                        slot = slots[row]
+                        raw.fill(0.0)
+                        p = cutlass.Float32(0)
+                        if slot >= 0:
+                            token = slot // self.top_k
+                            peer = x[token // self.tokens]
+                            ptr = cute.make_ptr(cutlass.BFloat16, peer, cute.AddressSpace.gmem)
+                            src = ptr + token % self.tokens * self.width + col
+                            cute.autovec_copy(cute.make_tensor(src.align(16), cute.make_layout(16)), raw)
+                            if col == 0:
+                                prob_ptr = cute.make_ptr(cutlass.Float32, peer + self.tokens * self.width * 2, cute.AddressSpace.gmem)
+                                p = cute.arch.load(prob_ptr + slot % (self.top_k * self.tokens), cutlass.Float32)
                         if col == 0:
-                            prob_ptr = cute.make_ptr(cutlass.Float32, peer + self.tokens * self.width * 2, cute.AddressSpace.gmem)
-                            p = cute.arch.load(prob_ptr + slot % (self.top_k * self.tokens), cutlass.Float32)
-                    if col == 0:
-                        prob[row] = p
-                vals.store(raw.load().to(cutlass.Float32))
-                packed, scale = _encode_block(vals, norm_val)
-                feature[row * (self.width // 16) + col // 16] = packed
-                sf_block = (row // 128) * ((self.width + 63) // 64) + col // 64
-                fs[sf_block * 512 + row % 32 * 16 + (row % 128 // 32) * 4 + col % 64 // 16] = scale
-                _stage_vectors(raw, sm, tid, self.vector)
-            cute.arch.sync_threads()
-            # Consume shared memory in physical order, then undo the permutation
-            # for the public token-axis payload and scale addresses.
-            channel = col_block * 128 + _staged_channel(tid, self.vector)
-            if channel < self.width:
-                for j in cutlass.range_constexpr(16):
-                    vals[j] = sm[j * 128 + tid].to(cutlass.Float32)
-                packed, scale = _encode_block(vals, norm_val)
-                at = ((tile_base + row_block // 16) * self.width + channel) * 16 + row_block % 16
-                cute.arch.store(data + at, packed)
-                cute.arch.store(scales + at, scale.bitcast(cutlass.Uint8))
-            cute.arch.sync_threads()
-            job += cute.arch.grid_dim()[0]
+                            prob[row] = p
+                    vals.store(raw.load().to(cutlass.Float32))
+                    packed, scale = _encode_block(vals, norm_val)
+                    feature[row * (self.width // 16) + col // 16] = packed
+                    sf_block = (row // 128) * ((self.width + 63) // 64) + col // 64
+                    fs[sf_block * 512 + row % 32 * 16 + (row % 128 // 32) * 4 + col % 64 // 16] = scale
+                    _stage_vectors(raw, sm, tid, self.vector)
+                cute.arch.sync_threads()
+                # Consume shared memory in physical order, then undo the permutation
+                # for the public token-axis payload and scale addresses.
+                channel = col_block * 128 + _staged_channel(tid, self.vector)
+                if channel < self.width:
+                    for j in cutlass.range_constexpr(16):
+                        vals[j] = sm[j * 128 + tid].to(cutlass.Float32)
+                    packed, scale = _encode_block(vals, norm_val)
+                    at = ((base[0] + offset + row_block // 16) * self.width + channel) * 16 + row_block % 16
+                    data = cute.make_ptr(cutlass.Int64, table[self.data_field], cute.AddressSpace.gmem)
+                    scales = cute.make_ptr(cutlass.Uint8, table[self.scale_field], cute.AddressSpace.gmem)
+                    cute.arch.store(data + at, packed)
+                    cute.arch.store(scales + at, scale.bitcast(cutlass.Uint8))
 
     kernel.set_name_prefix("cudnn", remove_cutlass_symbol=True)
 
@@ -563,9 +611,12 @@ class DualPack:
         slots=None,
         prob=None,
     ):
-        self.kernel(x, norm, feature, fs, table, base, offset, slots, prob).launch(
-            grid=(grid_x, 1, 1), block=(128, 1, 1), stream=stream
-        )
+        if cutlass.const_expr(self.persistent):
+            self.kernel(x, norm, feature, fs, table, base, offset, slots, prob).launch(grid=(grid_x, 1, 1), block=(128, 1, 1), stream=stream)
+        else:
+            self.kernel(x, norm, feature, fs, table, base, offset, slots, prob).launch(
+                grid=(self.rows // 16, (self.width + 127) // 128, 1), block=(128, 1, 1), stream=stream
+            )
 
     def run(self, x, norm, table, base, offset):
         total_jobs = (self.rows // 16) * ((self.width + 127) // 128)

@@ -12,7 +12,7 @@ from ._nvfp4_peer import PeerDgradStore, PeerKernels
 
 
 class WindowDgrad:
-    def __init__(self, state, tiles, n, k, input_type, data_name, scale_name, activation=None, peers=None, peer_store=None):
+    def __init__(self, state, tiles, n, k, input_type, data_name, scale_name, activation=None, peers=None, peer_store=None, persistent=False):
         rows = tiles * 256
         gemm = state.gemms[256, n, k]
         self.gemm = gemm
@@ -25,7 +25,7 @@ class WindowDgrad:
             # writes, so the local rank's FP32 route plane can back this view.
             self.out = state.exchange.dx[:rows].view(1, rows, n).permute(1, 2, 0)
         self.pack = DualPack(
-            k, rows, input_type, device, state.write_window, data_name, scale_name, activation=activation, peers=peers, masked=state.bounded_groups
+            k, rows, input_type, device, state.write_window, data_name, scale_name, activation=activation, peers=peers, masked=state.bounded_groups, persistent=persistent
         )
 
     def run(self, x, norm, bank, experts, table, base, offset, mma_ready=None, dest=None):
@@ -56,7 +56,7 @@ class BackwardWindow:
         self.tiles = tiles
         h, i, rows, device = state.h, state.i, tiles * 256, state.device
         peers = (state.topology.ep_size, state.max_tokens, state.k) if state.bounded_groups or state.window >= 64 else None
-        self.fc2 = WindowDgrad(state, tiles, i, h, torch.bfloat16, "fc2_b", "fc2_sfb", peers=peers)
+        self.fc2 = WindowDgrad(state, tiles, i, h, torch.bfloat16, "fc2_b", "fc2_sfb", peers=peers, persistent=state.long_recv_overlap)
         field = state.read_window.names.index("fc1_preact")
         activation = (state.path.gate_up_clamp, field, state.read_window.count) if i % 256 == 0 else None
         direct_return = state.direct_return
