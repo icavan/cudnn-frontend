@@ -107,6 +107,10 @@ class MoeEpDataPathConfig:
     fc1_ring_slots: int = 0
     fc1_ring_overlap: bool = True
     nvfp4_fused_forward: bool = False
+    stochastic_rounding: bool = False
+    rht_wgrad: bool = False
+    rht_sign_mask: int = 0xB4D2
+    recompute_fc1: bool = False
 
     def __post_init__(self) -> None:
         if self.compute_format not in (MoeFormat.MXFP8, MoeFormat.NVFP4) or not isinstance(self.compute_format, MoeFormat):
@@ -123,6 +127,13 @@ class MoeEpDataPathConfig:
             raise ValueError("the native FC1 ring executes inside the overlapped MegaMoE kernel")
         if self.fc1_ring_slots and self.compute_format is not MoeFormat.NVFP4:
             raise ValueError("fc1_ring_slots requires NVFP4 training")
+        for flag in ("stochastic_rounding", "rht_wgrad", "recompute_fc1"):
+            if type(getattr(self, flag)) is not bool:
+                raise TypeError(f"{flag} must be a bool")
+            if getattr(self, flag) and self.compute_format is not MoeFormat.NVFP4:
+                raise ValueError(f"{flag} requires NVFP4 training")
+        if type(self.rht_sign_mask) is not int or not (0 <= self.rht_sign_mask <= 0xFFFF):
+            raise ValueError("rht_sign_mask must be a 16-bit integer in [0, 0xFFFF]")
         for name in ("dy_norm", "dgu_norm", "x_wgrad_norm", "a_wgrad_norm"):
             object.__setattr__(self, name, positive_fp32(getattr(self, name), name))
         for name in ("output_format", "combine_format"):

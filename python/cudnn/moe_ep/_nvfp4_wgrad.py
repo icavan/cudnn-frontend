@@ -92,36 +92,53 @@ class GroupedOperand:
 
 class GroupedWgrad:
     def __init__(self, m, n, rows, experts, ends, device, expected_routes, norm):
-        self.divisor = torch.tensor(norm, dtype=torch.float32, device=device) if norm != 1 else None
+        self.m, self.n, self.experts, self.device = m, n, experts, device
+        self.ends = ends
         self.a = GroupedOperand(m, rows, experts, device)
         self.b = GroupedOperand(n, rows, experts, device)
         self.lhs = self.a.data.view(torch.float4_e2m1fn_x2)
         self.rhs = self.b.data.view(torch.float4_e2m1fn_x2).T
         self.one = torch.ones(experts, dtype=torch.float32, device=device)
-        sample = torch.empty((experts, m, n), dtype=torch.float32, device=device)
+        # Fuse 1/norm directly into GroupedGemmWgradBlockScaledAPI's epilogue global_scale_a
+        # (eliminates a full FP32 read+write pass of grad.div_() and makes TMA accumulation exact).
+        self.scale_a = torch.full((experts,), 1.0 / norm, dtype=torch.float32, device=device) if norm != 1.0 else self.one
         # A 256-wide N tile reduces FP32 epilogue work for large matrices.
         # A second MMA CTA amortizes its setup at longer per-expert K.
-        tile, cluster = (128, 128), (1, 1)
+        self.tile, self.cluster = (128, 128), (1, 1)
         if min(m, n) >= 1024 and m % 256 == 0 and n % 512 == 0:
-            tile, cluster = ((256, 256), (2, 1)) if expected_routes >= 1024 else ((128, 256), (1, 2))
-        self.op = GroupedGemmWgradBlockScaledAPI(
+            self.tile, self.cluster = ((256, 256), (2, 1)) if expected_routes >= 1024 else ((128, 256), (1, 2))
+        self.op = self._build_op(accumulate=False)
+        self.op_accum = None
+
+    def _build_op(self, *, accumulate: bool):
+        sample = torch.empty((self.experts, self.m, self.n), dtype=torch.float32, device=self.device)
+        op = GroupedGemmWgradBlockScaledAPI(
             self.lhs,
             self.rhs,
             self.a.sf,
             self.b.sf,
-            ends,
+            self.ends,
             sample,
-            sample_global_scale_a=self.one,
+            sample_global_scale_a=self.scale_a,
             sample_global_scale_b=self.one,
-            mma_tiler_mn=tile,
-            cluster_shape_mn=cluster,
+            mma_tiler_mn=self.tile,
+            cluster_shape_mn=self.cluster,
+            accumulate_on_output=accumulate,
             input_order="tensor_ragged",
         )
-        self.op.check_support()
-        self.op.compile()
+        op.check_support()
+        op.compile()
+        return op
 
-    def run(self, grad, a, sfa, experts, ends):
+    def prepare_accumulate(self):
+        if self.op_accum is None:
+            self.op_accum = self._build_op(accumulate=True)
+
+    def run(self, grad, a, sfa, experts, ends, *, accumulate: bool = False):
         self.a.bind(a, sfa, experts, ends)
-        self.op.execute(self.lhs, self.rhs, self.a.sf, self.b.sf, ends, grad, global_scale_a=self.one, global_scale_b=self.one)
-        if self.divisor is not None:
-            grad.div_(self.divisor)
+        if accumulate:
+            if self.op_accum is None:
+                self.op_accum = self._build_op(accumulate=True)
+            self.op_accum.execute(self.lhs, self.rhs, self.a.sf, self.b.sf, ends, grad, global_scale_a=self.scale_a, global_scale_b=self.one)
+        else:
+            self.op.execute(self.lhs, self.rhs, self.a.sf, self.b.sf, ends, grad, global_scale_a=self.scale_a, global_scale_b=self.one)

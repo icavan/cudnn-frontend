@@ -400,6 +400,54 @@ class MoeEpNvfp4ForwardWeights:
             view.fc2_alpha,
         )
 
+    @classmethod
+    @torch.no_grad()
+    def from_master_2d(
+        cls,
+        w1: torch.Tensor,
+        w2: torch.Tensor,
+        *,
+        input_norm: torch.Tensor | None = None,
+        fc1_norm_const: torch.Tensor | None = None,
+        w1_norm: float | None = None,
+        w2_norm: float | None = None,
+        fused_forward: bool = False,
+    ):
+        """Quantize BF16/FP16/FP32 master weights [E,2I,H], [E,H,I] with 2D 16x16 block scaling.
+
+        Returns ``(forward_weights, backward_weights)`` whose W and W^T packs are bitwise
+        transpose-consistent (exact TE NVFP4BlockScaling 2D weight recipe). When
+        ``fused_forward=True``, returns ``(MoeEpNvfp4FusedForwardWeights, MoeEpNvfp4BackwardWeights)``.
+        """
+        from cudnn.ops import nvfp4_quantize_weight_2d
+
+        if w1.ndim != 3 or w2.ndim != 3 or w2.shape != (w1.shape[0], w1.shape[2], w1.shape[1] // 2) or w2.device != w1.device:
+            raise ValueError("expected master weights [E,2I,H] and [E,H,I] on one CUDA device")
+        e, two_i, h = w1.shape
+        i = two_i // 2
+        dev = w1.device
+        enc1 = None if w1_norm is None else torch.tensor([positive_fp32(w1_norm, "w1_norm")], dtype=torch.float32, device=dev)
+        enc2 = None if w2_norm is None else torch.tensor([positive_fp32(w2_norm, "w2_norm")], dtype=torch.float32, device=dev)
+        q1 = nvfp4_quantize_weight_2d(w1, enc1, return_transpose=True, swizzle_scales=False)
+        q2 = nvfp4_quantize_weight_2d(w2, enc2, return_transpose=True, swizzle_scales=False)
+        w1_n = float(q1["encode_scale"].item())
+        w2_n = float(q2["encode_scale"].item())
+        in_norm = torch.ones((1,), dtype=torch.float32, device=dev) if input_norm is None else input_norm.to(device=dev, dtype=torch.float32).reshape(1)
+        a1_norm = torch.ones((e,), dtype=torch.float32, device=dev) if fc1_norm_const is None else fc1_norm_const.to(device=dev, dtype=torch.float32).reshape(e)
+        fc31_alpha = torch.full((e,), 1.0 / (float(in_norm.item()) * w1_n), dtype=torch.float32, device=dev)
+        fc2_alpha = (1.0 / (a1_norm * w2_n)).to(torch.float32)
+
+        fc1_t = BlockScaledTensor(q1["packed_tensor"].view(torch.uint8), q1["scale_tensor"], MoeFormat.NVFP4, (e, 2 * i, h))
+        fc2_t = BlockScaledTensor(q2["packed_tensor"].view(torch.uint8), q2["scale_tensor"], MoeFormat.NVFP4, (e, h, i))
+        w1t_t = BlockScaledTensor(q1["transposed_packed_tensor"].view(torch.uint8), q1["transposed_scale_tensor"], MoeFormat.NVFP4, (e, h, 2 * i))
+        w2t_t = BlockScaledTensor(q2["transposed_packed_tensor"].view(torch.uint8), q2["transposed_scale_tensor"], MoeFormat.NVFP4, (e, i, h))
+
+        fw = cls(fc1_t, fc2_t, in_norm, a1_norm, fc31_alpha, fc2_alpha)
+        bw = MoeEpNvfp4BackwardWeights(w1t_t, w2t_t, w1_n, w2_n)
+        if fused_forward:
+            return MoeEpNvfp4FusedForwardWeights.from_logical(fw), bw
+        return fw, bw
+
 
 @dataclass(frozen=True)
 class MoeEpNvfp4FusedForwardWeights:
@@ -503,7 +551,7 @@ class MoeEpNvfp4BackwardWeights:
 class MoeEpTrainingForwardOutputs:
     """Forward destinations, including the instance's symmetric output buffer."""
 
-    fc1_preact: torch.Tensor
+    fc1_preact: torch.Tensor | None = None
     output: torch.Tensor | None = None
     fc1_a: torch.Tensor | None = None
     fc1_sfa: torch.Tensor | None = None

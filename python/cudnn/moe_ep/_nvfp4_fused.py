@@ -381,7 +381,7 @@ class StageRoutesAndMeta:
 class FastRouteTable:
     """Zero-allocation deterministic counting-sort route table + inverse map using warp-parallel match.any.sync."""
 
-    def __init__(self, ep, ep_rank, max_tokens, k, first, local, rows, ids_off, inter_i, device):
+    def __init__(self, ep, ep_rank, max_tokens, k, first, local, rows, ids_off, inter_i, device, *, zero_saved: bool = True):
         self.ep = ep
         self.ep_rank = ep_rank
         self.rank_slots = max_tokens * k
@@ -390,6 +390,7 @@ class FastRouteTable:
         self.local = local
         self.rows = rows
         self.ids_off = ids_off
+        self.zero_saved = zero_saved
         self.saved_a_words = inter_i // 16  # i // 2 bytes -> i // 16 int64 words per row
         self.saved_sf_words = inter_i // 128  # i // 16 bytes -> i // 128 int64 words per row
         # Power-of-two n_chunks <= 256 enables a single-pass parallel scan CTA per expert.
@@ -442,8 +443,8 @@ class FastRouteTable:
             _flat_fake(cutlass.Int64, local, align=8),
             _flat_fake(cutlass.Int64, rows, align=8),
             _flat_fake(cutlass.Int32, self.total_slots + 1, align=4),
-            _flat_fake(cutlass.Int64, rows * self.saved_a_words, align=8),
-            _flat_fake(cutlass.Int64, rows * self.saved_sf_words, align=8),
+            _flat_fake(cutlass.Int64, rows * self.saved_a_words, align=8) if zero_saved else None,
+            _flat_fake(cutlass.Int64, rows * self.saved_sf_words, align=8) if zero_saved else None,
             make_fake_stream(use_tvm_ffi_env_stream=False),
             options="--enable-tvm-ffi",
         )
@@ -589,19 +590,20 @@ class FastRouteTable:
                 route_slots[p] = cutlass.Int64(-1)
                 p += block_threads
             pad_rows = pad_end - pad_start
-            if pad_rows > cutlass.Int32(0):
-                a_total = cutlass.Int64(pad_rows) * cutlass.Int64(self.saved_a_words)
-                a_base = cutlass.Int64(pad_start) * cutlass.Int64(self.saved_a_words)
-                wi = cutlass.Int64(tid)
-                while wi < a_total:
-                    saved_a_i64[a_base + wi] = cutlass.Int64(0)
-                    wi += cutlass.Int64(block_threads)
-                sf_total = cutlass.Int64(pad_rows) * cutlass.Int64(self.saved_sf_words)
-                sf_base = cutlass.Int64(pad_start) * cutlass.Int64(self.saved_sf_words)
-                si = cutlass.Int64(tid)
-                while si < sf_total:
-                    saved_sfa_i64[sf_base + si] = cutlass.Int64(0)
-                    si += cutlass.Int64(block_threads)
+            if cutlass.const_expr(self.zero_saved):
+                if pad_rows > cutlass.Int32(0):
+                    a_total = cutlass.Int64(pad_rows) * cutlass.Int64(self.saved_a_words)
+                    a_base = cutlass.Int64(pad_start) * cutlass.Int64(self.saved_a_words)
+                    wi = cutlass.Int64(tid)
+                    while wi < a_total:
+                        saved_a_i64[a_base + wi] = cutlass.Int64(0)
+                        wi += cutlass.Int64(block_threads)
+                    sf_total = cutlass.Int64(pad_rows) * cutlass.Int64(self.saved_sf_words)
+                    sf_base = cutlass.Int64(pad_start) * cutlass.Int64(self.saved_sf_words)
+                    si = cutlass.Int64(tid)
+                    while si < sf_total:
+                        saved_sfa_i64[sf_base + si] = cutlass.Int64(0)
+                        si += cutlass.Int64(block_threads)
             ex += self.n_ctas
         tail_start = ends[self.local - 1].to(cutlass.Int32)
         g_idx = tail_start + bid * block_threads + tid
@@ -628,8 +630,8 @@ class FastRouteTable:
             record.expert_offsets,
             record.route_slots,
             inverse,
-            record.saved_a.view(torch.int64).view(-1),
-            record.saved_sfa.view(torch.int64).view(-1),
+            record.saved_a.view(torch.int64).view(-1) if self.zero_saved else None,
+            record.saved_sfa.view(torch.int64).view(-1) if self.zero_saved else None,
             stream,
         )
 
@@ -667,9 +669,10 @@ class FusedForward:
             blocks_fc2=blocks_fc2,
             launch_cluster_cnt_merge_as_preferred=launch_clusters,
         )
+        self.recompute_fc1 = bool(state.path.recompute_fc1)
         hint_env = os.environ.get("CUDNN_NVFP4_FUSED_HINT")
         if hint_env is None:
-            phase_hint = max(2, min_hint)
+            phase_hint = None if self.recompute_fc1 else max(2, min_hint)
         elif hint_env.strip() == "":
             phase_hint = None
         else:
@@ -712,7 +715,7 @@ class FusedForward:
             )
         )
         impl_dict = dict(
-            save_training=True,
+            save_training=not self.recompute_fc1,
             mma_tiler_mnk=mma_tiler_mnk,
             cluster_shape_mn=(2, 1),
             use_2cta_instrs=True,
@@ -803,8 +806,11 @@ class FusedForward:
             tmp_buffer=ptr(self.tmp),
             peer_rank_ptr_mapper_host=SymmetricBufferHost(base_address=self.arena.data_ptr(), offsets=offsets, rank=topo.ep_rank, max_ranks=self.ep),
         )
-        self.tape = self.local.narrow(0, self.kernel._device_workspace.offset("fe.training_ptrs"), 32).view(torch.int64)
-        self.tape[0].fill_(self.inverse.data_ptr())
+        if self.recompute_fc1:
+            self.tape = torch.zeros(4, dtype=torch.int64, device=dev)
+        else:
+            self.tape = self.local.narrow(0, self.kernel._device_workspace.offset("fe.training_ptrs"), 32).view(torch.int64)
+            self.tape[0].fill_(self.inverse.data_ptr())
 
         # Compile with zero-byte FakeTensors matching runtime ct.from_dlpack(...).mark_layout_dynamic(...) ABI.
         def fake_dlpack_2d(dtype, align):
@@ -847,7 +853,11 @@ class FusedForward:
             if self.ep > 1
             else None
         )
-        self.fast_route = FastRouteTable(self.ep, topo.ep_rank, t, k, topo.ep_rank * local, local, state.rows, chunk_offsets[3], i, dev) if local <= 256 else None
+        self.fast_route = (
+            FastRouteTable(self.ep, topo.ep_rank, t, k, topo.ep_rank * local, local, state.rows, chunk_offsets[3], i, dev, zero_saved=not self.recompute_fc1)
+            if local <= 256
+            else None
+        )
 
     def gather(self, dest, source):
         if self.ep == 1:
@@ -912,9 +922,9 @@ class FusedForward:
             self.alpha.view(-1),
             record.activation_norms.view(-1),
             self.tape,
-            record.fc1_preact.data_ptr(),
-            record.saved_a.data_ptr(),
-            record.saved_sfa.data_ptr(),
+            0 if self.recompute_fc1 else record.fc1_preact.data_ptr(),
+            0 if self.recompute_fc1 else record.saved_a.data_ptr(),
+            0 if self.recompute_fc1 else record.saved_sfa.data_ptr(),
             n * self.k,
             stream,
         )

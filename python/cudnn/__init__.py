@@ -346,6 +346,8 @@ _MOE_EP_OPTIONAL_IMPORTS = {
     "MoeEpNvfp4ForwardWeights",
     "MoeEpNvfp4FusedForwardWeights",
     "MoeEpNvfp4BackwardWeights",
+    "MoeEpNvfp4Function",
+    "nvfp4_moe_ep_apply",
     "MoeEpTrainingForwardOutputs",
     "MoeEpTrainingWgradOperands",
     "MoeEpTuningConfig",
@@ -422,6 +424,8 @@ _LAZY_OPTIONAL_IMPORTS = {
     "MoeEpNvfp4ForwardWeights": (".moe_ep", "MoeEpNvfp4ForwardWeights"),
     "MoeEpNvfp4FusedForwardWeights": (".moe_ep", "MoeEpNvfp4FusedForwardWeights"),
     "MoeEpNvfp4BackwardWeights": (".moe_ep", "MoeEpNvfp4BackwardWeights"),
+    "MoeEpNvfp4Function": (".moe_ep", "MoeEpNvfp4Function"),
+    "nvfp4_moe_ep_apply": (".moe_ep", "nvfp4_moe_ep_apply"),
     "MoeEpTrainingForwardOutputs": (".moe_ep", "MoeEpTrainingForwardOutputs"),
     "MoeEpTrainingWgradOperands": (
         ".moe_ep",

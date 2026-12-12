@@ -13,6 +13,7 @@ from ._tuning import (
     MoeEpAutotuneResult,
     MoeEpTuningConfig,
 )
+from ._nvfp4_autograd import MoeEpNvfp4Function, nvfp4_moe_ep_apply
 from ._types import (
     BlockScaledTensor,
     MoeEpBackwardWeightStaging,
@@ -67,6 +68,8 @@ __all__ = [
     "MoeEpNvfp4ForwardWeights",
     "MoeEpNvfp4FusedForwardWeights",
     "MoeEpNvfp4BackwardWeights",
+    "MoeEpNvfp4Function",
+    "nvfp4_moe_ep_apply",
     "MoeFormat",
     "MoeTensor",
     "pack_backward_weights",

@@ -1415,6 +1415,10 @@ class MoeEp:
         overlap: bool = True,
         dw1: torch.Tensor | None = None,
         dw2: torch.Tensor | None = None,
+        accumulate_wgrad: bool = False,
+        rng_seed: int = 0,
+        rng_offset: int = 0,
+        forward_weights: MoeEpNvfp4ForwardWeights | MoeEpNvfp4FusedForwardWeights | None = None,
     ) -> tuple[
         torch.Tensor,
         torch.Tensor,
@@ -1431,7 +1435,21 @@ class MoeEp:
                 if not isinstance(overlap, bool):
                     raise TypeError("overlap must be a bool")
                 with torch.cuda.device(self._training_state.device):
-                    return self._training_state.backward(grad_output, topk_idx, topk_weights, weights, forward_record, out, overlap, dw1, dw2)
+                    return self._training_state.backward(
+                        grad_output,
+                        topk_idx,
+                        topk_weights,
+                        weights,
+                        forward_record,
+                        out,
+                        overlap,
+                        dw1,
+                        dw2,
+                        accumulate_wgrad=accumulate_wgrad,
+                        rng_seed=rng_seed,
+                        rng_offset=rng_offset,
+                        forward_weights=forward_weights,
+                    )
             if forward_record is not None or dw1 is not None or dw2 is not None or not overlap:
                 raise ValueError("forward_record, scheduled wgrad and overlap selection require NVFP4 training")
             execution_state = self._execution_state
@@ -1554,24 +1572,27 @@ class MoeEp:
             with torch.cuda.device(self._training_state.device):
                 return self._training_state.compact_record(record)
 
-    def training_wgrad(self, operands: MoeEpTrainingWgradOperands, *, dw1: torch.Tensor, dw2: torch.Tensor) -> None:
+    def training_wgrad(
+        self,
+        operands: MoeEpTrainingWgradOperands,
+        *,
+        dw1: torch.Tensor,
+        dw2: torch.Tensor,
+        accumulate_wgrad: bool = False,
+    ) -> None:
         """Consume deferred NVFP4 operands on this instance's training stream.
 
-        Overwrite contiguous FP32 ``dw1=[E_local,2I,H]`` and
-        ``dw2=[E_local,H,I]`` in logical gate-then-up order. Both must be
-        16-byte aligned on the prepared device and disjoint from the operand
-        bundle and one another. The operands must come from a matching NVFP4
-        backward configuration and remain live through execution. Preparation
-        owns the scratch; this method performs no new allocation or compilation
-        and supports capture at fixed addresses. Calls on an instance are
-        sequential; preserve its lifetime through graph replay.
+        Writes contiguous FP32 ``dw1=[E_local,2I,H]`` and ``dw2=[E_local,H,I]``
+        in logical gate-then-up order. When ``accumulate_wgrad=True``, accumulates
+        in-place via hardware TMA reduction into the supplied FP32 buffers.
         """
         with self._lifecycle_lock:
             self._require_training_prepared()
-            if self.config.data_path.compute_format is not MoeFormat.NVFP4:
-                raise ValueError("training_wgrad requires NVFP4 training")
-            with torch.cuda.device(self._training_state.device):
-                self._training_state.wgrad(operands, dw1, dw2)
+            if self.config.data_path.compute_format is MoeFormat.NVFP4:
+                with torch.cuda.device(self._training_state.device):
+                    self._training_state.wgrad(operands, dw1, dw2, accumulate=accumulate_wgrad)
+                return
+            raise ValueError("training_wgrad requires NVFP4 training")
 
     def close(self) -> None:
         """Release compiled-backend instance resources; idempotent."""

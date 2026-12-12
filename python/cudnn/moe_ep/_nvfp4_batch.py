@@ -7,12 +7,26 @@ import torch
 from cuda.bindings import driver as cuda
 
 from ._nvfp4 import mma_operand
-from ._nvfp4_pack import DualPack, SwiGLUBackward
+from ._nvfp4_pack import DualPack, GatherSwizzleX, RecomputePreScaleAndPackA, SwiGLUBackward
 from ._nvfp4_peer import PeerDgradStore, PeerKernels
 
 
 class WindowDgrad:
-    def __init__(self, state, tiles, n, k, input_type, data_name, scale_name, activation=None, peers=None, peer_store=None, persistent=False):
+    def __init__(
+        self,
+        state,
+        tiles,
+        n,
+        k,
+        input_type,
+        data_name,
+        scale_name,
+        activation=None,
+        peers=None,
+        peer_store=None,
+        persistent=False,
+        local_pre=False,
+    ):
         rows = tiles * 256
         gemm = state.gemms[256, n, k]
         self.gemm = gemm
@@ -25,11 +39,25 @@ class WindowDgrad:
             # writes, so the local rank's FP32 route plane can back this view.
             self.out = state.exchange.dx[:rows].view(1, rows, n).permute(1, 2, 0)
         self.pack = DualPack(
-            k, rows, input_type, device, state.write_window, data_name, scale_name, activation=activation, peers=peers, masked=state.bounded_groups, persistent=persistent
+            k,
+            rows,
+            input_type,
+            device,
+            state.write_window,
+            data_name,
+            scale_name,
+            activation=activation,
+            peers=peers,
+            masked=state.bounded_groups,
+            persistent=persistent,
+            stochastic_rounding=state.path.stochastic_rounding,
+            rht_wgrad=state.path.rht_wgrad,
+            rht_sign_mask=state.path.rht_sign_mask,
+            local_pre=local_pre,
         )
 
-    def run(self, x, norm, bank, experts, table, base, offset, mma_ready=None, dest=None):
-        self.pack.run(x, norm, table, base, offset)
+    def run(self, x, norm, bank, experts, table, base, offset, mma_ready=None, dest=None, rng_state=None):
+        self.pack.run(x, norm, table, base, offset, rng_state=rng_state)
         return self.multiply(bank, experts, mma_ready, dest)
 
     def multiply(self, bank, experts, mma_ready=None, dest=None, packed=None, route=()):
@@ -57,14 +85,46 @@ class BackwardWindow:
         h, i, rows, device = state.h, state.i, tiles * 256, state.device
         peers = (state.topology.ep_size, state.max_tokens, state.k) if state.bounded_groups or state.window >= 64 else None
         self.fc2 = WindowDgrad(state, tiles, i, h, torch.bfloat16, "fc2_b", "fc2_sfb", peers=peers, persistent=state.long_recv_overlap)
-        field = state.read_window.names.index("fc1_preact")
+        self.recompute_fc1 = state.recompute_fc1
+        field = 0 if self.recompute_fc1 else state.read_window.names.index("fc1_preact")
         activation = (state.path.gate_up_clamp, field, state.read_window.count) if i % 256 == 0 else None
         direct_return = state.direct_return
         peer_store = PeerDgradStore(state.topology.ep_size, state.max_tokens * state.k, h) if direct_return else None
-        self.fc1 = WindowDgrad(state, tiles, h, 2 * i, torch.float32, "fc1_b", "fc1_sfb", activation=activation, peer_store=peer_store)
+        self.fc1 = WindowDgrad(
+            state,
+            tiles,
+            h,
+            2 * i,
+            torch.float32,
+            "fc1_b",
+            "fc1_sfb",
+            activation=activation,
+            peer_store=peer_store,
+            local_pre=self.recompute_fc1,
+        )
         self.activation = None
         if activation is None:
-            self.activation = SwiGLUBackward(i, state.path.gate_up_clamp, device, rows, record_field=field, fields=state.read_window.count)
+            self.activation = SwiGLUBackward(
+                i,
+                state.path.gate_up_clamp,
+                device,
+                rows,
+                record_field=None if self.recompute_fc1 else field,
+                fields=0 if self.recompute_fc1 else state.read_window.count,
+            )
+        self.recomp_gather = None
+        if self.recompute_fc1:
+            self.recomp_gather = GatherSwizzleX(h, rows, device, indirect_k=state.k if state.compact_fc1_a else 0)
+            self.recomp_gemm = state.gemms[256, 2 * i, h]
+            self.recomp_direct = self.recomp_gemm.compile_dgrad(state.topology.experts_per_rank, 2 * i, h, tiles, live=state.bounded_groups)
+            self.recomp_pre = torch.empty((1, rows, 2 * i), dtype=torch.float32, device=device).permute(1, 2, 0)
+            self.recomp_pack_a = RecomputePreScaleAndPackA(
+                i,
+                rows,
+                state.path.gate_up_clamp,
+                rht_wgrad=state.path.rht_wgrad,
+                rht_sign_mask=state.path.rht_sign_mask,
+            )
         self.packed = None
         if peers is None:
             self.dy = [torch.empty((rows, h), dtype=torch.bfloat16, device=device) for _ in range(2)]
@@ -86,7 +146,7 @@ class BackwardWindow:
         self.sent = [torch.cuda.Event() for _ in self.p]
         self.dx = [self.fc1.out, self.fc1.out if direct_return else torch.empty_like(self.fc1.out)]
 
-    def run(self, state, record, divisors, banks, overlap, experts, width):
+    def run(self, state, record, divisors, banks, overlap, experts, width, *, full_record=None, full_out=None, fc1_fwd_bank=None):
         # Separate pairs of receive and return buffers allow both transfers
         # to run alongside dgrad. Join the writer before reusing a window.
         main = torch.cuda.current_stream()
@@ -100,6 +160,7 @@ class BackwardWindow:
         rows = t * 256
         groups = width // t
         base = state.bounds if state.bounded_groups else state.run_base
+        rng_state = state.rng_state
 
         def receive(group):
             buffer = group % 2
@@ -122,6 +183,7 @@ class BackwardWindow:
                     group * t,
                     cuda.CUstream(reader.cuda_stream),
                     max_ctas=max_ctas,
+                    rng_state=rng_state,
                 )
             self.received[buffer].record(reader)
 
@@ -142,7 +204,9 @@ class BackwardWindow:
             route = (base, offset) if state.bounded_groups else ()
             main.wait_event(self.received[buffer])
             if self.packed is None:
-                da = self.fc2.run(self.dy[buffer], norm[path.dy_norm], banks[1], e, state.write_window.external, base, offset, self.mma_ready[buffer])
+                da = self.fc2.run(
+                    self.dy[buffer], norm[path.dy_norm], banks[1], e, state.write_window.external, base, offset, self.mma_ready[buffer], rng_state=rng_state
+                )
             else:
                 da = self.fc2.multiply(banks[1], e, self.mma_ready[buffer], packed=self.packed[buffer], route=route)
             if group + 1 < groups:
@@ -153,9 +217,39 @@ class BackwardWindow:
             if group >= 2:
                 # The previous owner of this dX/dp buffer may still be returning it.
                 main.wait_event(self.sent[buffer])
+
+            pre_source = state.read_window.external
+            if self.recompute_fc1:
+                slots_g = record.route_slots[group * rows : (group + 1) * rows]
+                rx, rxsf = self.recomp_gather.run(full_record.fc1_a, full_record.fc1_sfa, slots_g)
+                self.recomp_direct(
+                    mma_operand(rx),
+                    fc1_fwd_bank,
+                    rxsf,
+                    self.recomp_gemm.expert_sf,
+                    self.recomp_pre,
+                    self.recomp_gemm.amax,
+                    cuda.CUstream(main.cuda_stream),
+                    e,
+                    *route,
+                )
+                pre_2d = self.recomp_pre.squeeze(-1)
+                self.recomp_pack_a.run(
+                    pre_2d,
+                    self.p[buffer],
+                    e,
+                    state.recomp_alpha,
+                    norm[path.a_wgrad_norm],
+                    full_out.fc2_a,
+                    full_out.fc2_sfa,
+                    base if state.bounded_groups else state.recomp_bounds,
+                    offset,
+                )
+                pre_source = pre_2d
+
             if self.activation is None:
                 self.fc1.pack.run_swiglu(
-                    state.read_window.external,
+                    pre_source,
                     da,
                     self.p[buffer],
                     divisors[1:2],
@@ -164,14 +258,29 @@ class BackwardWindow:
                     base,
                     offset,
                     self.dp[buffer],
+                    rng_state=rng_state,
                 )
                 if self.notify is not None:
                     slots = record.route_slots[group * rows : (group + 1) * rows]
                     route = (*route, (self.dx_peers, slots, divisors[:1]))
                 dx = self.fc1.multiply(banks[0], e, dest=self.dx[buffer], route=route)
             else:
-                dgu = self.activation.run(state.read_window.external, da, self.p[buffer], self.dp[buffer], base.view(1), offset, divisors[1:2])
-                dx = self.fc1.run(dgu, norm[path.dgu_norm], banks[0], e, state.write_window.external, base, offset, dest=self.dx[buffer])
+                if self.recompute_fc1:
+                    da_s = da / divisors[1] if float(divisors[1].item()) != 1.0 else da
+                    dgu = self.activation.run(pre_source, da_s, self.p[buffer], self.dp[buffer])
+                else:
+                    dgu = self.activation.run(pre_source, da, self.p[buffer], self.dp[buffer], base.view(1), offset, divisors[1:2])
+                dx = self.fc1.run(
+                    dgu,
+                    norm[path.dgu_norm],
+                    banks[0],
+                    e,
+                    state.write_window.external,
+                    base,
+                    offset,
+                    dest=self.dx[buffer],
+                    rng_state=rng_state,
+                )
             self.ready[buffer].record(main)
             writer.wait_event(self.ready[buffer])
             publish(group, dx)
