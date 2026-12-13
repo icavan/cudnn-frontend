@@ -1,5 +1,5 @@
 python/cudnn/linear_attention/frost/common/steep_decay.py
-  h_4fcb07cc3ccaae 95-97,206-273,283-313
+  h_4fcb07cc3ccaae 95-97,206-273,283-313,289-313
 test/python/linear_attention/frost/test_kda_execution.py
   h_4fcb07cc3ccaae 239-252
 ---
