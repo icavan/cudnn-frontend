@@ -1,0 +1,16 @@
+python/cudnn/linear_attention/frost/common/steep_decay.py
+  h_4fcb07cc3ccaae 95-97,206-273,283-313
+test/python/linear_attention/frost/test_kda_execution.py
+  h_4fcb07cc3ccaae 239-252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "db293c3e1db7313538934919b0608e54a6f3286f",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
