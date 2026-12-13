@@ -405,11 +405,31 @@ def nvfp4_block_scale_dequantize(packed_tensor, scale_tensor, decode_scale):
     return output_tensor
 
 
-def _auto_encode_scale(tensor):
-    import torch
+_AMAX_SCRATCH: dict[int, Any] = {}
 
+
+def _auto_encode_decode_scales(tensor, custream):
+    """Derive [encode_scale, decode_scale] in one fused CuTeDSL pass (zero temp copy)."""
+    import torch
+    from ._nvfp4_training_kernels import compile_amax_scale
+
+    n_groups = tensor.numel() // 16
+    device = tensor.device
+    if n_groups > 0 and tensor.data_ptr() % 16 == 0:
+        dev_idx = device.index
+        partials = _AMAX_SCRATCH.get(dev_idx)
+        if partials is None:
+            partials = torch.empty((256,), dtype=torch.float32, device=device)
+            _AMAX_SCRATCH[dev_idx] = partials
+        out = torch.empty((2,), dtype=torch.float32, device=device)
+        grid_x = min(256, max(1, (n_groups + 255) // 256))
+        with torch.cuda.device(device):
+            fn = compile_amax_scale(torch_dtype=tensor.dtype)
+            fn(tensor.view(-1), partials, out, n_groups, grid_x, custream)
+        return out[:1], out[1:]
     amax = torch.linalg.vector_norm(tensor, ord=float("inf")).to(torch.float32).clamp_min(1e-12)
-    return ((6.0 * 448.0) / amax).reshape(1)
+    enc = ((6.0 * 448.0) / amax).reshape(1)
+    return enc, enc.reciprocal()
 
 
 def _round_up(x: int, align: int) -> int:
@@ -455,10 +475,12 @@ def nvfp4_quantize(
         raise ValueError("return_colwise=True requires a 2D [M, K] tensor")
 
     device = x.device
+    custream = _as_custream(stream, device)
     if encode_scale is None:
-        enc = _auto_encode_scale(x)
+        enc, dec = _auto_encode_decode_scales(x, custream)
     else:
         enc = encode_scale.to(device=device, dtype=torch.float32).reshape(1).contiguous()
+        dec = enc.reciprocal()
 
     k_groups = k // 16
     m_pad = _round_up(m, 128) if swizzle_scales else m
@@ -471,7 +493,6 @@ def nvfp4_quantize(
     else:
         scale_tensor = torch.empty((*orig_prefix, k_groups), device=device, dtype=torch.float8_e4m3fn)
 
-    custream = _as_custream(stream, device)
     seed_u32 = int(rng_seed) & 0xFFFFFFFF
     off_u32 = int(rng_offset) & 0xFFFFFFFF
 
@@ -500,7 +521,7 @@ def nvfp4_quantize(
                 grid_x,
                 custream,
             )
-        return TupleDict(packed_tensor=packed_tensor, scale_tensor=scale_tensor, encode_scale=enc, decode_scale=enc.reciprocal())
+        return TupleDict(packed_tensor=packed_tensor, scale_tensor=scale_tensor, encode_scale=enc, decode_scale=dec)
 
     use_rht_row = rht if rht_row is None else rht_row
     use_rht_col = rht if rht_col is None else rht_col
@@ -546,7 +567,7 @@ def nvfp4_quantize(
         colwise_packed_tensor=col_packed,
         colwise_scale_tensor=col_scale,
         encode_scale=enc,
-        decode_scale=enc.reciprocal(),
+        decode_scale=dec,
     )
 
 
@@ -578,7 +599,12 @@ def nvfp4_quantize_weight_2d(
         raise ValueError(f"nvfp4_quantize_weight_2d requires N, K divisible by 16; got {(e, n, k)}")
 
     device = w.device
-    enc = _auto_encode_scale(w) if encode_scale is None else encode_scale.to(device=device, dtype=torch.float32).reshape(1).contiguous()
+    custream = _as_custream(stream, device)
+    if encode_scale is None:
+        enc, dec = _auto_encode_decode_scales(w, custream)
+    else:
+        enc = encode_scale.to(device=device, dtype=torch.float32).reshape(1).contiguous()
+        dec = enc.reciprocal()
     n_groups = n // 16
     k_groups = k // 16
     n_pad = _round_up(n, 128) if swizzle_scales else n
@@ -603,7 +629,6 @@ def nvfp4_quantize_weight_2d(
         else:
             wt_scale = torch.empty((e, k, n_groups), device=device, dtype=torch.float8_e4m3fn)
 
-    custream = _as_custream(stream, device)
     w_sf_stride_e = w_scale.shape[1] * w_scale.shape[2]
     wt_sf_stride_e = (wt_scale.shape[1] * wt_scale.shape[2]) if return_transpose else 0
 
@@ -646,9 +671,9 @@ def nvfp4_quantize_weight_2d(
             transposed_packed_tensor=wt_packed,
             transposed_scale_tensor=wt_scale,
             encode_scale=enc,
-            decode_scale=enc.reciprocal(),
+            decode_scale=dec,
         )
-    return TupleDict(packed_tensor=w_packed, scale_tensor=w_scale, encode_scale=enc, decode_scale=enc.reciprocal())
+    return TupleDict(packed_tensor=w_packed, scale_tensor=w_scale, encode_scale=enc, decode_scale=dec)
 
 
 def rmsnorm_rht_nvfp4_quant(

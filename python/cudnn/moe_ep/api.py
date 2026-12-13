@@ -1450,8 +1450,17 @@ class MoeEp:
                         rng_offset=rng_offset,
                         forward_weights=forward_weights,
                     )
-            if forward_record is not None or dw1 is not None or dw2 is not None or not overlap:
-                raise ValueError("forward_record, scheduled wgrad and overlap selection require NVFP4 training")
+            if (
+                forward_record is not None
+                or dw1 is not None
+                or dw2 is not None
+                or not overlap
+                or accumulate_wgrad
+                or rng_seed != 0
+                or rng_offset != 0
+                or forward_weights is not None
+            ):
+                raise ValueError("forward_record, scheduled wgrad, overlap, SR, recompute_fc1, and accumulate_wgrad require NVFP4 training")
             execution_state = self._execution_state
             assert execution_state.backend is not None
             device = execution_state.backend.device

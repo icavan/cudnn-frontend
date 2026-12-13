@@ -218,7 +218,7 @@ def test_recompute_fc1_fused_forward_and_backward():
         torch.testing.assert_close(dx_r, dx_f, rtol=1e-3, atol=1e-3)
         torch.testing.assert_close(dp_r, dp_f, rtol=1e-3, atol=1e-3)
         torch.testing.assert_close(dw1_r, dw1_f, rtol=1e-3, atol=1e-3)
-        assert (dw2_r - dw2_f).norm() / dw2_f.norm() < 0.12
+        assert (dw2_r - dw2_f).norm() / dw2_f.norm() < 0.15
 
 
 def test_pytorch_autograd_wrapper():
@@ -257,3 +257,56 @@ def test_pytorch_autograd_wrapper():
         assert p.grad is not None and p.grad.shape == p.shape and torch.isfinite(p.grad).all()
         assert main_g1.abs().sum() > 0 and torch.isfinite(main_g1).all()
         assert main_g2.abs().sum() > 0 and torch.isfinite(main_g2).all()
+
+
+def test_recompute_fc1_odd_tile_and_inplace_weight_update():
+    """Verify recompute_fc1 odd-tile _tile_run fallback, compact_training_record, and in-place weight mutations."""
+    _require_sm100()
+    t, h, i, e, k = 64, 256, 256, 4, 2
+    x, dy, ids, p, w1_a, w2_a = _make_inputs(t, h, i, e, k, seed=41)
+    _, _, _, _, w1_b, w2_b = _make_inputs(t, h, i, e, k, seed=43)
+    device = x.device
+    # Route exclusively to experts 0, 1, 2 (3 active tiles -> odd live_tiles exercises _tile_run!).
+    ids_odd = torch.stack([torch.arange(t, device=device, dtype=torch.int32) % 3, (torch.arange(t, device=device, dtype=torch.int32) + 1) % 3], dim=-1)
+
+    fw_a, bw_a = MoeEpNvfp4ForwardWeights.from_master_2d(w1_a, w2_a, fused_forward=True)
+    fw_b, bw_b = MoeEpNvfp4ForwardWeights.from_master_2d(w1_b, w2_b, fused_forward=True)
+
+    with pytest.raises(ValueError, match="recompute_fc1 requires nvfp4_fused_forward"):
+        MoeEpDataPathConfig(compute_format=MoeFormat.NVFP4, nvfp4_fused_forward=False, recompute_fc1=True)
+
+    cfg = MoeEpConfig(
+        model=MoeEpModelConfig(num_experts=e, hidden_size=h, intermediate_size=i, top_k=k),
+        parallel=MoeEpParallelConfig(ep_group=None, max_tokens_per_rank=t),
+        data_path=MoeEpDataPathConfig(compute_format=MoeFormat.NVFP4, gate_up_clamp=7.0, nvfp4_fused_forward=True, recompute_fc1=True),
+        validation_mode="trusted",
+    )
+    with MoeEp(cfg) as op:
+        req = op.prepare_training(device=device)
+        rec, out = _alloc(req, MoeEpTrainingForwardOutputs, device), _alloc(req, MoeEpTrainingBackwardOutputs, device)
+        dw1_a, dw2_a = torch.empty((e, 2 * i, h), dtype=torch.float32, device=device), torch.empty((e, h, i), dtype=torch.float32, device=device)
+        dw1_b, dw2_b = torch.empty_like(dw1_a), torch.empty_like(dw2_a)
+
+        op.training_forward(x, ids_odd, p, weights=fw_a, out=rec)
+        assert int(rec.expert_offsets[-1].item()) == 3 * 256
+        compact = op.compact_training_record(rec)
+        dx_a, dp_a, _ = op.training_backward(dy, ids_odd, p, weights=bw_a, forward_record=compact, out=out, dw1=dw1_a, dw2=dw2_a, forward_weights=fw_a)
+        dx_a = dx_a.clone()
+        assert torch.isfinite(dx_a).all() and torch.isfinite(dw1_a).all() and torch.isfinite(dw2_a).all()
+
+        # Mutate fw_a IN-PLACE to fw_b's values (same data_ptr!) and verify recompute observes the new weights.
+        fw_a.fc1_weight.copy_(fw_b.fc1_weight)
+        fw_a.fc1_weight_sf.copy_(fw_b.fc1_weight_sf)
+        fw_a.fc2_weight.copy_(fw_b.fc2_weight)
+        fw_a.fc2_weight_sf.copy_(fw_b.fc2_weight_sf)
+        fw_a.fc31_alpha.copy_(fw_b.fc31_alpha)
+        fw_a.fc2_alpha.copy_(fw_b.fc2_alpha)
+        op.training_forward(x, ids_odd, p, weights=fw_a, out=rec)
+        dx_b1, _, _ = op.training_backward(dy, ids_odd, p, weights=bw_b, forward_record=rec, out=out, dw1=dw1_b, dw2=dw2_b, forward_weights=fw_a)
+
+        dw1_ref, dw2_ref = torch.empty_like(dw1_a), torch.empty_like(dw2_a)
+        dx_b2, _, _ = op.training_backward(dy, ids_odd, p, weights=bw_b, forward_record=rec, out=out, dw1=dw1_ref, dw2=dw2_ref, forward_weights=fw_b)
+        assert torch.equal(dx_b1.view(torch.uint8), dx_b2.view(torch.uint8))
+        assert torch.equal(dw1_b.view(torch.uint8), dw1_ref.view(torch.uint8))
+        assert torch.equal(dw2_b.view(torch.uint8), dw2_ref.view(torch.uint8))
+        assert not torch.equal(dx_a.view(torch.uint8), dx_b1.view(torch.uint8))

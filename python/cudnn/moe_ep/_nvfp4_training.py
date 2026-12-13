@@ -14,7 +14,7 @@ import torch.nn.functional as F
 
 from ._config import _required_padded_rows, MoeEpFc1WeightLayout
 from ._math import positive_fp32
-from ._nvfp4 import TileGemm
+from ._nvfp4 import TileGemm, mma_operand
 from ._types import (
     MoeEpNvfp4BackwardWeights,
     MoeEpNvfp4ForwardWeights,
@@ -147,7 +147,12 @@ class Nvfp4Training:
         self.rng_state = torch.zeros(2, dtype=torch.int32, device=device)
         self.recomp_alpha = torch.ones(e, dtype=torch.float32, device=device)
         self.recomp_bounds = torch.zeros(2, dtype=torch.int64, device=device)
-        self._recomp_fc1_cache = None
+        if self.recompute_fc1:
+            self._recomp_fc1_data = torch.empty((e, 2 * i, h // 2), dtype=torch.uint8, device=device)
+            self._recomp_fc1_sf = torch.empty((e, 2 * i, h // 16), dtype=torch.float8_e4m3fn, device=device)
+        else:
+            self._recomp_fc1_data = None
+            self._recomp_fc1_sf = None
         self.repack_x = RepackSaved(
             h,
             0,
@@ -263,7 +268,8 @@ class Nvfp4Training:
             shape, _, dtype, _ = self.requirements[name]
             rows = TILE * (self.window if name == "route_slots" else fallback)
             self.window_inputs[name] = torch.empty((rows, *shape[1:]), device=device, dtype=dtype)
-        for name in ("fc1_b", "fc1_sfb", "fc2_b", "fc2_sfb"):
+        win_output_names = ("fc1_b", "fc1_sfb", "fc2_b", "fc2_sfb", "fc2_a", "fc2_sfa") if self.recompute_fc1 else ("fc1_b", "fc1_sfb", "fc2_b", "fc2_sfb")
+        for name in win_output_names:
             shape, _, dtype, _ = self.requirements[name]
             self.window_outputs[name] = torch.empty((fallback, *shape[1:]), device=device, dtype=dtype)
 
@@ -590,10 +596,8 @@ class Nvfp4Training:
         if isinstance(forward_weights, MoeEpNvfp4ForwardWeights):
             return forward_weights.fc1, forward_weights.fc31_alpha
         if isinstance(forward_weights, MoeEpNvfp4FusedForwardWeights):
-            key = (forward_weights.fc1_weight.data_ptr(), forward_weights.fc1_weight_sf.data_ptr())
-            if self._recomp_fc1_cache is not None and self._recomp_fc1_cache[0] == key:
-                return self._recomp_fc1_cache[1], forward_weights.fc31_alpha
-            # Decode TRT-native gate/up interleave + F8_128x4 scales back to logical BlockScaledTensor.
+            # Decode TRT-native gate/up interleave + F8_128x4 scales into pre-allocated
+            # scratch so every step observes in-place weight updates with zero allocations.
             from ._types import BlockScaledTensor
 
             data = forward_weights.fc1_weight.view(torch.uint8)
@@ -605,11 +609,9 @@ class Nvfp4Training:
             raw = sf.view(torch.uint8)[:, :sf_bytes]
             logical = raw.reshape(experts, row_tiles, col_tiles, 32, 4, 4).permute(0, 1, 4, 3, 2, 5)
             logical = logical.reshape(experts, row_tiles * 128, col_tiles * 4)[:, :rows, :cols]
-            data_l = data.reshape(experts, rows // 32, 2, 16, -1).transpose(1, 2).reshape(experts, rows, -1).contiguous()
-            sf_l = logical.reshape(experts, rows // 32, 2, 16, -1).transpose(1, 2).reshape(experts, rows, -1).contiguous().view(torch.float8_e4m3fn)
-            blk = BlockScaledTensor(data_l, sf_l, MoeFormat.NVFP4, (experts, rows, 2 * k_bytes))
-            self._recomp_fc1_cache = (key, blk)
-            return blk, forward_weights.fc31_alpha
+            self._recomp_fc1_data.copy_(data.reshape(experts, rows // 32, 2, 16, -1).transpose(1, 2).reshape(experts, rows, -1))
+            self._recomp_fc1_sf.view(torch.uint8).copy_(logical.reshape(experts, rows // 32, 2, 16, -1).transpose(1, 2).reshape(experts, rows, -1))
+            return BlockScaledTensor(self._recomp_fc1_data, self._recomp_fc1_sf, MoeFormat.NVFP4, (experts, rows, 2 * k_bytes)), forward_weights.fc31_alpha
         raise TypeError("recompute_fc1=True requires forward_weights (MoeEpNvfp4ForwardWeights or MoeEpNvfp4FusedForwardWeights)")
 
     @torch.no_grad()
@@ -776,13 +778,21 @@ class Nvfp4Training:
                 main.wait_event(exchange.sent[tile - 2])
             dest = slice(tile % 2 * TILE, (tile % 2 + 1) * TILE)
             if self.recompute_fc1:
-                base_row = int(self.run_base.item()) * TILE + tile * TILE if not torch.cuda.is_current_stream_capturing() else 0
-                rx, rxsf = self.tile_recomp_gather.run(full_record.fc1_a, full_record.fc1_sfa, slot, base_row=base_row)
+                rx, rxsf = self.tile_recomp_gather.run(full_record.fc1_a, full_record.fc1_sfa, slot)
                 fc1_g = self.gemms[TILE, 2 * self.i, self.h]
-                pre = fc1_g.dgrad((rx, rxsf), fc1_fwd_bank, e) * self.recomp_alpha.index_select(0, e)
+                fc1_g.direct(
+                    mma_operand(rx),
+                    fc1_fwd_bank,
+                    rxsf,
+                    fc1_g.expert_sf,
+                    fc1_g.output,
+                    fc1_g.amax,
+                    cuda.CUstream(main.cuda_stream),
+                    e,
+                )
+                pre = fc1_g.output.squeeze(-1) * self.recomp_alpha.index_select(0, e)
                 weighted = self.activation_fwd.run(pre, pt)
-                t_idx = int(self.run_base.item()) + tile
-                self.tile_recomp_pack_a.run(weighted, self.norm[self.path.a_wgrad_norm], full_out.fc2_a[t_idx], full_out.fc2_sfa[t_idx])
+                self.tile_recomp_pack_a.run(weighted, self.norm[self.path.a_wgrad_norm], out.fc2_a[tile], out.fc2_sfa[tile])
                 dgu = self.activation_bwd.run(pre, da, pt, self.dp[dest, 0])
             else:
                 dgu = self.activation_bwd.run(record.fc1_preact[rows], da, pt, self.dp[dest, 0])

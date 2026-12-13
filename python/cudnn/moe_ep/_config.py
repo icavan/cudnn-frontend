@@ -132,6 +132,8 @@ class MoeEpDataPathConfig:
                 raise TypeError(f"{flag} must be a bool")
             if getattr(self, flag) and self.compute_format is not MoeFormat.NVFP4:
                 raise ValueError(f"{flag} requires NVFP4 training")
+        if self.recompute_fc1 and not self.nvfp4_fused_forward:
+            raise ValueError("recompute_fc1 requires nvfp4_fused_forward=True")
         if type(self.rht_sign_mask) is not int or not (0 <= self.rht_sign_mask <= 0xFFFF):
             raise ValueError("rht_sign_mask must be a 16-bit integer in [0, 0xFFFF]")
         for name in ("dy_norm", "dgu_norm", "x_wgrad_norm", "a_wgrad_norm"):

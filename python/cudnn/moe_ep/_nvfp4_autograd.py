@@ -55,6 +55,10 @@ class MoeEpNvfp4Function(torch.autograd.Function):
         if reqs is None:
             raise RuntimeError("call op.prepare_training(device=...) before nvfp4_moe_ep_apply")
 
+        if (w1_main_grad is None) != (w2_main_grad is None):
+            raise ValueError("supply both w1_main_grad and w2_main_grad")
+        if accumulate_wgrad and w1_main_grad is None:
+            raise ValueError("accumulate_wgrad=True requires w1_main_grad and w2_main_grad")
         if forward_weights is None or backward_weights is None:
             fused = bool(op.config.data_path.nvfp4_fused_forward)
             forward_weights, backward_weights = MoeEpNvfp4ForwardWeights.from_master_2d(
@@ -71,6 +75,7 @@ class MoeEpNvfp4Function(torch.autograd.Function):
         ctx.backward_weights = backward_weights
         ctx.rec = rec
         ctx.backward_out = backward_out
+        ctx.reuse_backward_out = backward_out is not None
         ctx.overlap = overlap
         ctx.accumulate_wgrad = accumulate_wgrad
         ctx.rng_seed = rng_seed
@@ -82,7 +87,7 @@ class MoeEpNvfp4Function(torch.autograd.Function):
         ctx.w1_shape = tuple(w1_master.shape)
         ctx.w2_shape = tuple(w2_master.shape)
         ctx.save_for_backward(topk_idx, topk_weights)
-        return y.clone()
+        return y.clone() if forward_record is not None else y
 
     @staticmethod
     def backward(ctx, grad_output: torch.Tensor):
@@ -118,9 +123,11 @@ class MoeEpNvfp4Function(torch.autograd.Function):
 
         grad_w1 = None if use_main_grad else dw1.to(dtype=ctx.w1_dtype)
         grad_w2 = None if use_main_grad else dw2.to(dtype=ctx.w2_dtype)
+        dx_ret = dx.clone() if ctx.reuse_backward_out else dx
+        dp_ret = dp.clone() if ctx.reuse_backward_out else dp
         return (
-            dx.clone(),
-            dp.clone(),
+            dx_ret,
+            dp_ret,
             grad_w1,
             grad_w2,
             None,

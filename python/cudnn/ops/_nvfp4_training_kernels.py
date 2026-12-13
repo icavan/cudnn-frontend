@@ -330,7 +330,7 @@ class _Nvfp4Weight2DQuantKernel:
         ex = Int64(cute.arch.block_idx()[2])  # 0 .. E - 1
 
         alloc = cutlass.memory.SmemAllocator()
-        sm = alloc.allocate_tensor(self.in_dtype, cute.make_layout(64 * 72), byte_alignment=16)
+        sm = alloc.allocate_tensor(self.in_dtype, cute.make_layout(64 * 72), byte_alignment=16) if cutlass.const_expr(self.return_transpose) else None
         sm_amax = alloc.allocate_tensor(Float32, cute.make_layout(16 * 16), byte_alignment=16)
 
         encode = encode_scale[0]
@@ -583,7 +583,99 @@ class _RmsNormRhtNvfp4QuantKernel:
         )
 
 
+@cute.jit
+def _warp_max_f32(val: Float32) -> Float32:
+    for step in cutlass.range_constexpr(5):
+        other = cute.arch.shuffle_sync_bfly(val, offset=16 >> step, mask=-1, mask_and_clamp=31)
+        val = cute.math.max(val, other)
+    return val
+
+
+class _FastAmaxScaleKernel:
+    """Two-stage vectorized amax -> [encode_scale, decode_scale] replacing 5 PyTorch ops."""
+
+    THREADS = 256
+    WARPS = 8
+
+    def __init__(self, *, in_dtype):
+        self.in_dtype = in_dtype
+
+    @cute.kernel
+    def part_kernel(self, x: cute.Tensor, partials: cute.Tensor, n_groups: Int64):
+        tid = cute.arch.thread_idx()[0]
+        bid = cute.arch.block_idx()[0]
+        lane = tid & 31
+        warp = tid >> 5
+        sm = cutlass.memory.SmemAllocator().allocate_tensor(Float32, cute.make_layout(self.WARPS), byte_alignment=16)
+
+        best = Float32(0.0)
+        g = Int64(bid) * Int64(self.THREADS) + Int64(tid)
+        step = Int64(cute.arch.grid_dim()[0]) * Int64(self.THREADS)
+        while g < n_groups:
+            raw = cute.make_rmem_tensor((16,), self.in_dtype)
+            cute.autovec_copy(cute.make_tensor((x.iterator + g * Int64(16)).align(16), cute.make_layout(16)), raw)
+            vals = cute.make_rmem_tensor((16,), Float32)
+            vals.store(raw.load().to(Float32))
+            v_max = cute.math.abs(vals.load()).reduce(cute.ReductionOp.MAX, Float32(0.0), 0)
+            best = cute.math.max(best, v_max)
+            g += step
+
+        best = _warp_max_f32(best)
+        if lane == 0:
+            sm[warp] = best
+        cute.arch.sync_threads()
+        if warp == 0:
+            v = sm[lane] if lane < self.WARPS else Float32(0.0)
+            v = _warp_max_f32(v)
+            if lane == 0:
+                partials[bid] = v
+
+    @cute.kernel
+    def final_kernel(self, partials: cute.Tensor, scales_out: cute.Tensor, n_parts: Int32):
+        tid = cute.arch.thread_idx()[0]
+        lane = tid & 31
+        warp = tid >> 5
+        sm = cutlass.memory.SmemAllocator().allocate_tensor(Float32, cute.make_layout(self.WARPS), byte_alignment=16)
+        best = partials[tid] if tid < n_parts else Float32(0.0)
+        best = _warp_max_f32(best)
+        if lane == 0:
+            sm[warp] = best
+        cute.arch.sync_threads()
+        if warp == 0:
+            v = sm[lane] if lane < self.WARPS else Float32(0.0)
+            v = _warp_max_f32(v)
+            if lane == 0:
+                amax = cute.math.max(v, Float32(1e-12))
+                scales_out[0] = Float32(2688.0) / amax
+                scales_out[1] = amax / Float32(2688.0)
+
+    @cute.jit
+    def __call__(self, x: cute.Tensor, partials: cute.Tensor, scales_out: cute.Tensor, n_groups: Int64, grid_x: Int32, stream: cuda.CUstream):
+        self.part_kernel(x, partials, n_groups).launch(grid=(grid_x, 1, 1), block=(self.THREADS, 1, 1), stream=stream)
+        self.final_kernel(partials, scales_out, grid_x).launch(grid=(1, 1, 1), block=(self.THREADS, 1, 1), stream=stream)
+
+
 _COMPILE_CACHE = {}
+
+
+def compile_amax_scale(*, torch_dtype):
+    key = ("amax_scale", torch_dtype)
+    fn = _COMPILE_CACHE.get(key)
+    if fn is None:
+        in_dt = _cutlass_in_dtype(torch_dtype)
+        kern = _FastAmaxScaleKernel(in_dtype=in_dt)
+        fn = cute.compile(
+            kern,
+            _flat_fake(in_dt, cute.sym_int64(), align=16),
+            _flat_fake(Float32, 256, align=16),
+            _flat_fake(Float32, 2, align=8),
+            Int64(0),
+            Int32(1),
+            make_fake_stream(use_tvm_ffi_env_stream=False),
+            options="--enable-tvm-ffi",
+        )
+        _COMPILE_CACHE[key] = fn
+    return fn
 
 
 def compile_rowwise_quant(*, torch_dtype, stochastic_rounding: bool, rht: bool, rht_sign_mask: int, swizzle_scales: bool):
