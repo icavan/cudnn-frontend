@@ -1,0 +1,30 @@
+python/cudnn/ops/_nvfp4_training_primitives.py
+  h_4fcb07cc3ccaae 146-191
+python/cudnn/ops/_nvfp4_training_kernels.py
+  h_4fcb07cc3ccaae 20,26-27,308-316,319-321,347-350,375,381-389,391,393-394,396-403,405-406,411,419-420,428,471,485-486,493-494,504-506,538-546,560-563,576-579,619-621,631-646,649-650,655-665,667-672,675-684,688-691,693-712,714-722,725-742,744-748,750,752-767,769,771-795,797-828,830-872,875-876,878-1602,1633-1642,1649-1651,1677-1687,1697-1745,1754-1759,1767-1919
+python/cudnn/ops/nvfp4.py
+  h_4fcb07cc3ccaae 581-582,588-590,604-605,607,619-620,633,647-648,701-705,707,709,721-729,736,748,750-802,804,806-807,811,819-823,826,829-1198,1201-1202,1205-1209,1220-1222
+python/cudnn/moe_ep/_nvfp4_pack.py
+  h_4fcb07cc3ccaae 200,203,205,213-218,388,396,398,408-409,432-440,466-489,512-515,521-528,533-534,538-545,597-629,661-669,672-694,697-718,733-741
+python/cudnn/moe_ep/_nvfp4_batch.py
+  h_4fcb07cc3ccaae 29,58,106,119,125-132,154-169,249,257-270,285-292
+python/cudnn/moe_ep/_nvfp4_training.py
+  h_4fcb07cc3ccaae 127,308,348-349,363-364,405-406,420-421,598,600-610,661-662,664,669,704-712,719,754-756,794,801-802
+python/cudnn/ops/__init__.py
+  h_4fcb07cc3ccaae 30-32
+python/cudnn/moe_ep/_types.py
+  h_4fcb07cc3ccaae 429-444,447-448,454-468,506-512
+test/python/moe_ep/test_nvfp4_quantize_ops.py
+  h_4fcb07cc3ccaae 153-296
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ce49a15b2a65cec894d89a427bb3e02bd443f865",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
