@@ -426,27 +426,46 @@ class MoeEpNvfp4ForwardWeights:
         e, two_i, h = w1.shape
         i = two_i // 2
         dev = w1.device
-        enc1 = None if w1_norm is None else torch.tensor([positive_fp32(w1_norm, "w1_norm")], dtype=torch.float32, device=dev)
-        enc2 = None if w2_norm is None else torch.tensor([positive_fp32(w2_norm, "w2_norm")], dtype=torch.float32, device=dev)
-        q1 = nvfp4_quantize_weight_2d(w1, enc1, return_transpose=True, swizzle_scales=False)
-        q2 = nvfp4_quantize_weight_2d(w2, enc2, return_transpose=True, swizzle_scales=False)
-        w1_n = float(q1["encode_scale"].item())
-        w2_n = float(q2["encode_scale"].item())
+        w1_n_arg = None if w1_norm is None else positive_fp32(w1_norm, "w1_norm")
+        w2_n_arg = None if w2_norm is None else positive_fp32(w2_norm, "w2_norm")
+        enc1 = None if w1_n_arg is None else torch.tensor([w1_n_arg], dtype=torch.float32, device=dev)
+        enc2 = None if w2_n_arg is None else torch.tensor([w2_n_arg], dtype=torch.float32, device=dev)
+        if fused_forward:
+            if h % 128 or i % 128:
+                raise ValueError("invalid TRT-native NVFP4 matrix or scale geometry")
+            # Emit TRT-native 16-row interleaved W1 + F8_128x4 swizzled scales directly in one pass
+            # (eliminates the second pack_weights HBM read/write pass and intermediate allocations).
+            q1 = nvfp4_quantize_weight_2d(w1, enc1, return_transpose=True, swizzle_scales=True, swizzle_transpose_scales=False, gate_up_interleave=True)
+            q2 = nvfp4_quantize_weight_2d(w2, enc2, return_transpose=True, swizzle_scales=True, swizzle_transpose_scales=False, gate_up_interleave=False)
+        else:
+            q1 = nvfp4_quantize_weight_2d(w1, enc1, return_transpose=True, swizzle_scales=False)
+            q2 = nvfp4_quantize_weight_2d(w2, enc2, return_transpose=True, swizzle_scales=False)
+        w1_n = w1_n_arg if w1_n_arg is not None else float(q1["encode_scale"].item())
+        w2_n = w2_n_arg if w2_n_arg is not None else float(q2["encode_scale"].item())
         in_norm = torch.ones((1,), dtype=torch.float32, device=dev) if input_norm is None else input_norm.to(device=dev, dtype=torch.float32).reshape(1)
         a1_norm = torch.ones((e,), dtype=torch.float32, device=dev) if fc1_norm_const is None else fc1_norm_const.to(device=dev, dtype=torch.float32).reshape(e)
-        fc31_alpha = torch.full((e,), 1.0 / (float(in_norm.item()) * w1_n), dtype=torch.float32, device=dev)
-        fc2_alpha = (1.0 / (a1_norm * w2_n)).to(torch.float32)
+        fc31_alpha = (1.0 / (in_norm * q1["encode_scale"])).expand(e).contiguous().to(torch.float32)
+        fc2_alpha = (1.0 / (a1_norm * q2["encode_scale"])).to(torch.float32)
+
+        w1t_t = BlockScaledTensor(q1["transposed_packed_tensor"].view(torch.uint8), q1["transposed_scale_tensor"], MoeFormat.NVFP4, (e, h, 2 * i))
+        w2t_t = BlockScaledTensor(q2["transposed_packed_tensor"].view(torch.uint8), q2["transposed_scale_tensor"], MoeFormat.NVFP4, (e, i, h))
+        bw = MoeEpNvfp4BackwardWeights(w1t_t, w2t_t, w1_n, w2_n)
+        if fused_forward:
+            fw_fused = MoeEpNvfp4FusedForwardWeights(
+                q1["packed_tensor"].view(torch.uint8),
+                q1["scale_tensor"].view(e, -1),
+                q2["packed_tensor"].view(torch.uint8),
+                q2["scale_tensor"].view(e, -1),
+                in_norm,
+                a1_norm,
+                fc31_alpha,
+                fc2_alpha,
+            )
+            return fw_fused, bw
 
         fc1_t = BlockScaledTensor(q1["packed_tensor"].view(torch.uint8), q1["scale_tensor"], MoeFormat.NVFP4, (e, 2 * i, h))
         fc2_t = BlockScaledTensor(q2["packed_tensor"].view(torch.uint8), q2["scale_tensor"], MoeFormat.NVFP4, (e, h, i))
-        w1t_t = BlockScaledTensor(q1["transposed_packed_tensor"].view(torch.uint8), q1["transposed_scale_tensor"], MoeFormat.NVFP4, (e, h, 2 * i))
-        w2t_t = BlockScaledTensor(q2["transposed_packed_tensor"].view(torch.uint8), q2["transposed_scale_tensor"], MoeFormat.NVFP4, (e, i, h))
-
-        fw = cls(fc1_t, fc2_t, in_norm, a1_norm, fc31_alpha, fc2_alpha)
-        bw = MoeEpNvfp4BackwardWeights(w1t_t, w2t_t, w1_n, w2_n)
-        if fused_forward:
-            return MoeEpNvfp4FusedForwardWeights.from_logical(fw), bw
-        return fw, bw
+        return cls(fc1_t, fc2_t, in_norm, a1_norm, fc31_alpha, fc2_alpha), bw
 
 
 @dataclass(frozen=True)
@@ -484,8 +503,13 @@ class MoeEpNvfp4FusedForwardWeights:
             v = getattr(self, name)
             if v.device != self.fc1_weight.device or v.dtype != torch.float32 or (v.numel() != 1 if name == "input_norm" else v.shape != (e,)):
                 raise ValueError(f"invalid checkpoint scale {name}")
-            if not bool((torch.isfinite(v) & (v > 0)).all()):
-                raise ValueError(f"{name} must contain finite positive checkpoint scales")
+        if not torch.cuda.is_current_stream_capturing():
+            combined = torch.cat((self.input_norm.reshape(1), self.fc1_norm_const, self.fc31_alpha, self.fc2_alpha))
+            if not bool((torch.isfinite(combined) & (combined > 0)).all()):
+                for name in ("input_norm", "fc1_norm_const", "fc31_alpha", "fc2_alpha"):
+                    v = getattr(self, name)
+                    if not bool((torch.isfinite(v) & (v > 0)).all()):
+                        raise ValueError(f"{name} must contain finite positive checkpoint scales")
 
     @classmethod
     def from_trtllm(cls, view, input_norm, *, input_channel_scale):

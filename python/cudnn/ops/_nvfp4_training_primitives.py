@@ -143,3 +143,49 @@ def scale_index_f8_128x4(row: Int64, group: Int64, groups_per_row_padded: Int64)
     """F8_128x4 swizzled byte offset for logical [row, group]."""
     scale_block = (row >> Int64(7)) * (groups_per_row_padded >> Int64(2)) + (group >> Int64(2))
     return scale_block * Int64(512) + (row & Int64(31)) * Int64(16) + ((row & Int64(127)) >> Int64(5)) * Int64(4) + (group & Int64(3))
+
+
+@dsl_user_op
+def atomic_max_u32_addr(addr_i64, val, *, loc=None, ip=None) -> None:
+    """Global-memory relaxed unsigned 32-bit atomic max (exact for non-negative IEEE-754 FP32 bit patterns)."""
+    llvm.inline_asm(
+        None,
+        [Int64(addr_i64).ir_value(loc=loc, ip=ip), Uint32(val).ir_value(loc=loc, ip=ip)],
+        "{ .reg .b32 %old; atom.relaxed.gpu.global.max.u32 %old, [$0], $1; }",
+        "l,r",
+        has_side_effects=True,
+        is_align_stack=False,
+        asm_dialect=0,
+        loc=loc,
+        ip=ip,
+    )
+
+
+@cute.jit
+def swiglu_fwd_scalar(g: Float32, u: Float32, limit: cutlass.Constexpr) -> Float32:
+    """SwiGLU forward: silu(g) * u with optional symmetric clamp."""
+    if cutlass.const_expr(limit is not None):
+        g = cute.math.min(g, Float32(limit))
+        u = cute.math.max(cute.math.min(u, Float32(limit)), Float32(-limit))
+    sig = cute.arch.rcp_approx(Float32(1.0) + cute.math.exp2(g * Float32(-1.4426950408889634), fastmath=True))
+    return (u * g) * sig
+
+
+@cute.jit
+def swiglu_bwd_scalar(g: Float32, u: Float32, da: Float32, limit: cutlass.Constexpr):
+    """SwiGLU backward: returns (dG, dU) with optional symmetric clamp."""
+    gc = g
+    uc = u
+    if cutlass.const_expr(limit is not None):
+        gc = cute.math.min(g, Float32(limit))
+        uc = cute.math.max(cute.math.min(u, Float32(limit)), Float32(-limit))
+    sig = cute.arch.rcp_approx(Float32(1.0) + cute.math.exp2(gc * Float32(-1.4426950408889634), fastmath=True))
+    silu = gc * sig
+    dg = (da * uc) * (sig + silu * (Float32(1.0) - sig))
+    du = da * silu
+    if cutlass.const_expr(limit is not None):
+        if g >= Float32(limit):
+            dg = Float32(0.0)
+        if cute.math.abs(u) >= Float32(limit):
+            du = Float32(0.0)
+    return dg, du

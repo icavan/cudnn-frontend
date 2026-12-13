@@ -150,3 +150,147 @@ def test_rmsnorm_rht_nvfp4_quant():
     ref = _ref_rht16((x.float() * rms) * w.float())
     rel_err = (dq - ref).norm() / ref.norm()
     assert rel_err < 0.14, f"rmsnorm_rht_nvfp4 rel_err={rel_err:.4f}"
+
+
+def test_from_master_2d_fused_forward_bitwise_matches_from_logical():
+    _require_sm100()
+    from cudnn.moe_ep import MoeEpNvfp4ForwardWeights, MoeEpNvfp4FusedForwardWeights
+
+    torch.manual_seed(31)
+    e, h, i = 4, 256, 128
+    w1 = torch.randn((e, 2 * i, h), dtype=torch.bfloat16, device="cuda")
+    w2 = torch.randn((e, h, i), dtype=torch.bfloat16, device="cuda")
+
+    fw_log, bw_log = MoeEpNvfp4ForwardWeights.from_master_2d(w1, w2, w1_norm=12.5, w2_norm=8.0, fused_forward=False)
+    ref_fused = MoeEpNvfp4FusedForwardWeights.from_logical(fw_log)
+    dir_fused, bw_dir = MoeEpNvfp4ForwardWeights.from_master_2d(w1, w2, w1_norm=12.5, w2_norm=8.0, fused_forward=True)
+
+    assert torch.equal(dir_fused.fc1_weight.view(torch.uint8), ref_fused.fc1_weight.view(torch.uint8))
+    assert torch.equal(dir_fused.fc1_weight_sf.view(torch.uint8), ref_fused.fc1_weight_sf.view(torch.uint8))
+    assert torch.equal(dir_fused.fc2_weight.view(torch.uint8), ref_fused.fc2_weight.view(torch.uint8))
+    assert torch.equal(dir_fused.fc2_weight_sf.view(torch.uint8), ref_fused.fc2_weight_sf.view(torch.uint8))
+    assert torch.equal(bw_dir.w1_transpose.data, bw_log.w1_transpose.data)
+    assert torch.equal(bw_dir.w1_transpose.scale.view(torch.uint8), bw_log.w1_transpose.scale.view(torch.uint8))
+    assert torch.equal(bw_dir.w2_transpose.data, bw_log.w2_transpose.data)
+    assert torch.equal(bw_dir.w2_transpose.scale.view(torch.uint8), bw_log.w2_transpose.scale.view(torch.uint8))
+    torch.testing.assert_close(dir_fused.fc31_alpha, ref_fused.fc31_alpha)
+    torch.testing.assert_close(dir_fused.fc2_alpha, ref_fused.fc2_alpha)
+
+
+@pytest.mark.parametrize("gate_up_interleave", [False, True])
+def test_nvfp4_adamw_step_matches_torch_and_weight_2d(gate_up_interleave):
+    _require_sm100()
+    torch.manual_seed(53)
+    e, n, k = 4, 256, 256
+    w0 = torch.randn((e, n, k), dtype=torch.float32, device="cuda") * 0.5
+    g = torch.randn((e, n, k), dtype=torch.float32, device="cuda") * 0.1
+    m0 = torch.randn((e, n, k), dtype=torch.float32, device="cuda") * 0.05
+    v0 = torch.rand((e, n, k), dtype=torch.float32, device="cuda") * 0.01 + 1e-4
+
+    # Reference PyTorch AdamW math (step=3)
+    lr, beta1, beta2, eps, wd, step = 1e-3, 0.9, 0.999, 1e-8, 0.01, 3
+    m_ref = beta1 * m0 + (1.0 - beta1) * g
+    v_ref = beta2 * v0 + (1.0 - beta2) * (g * g)
+    w_ref = w0 * (1.0 - lr * wd) - (lr / (1.0 - beta1**step)) * (m_ref / ((v_ref / (1.0 - beta2**step)).sqrt() + eps))
+
+    w = w0.clone()
+    m = m0.clone()
+    v = v0.clone()
+    enc = torch.tensor([100.0], dtype=torch.float32, device="cuda")
+    res = cudnn.ops.nvfp4_adamw_step(
+        w,
+        g,
+        m,
+        v,
+        enc,
+        lr=lr,
+        beta1=beta1,
+        beta2=beta2,
+        eps=eps,
+        weight_decay=wd,
+        step=step,
+        return_transpose=True,
+        swizzle_scales=True,
+        swizzle_transpose_scales=False,
+        gate_up_interleave=gate_up_interleave,
+        collect_amax=True,
+    )
+    torch.testing.assert_close(w, w_ref, rtol=1e-5, atol=1e-6)
+    torch.testing.assert_close(m, m_ref, rtol=1e-5, atol=1e-6)
+    torch.testing.assert_close(v, v_ref, rtol=1e-5, atol=1e-6)
+    torch.testing.assert_close(res["next_amax"], w.abs().amax().reshape(1), rtol=0.0, atol=0.0)
+
+    # Quantized W & W^T must match standalone nvfp4_quantize_weight_2d on updated w BITWISE!
+    ref_q = cudnn.ops.nvfp4_quantize_weight_2d(
+        w, enc, return_transpose=True, swizzle_scales=True, swizzle_transpose_scales=False, gate_up_interleave=gate_up_interleave
+    )
+    assert torch.equal(res["packed_tensor"].view(torch.uint8), ref_q["packed_tensor"].view(torch.uint8))
+    assert torch.equal(res["scale_tensor"].view(torch.uint8), ref_q["scale_tensor"].view(torch.uint8))
+    assert torch.equal(res["transposed_packed_tensor"].view(torch.uint8), ref_q["transposed_packed_tensor"].view(torch.uint8))
+    assert torch.equal(res["transposed_scale_tensor"].view(torch.uint8), ref_q["transposed_scale_tensor"].view(torch.uint8))
+
+
+def test_rmsnorm_dual_residual_and_rstd():
+    _require_sm100()
+    torch.manual_seed(61)
+    x = torch.randn((192, 512), dtype=torch.bfloat16, device="cuda") * 2.0
+    res_in = torch.randn((192, 512), dtype=torch.bfloat16, device="cuda") * 0.5
+    w = torch.randn((512,), dtype=torch.bfloat16, device="cuda")
+    eps = 1e-5
+
+    out = cudnn.ops.rmsnorm_rht_nvfp4_quant(
+        x,
+        w,
+        eps=eps,
+        rht_row=False,
+        rht_col=True,
+        return_colwise=True,
+        return_rstd=True,
+        residual=res_in,
+        swizzle_scales=True,
+    )
+    x_plus = (x.float() + res_in.float()).to(torch.bfloat16)
+    torch.testing.assert_close(out["residual_output"], x_plus, rtol=1e-2, atol=1e-2)
+    rstd_ref = torch.rsqrt(x_plus.float().pow(2).mean(dim=-1) + eps)
+    torch.testing.assert_close(out["rstd"], rstd_ref, rtol=1e-4, atol=1e-4)
+
+    y_ref = (x_plus.float() * rstd_ref.unsqueeze(-1)) * w.float()
+    dq_row = _dequant_nvfp4(out["packed_tensor"], out["scale_tensor"], out["decode_scale"], swizzled=True)
+    dq_col = _dequant_nvfp4(out["colwise_packed_tensor"], out["colwise_scale_tensor"], out["decode_scale"], swizzled=True)
+    assert (dq_row - y_ref).norm() / y_ref.norm() < 0.14
+    col_ref = _ref_rht16(y_ref.T.contiguous())
+    assert (dq_col - col_ref).norm() / col_ref.norm() < 0.14
+
+
+def test_swiglu_fwd_and_bwd_nvfp4_quant():
+    _require_sm100()
+    torch.manual_seed(73)
+    m, inner = 192, 256
+    gu = torch.randn((m, 2 * inner), dtype=torch.bfloat16, device="cuda") * 1.5
+    da = torch.randn((m, inner), dtype=torch.bfloat16, device="cuda")
+
+    # Forward SwiGLU -> dual NVFP4
+    fwd = cudnn.ops.swiglu_nvfp4_quant(gu, clamp_limit=7.0, rht_row=False, rht_col=True, return_colwise=True, swizzle_scales=True)
+    g = gu[:, :inner].float().clamp(max=7.0)
+    u = gu[:, inner:].float().clamp(-7.0, 7.0)
+    act_ref = torch.nn.functional.silu(g) * u
+    dq_row = _dequant_nvfp4(fwd["packed_tensor"], fwd["scale_tensor"], fwd["decode_scale"], swizzled=True)
+    dq_col = _dequant_nvfp4(fwd["colwise_packed_tensor"], fwd["colwise_scale_tensor"], fwd["decode_scale"], swizzled=True)
+    assert (dq_row - act_ref).norm() / act_ref.norm() < 0.14
+    col_ref = _ref_rht16(act_ref.T.contiguous())
+    assert (dq_col - col_ref).norm() / col_ref.norm() < 0.14
+
+    # Backward SwiGLU -> dual NVFP4 with SR + RHT on colwise
+    bwd = cudnn.ops.swiglu_bwd_nvfp4_quant(
+        gu, da, clamp_limit=7.0, stochastic_rounding=False, rht_row=False, rht_col=True, return_colwise=True, swizzle_scales=True
+    )
+    gu_req = gu.float().detach().requires_grad_(True)
+    g_r = gu_req[:, :inner].clamp(max=7.0)
+    u_r = gu_req[:, inner:].clamp(-7.0, 7.0)
+    (torch.nn.functional.silu(g_r) * u_r * da.float()).sum().backward()
+    dgu_ref = gu_req.grad
+    dq_bwd_row = _dequant_nvfp4(bwd["packed_tensor"], bwd["scale_tensor"], bwd["decode_scale"], swizzled=True)
+    dq_bwd_col = _dequant_nvfp4(bwd["colwise_packed_tensor"], bwd["colwise_scale_tensor"], bwd["decode_scale"], swizzled=True)
+    assert (dq_bwd_row - dgu_ref).norm() / dgu_ref.norm() < 0.14
+    col_bwd_ref = _ref_rht16(dgu_ref.T.contiguous())
+    assert (dq_bwd_col - col_bwd_ref).norm() / col_bwd_ref.norm() < 0.14

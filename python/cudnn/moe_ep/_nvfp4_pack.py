@@ -197,11 +197,12 @@ def _gate_values(g, u, limit: cutlass.Constexpr):
 
 
 @cute.jit
-def _swiglu_grad(g, u, grad, prob, total, limit: cutlass.Constexpr):
+def _swiglu_grad_and_act(g, u, grad, prob, total, limit: cutlass.Constexpr):
     gc, uc, sigmoid = _gate_values(g, u, limit)
     silu = gc * sigmoid
+    act = (uc * gc) * sigmoid
     ds = grad * prob
-    total += grad * ((uc * gc) * sigmoid)
+    total += grad * act
     dg = (ds * uc) * (sigmoid + silu * (1.0 - sigmoid))
     du = ds * silu
     if cutlass.const_expr(limit is not None):
@@ -209,6 +210,12 @@ def _swiglu_grad(g, u, grad, prob, total, limit: cutlass.Constexpr):
             dg = cutlass.Float32(0.0)
         if cute.math.abs(u) >= limit:
             du = cutlass.Float32(0.0)
+    return dg, du, act * prob, total
+
+
+@cute.jit
+def _swiglu_grad(g, u, grad, prob, total, limit: cutlass.Constexpr):
+    dg, du, _, total = _swiglu_grad_and_act(g, u, grad, prob, total, limit)
     return dg, du, total
 
 
@@ -378,6 +385,7 @@ class DualPack:
         rht_wgrad: bool = False,
         rht_sign_mask: int = DEFAULT_RHT_SIGN_MASK,
         local_pre: bool = False,
+        fused_grouped_a: bool = False,
     ):
         self.masked = masked
         self.persistent = persistent
@@ -385,7 +393,9 @@ class DualPack:
         self.rht_wgrad = rht_wgrad
         self.rht_sign_mask = rht_sign_mask
         self.local_pre = local_pre
+        self.fused_grouped_a = bool(fused_grouped_a and local_pre)
         self.width, self.rows = width, rows
+        self.padded_inner = ((width // 2) + 127) // 128 * 128
         self.data_field = bindings.names.index(data_name)
         self.scale_field = bindings.names.index(sf_name)
         self.dtype = cutlass.BFloat16 if dtype == torch.bfloat16 else cutlass.Float32
@@ -395,8 +405,8 @@ class DualPack:
         allocate_scales = torch.zeros if width % 64 else torch.empty
         self.sf = allocate_scales((1, rows // 128, blocks, 32, 4, 4), dtype=torch.float8_e4m3fn, device=device)
 
-        def flat(dt, size):
-            return make_fake_compact_tensor(dt, (size,), stride_order=(0,), assumed_align=16)
+        def flat(dt, size, align=16):
+            return make_fake_compact_tensor(dt, (size,), stride_order=(0,), assumed_align=align)
 
         rng_fake = make_fake_compact_tensor(cutlass.Int32, (2,), stride_order=(0,), assumed_align=4) if self.sr else None
         elements = rows * width
@@ -419,6 +429,15 @@ class DualPack:
                 flat(cutlass.Float32, rows * self.chunks),
                 flat(cutlass.Float32, rows),
                 rng_fake,
+                flat(cutlass.Int64, rows // 256, align=8) if self.local_pre else None,
+                flat(cutlass.Float32, cute.sym_int(), align=4) if self.local_pre else None,
+                flat(cutlass.Float32, 1, align=4) if self.local_pre else None,
+                flat(cutlass.Int64, cute.sym_int(), align=16) if self.local_pre else None,
+                flat(cutlass.Uint8, cute.sym_int(), align=16) if self.local_pre else None,
+                cutlass.Int32(0),
+                flat(cutlass.Int64, cute.sym_int(), align=16) if self.fused_grouped_a else None,
+                flat(cutlass.Uint8, cute.sym_int(), align=16) if self.fused_grouped_a else None,
+                flat(cutlass.Int32, cute.sym_int(), align=4) if self.fused_grouped_a else None,
                 make_fake_stream(use_tvm_ffi_env_stream=False),
                 options="--enable-tvm-ffi",
             )
@@ -444,7 +463,30 @@ class DualPack:
         )
 
     @cute.kernel
-    def swiglu_pack(self, pre, da, prob, divisor, norm, feature, fs, table, base, offset, partials, rng_state):
+    def swiglu_pack(
+        self,
+        pre,
+        da,
+        prob,
+        divisor,
+        norm,
+        feature,
+        fs,
+        table,
+        base,
+        offset,
+        partials,
+        rng_state,
+        recomp_experts,
+        recomp_alpha,
+        a_norm,
+        fc2_a,
+        fc2_sfa,
+        interleaved_pre: cutlass.Int32,
+        grouped_b_data,
+        grouped_b_sf,
+        group_ends,
+    ):
         rb, chunk, _ = cute.arch.block_idx()
         tid = cute.arch.thread_idx()[0]
         warp = tid // 32
@@ -467,21 +509,40 @@ class DualPack:
             norm_val = norm[0]
             p_row = prob[row]
             total = cutlass.Float32(0)
+            if cutlass.const_expr(self.local_pre):
+                a_scale = recomp_alpha[recomp_experts[rb // 16].to(cutlass.Int32)]
+                av0 = cute.make_rmem_tensor((4,), cutlass.Float32)
+                av1 = cute.make_rmem_tensor((4,), cutlass.Float32)
             for part in cutlass.range_constexpr(2):
                 col = chunk * 256 + part * 128 + lane * 4
                 gv = cute.make_rmem_tensor((4,), cutlass.Float32)
                 uv = cute.make_rmem_tensor((4,), cutlass.Float32)
                 dv = cute.make_rmem_tensor((4,), cutlass.Float32)
-                cute.autovec_copy(cute.make_tensor((pre_ptr + col).align(16), cute.make_layout(4)), gv)
-                cute.autovec_copy(cute.make_tensor((pre_ptr + inner + col).align(16), cute.make_layout(4)), uv)
+                g_col = col
+                u_col = inner + col
+                if cutlass.const_expr(self.local_pre):
+                    if interleaved_pre != 0:
+                        g_col = (col // 16) * 32 + (col % 16)
+                        u_col = g_col + 16
+                cute.autovec_copy(cute.make_tensor((pre_ptr + g_col).align(16), cute.make_layout(4)), gv)
+                cute.autovec_copy(cute.make_tensor((pre_ptr + u_col).align(16), cute.make_layout(4)), uv)
                 cute.autovec_copy(cute.make_tensor((da.iterator + row * inner + col).align(16), cute.make_layout(4)), dv)
                 dgv = cute.make_rmem_tensor((4,), cutlass.Float32)
                 duv = cute.make_rmem_tensor((4,), cutlass.Float32)
                 for j in cutlass.range_constexpr(4):
+                    g_val = gv[j] * a_scale if cutlass.const_expr(self.local_pre) else gv[j]
+                    u_val = uv[j] * a_scale if cutlass.const_expr(self.local_pre) else uv[j]
                     grad = dv[j]
                     if div_val != 1.0:
                         grad = div_rn_f32(grad, div_val)
-                    dgv[j], duv[j], total = _swiglu_grad(gv[j], uv[j], grad, p_row, total, self.limit)
+                    if cutlass.const_expr(self.local_pre):
+                        dgv[j], duv[j], act_p, total = _swiglu_grad_and_act(g_val, u_val, grad, p_row, total, self.limit)
+                        if cutlass.const_expr(part == 0):
+                            av0[j] = act_p
+                        else:
+                            av1[j] = act_p
+                    else:
+                        dgv[j], duv[j], total = _swiglu_grad(g_val, u_val, grad, p_row, total, self.limit)
                 at = warp * pitch + part * 128 + lane * 4
                 cute.autovec_copy(dgv, cute.make_tensor((sm.iterator + at).align(16), cute.make_layout(4)))
                 cute.autovec_copy(duv, cute.make_tensor((sm.iterator + 16 * pitch + at).align(16), cute.make_layout(4)))
@@ -533,6 +594,39 @@ class DualPack:
             scales = cute.make_ptr(cutlass.Uint8, table[self.scale_field], cute.AddressSpace.gmem)
             cute.arch.store(data + at, packed)
             cute.arch.store(scales + at, scale.bitcast(cutlass.Uint8))
+
+            # Fused recompute_fc1: reuse SMEM to emit token-axis fc2_a/fc2_sfa (and grouped[1].b directly)
+            # without writing scaled preactivations back to GMEM or launching RecomputePreScaleAndPackA.
+            if cutlass.const_expr(self.local_pre):
+                cute.arch.sync_threads()
+                at0 = warp * pitch + lane * 4
+                cute.autovec_copy(av0, cute.make_tensor((sm.iterator + at0).align(16), cute.make_layout(4)))
+                cute.autovec_copy(av1, cute.make_tensor((sm.iterator + at0 + 128).align(16), cute.make_layout(4)))
+                cute.arch.sync_threads()
+                if tid < 256:
+                    ch = chunk * 256 + tid
+                    avals = cute.make_rmem_tensor((16,), cutlass.Float32)
+                    for j in cutlass.range_constexpr(16):
+                        avals[j] = sm[j * pitch + tid]
+                    a_packed, a_scale_e4m3 = _encode_block(avals, a_norm[0], rht=self.rht_wgrad, rht_sign_mask=self.rht_sign_mask)
+                    a_scale_u8 = a_scale_e4m3.bitcast(cutlass.Uint8)
+                    g_tile = tile_base + rb // 16
+                    at_a = (g_tile * inner + ch) * 16 + rb % 16
+                    fc2_a[at_a] = a_packed
+                    fc2_sfa[at_a] = a_scale_u8
+                    if cutlass.const_expr(self.fused_grouped_a):
+                        e_a = recomp_experts[rb // 16].to(cutlass.Int32)
+                        start_a = cutlass.Int32(0)
+                        if e_a > 0:
+                            start_a = group_ends[e_a - 1] // 256
+                        blocks_a = group_ends[e_a] // 256 - start_a
+                        col_g = (g_tile.to(cutlass.Int32) - start_a) * 16 + (rb % 16)
+                        dst_a = cutlass.Int64(start_a) * inner * 16 + cutlass.Int64(ch) * blocks_a * 16 + col_g
+                        grouped_b_data[dst_a] = a_packed
+                        sf_atom = cutlass.Int64(ch // 128) * blocks_a * 4 + col_g // 4
+                        swz_a = (ch % 32) * 16 + (ch % 128 // 32) * 4 + col_g % 4
+                        sf_idx_a = cutlass.Int64(start_a) * self.padded_inner * 16 + sf_atom * 512 + swz_a
+                        grouped_b_sf[sf_idx_a] = a_scale_u8
         elif lane == 0:
             partials[(rb * 16 + warp) * self.chunks + chunk] = 0.0
 
@@ -564,14 +658,64 @@ class DualPack:
         partials: cute.Tensor,
         dp: cute.Tensor,
         rng_state,
+        recomp_experts,
+        recomp_alpha,
+        a_norm,
+        fc2_a,
+        fc2_sfa,
+        interleaved_pre: cutlass.Int32,
+        grouped_b_data,
+        grouped_b_sf,
+        group_ends,
         stream: cuda.CUstream,
     ):
-        self.swiglu_pack(pre, da, prob, divisor, norm, feature, fs, table, base, offset, partials, rng_state).launch(
-            grid=(self.rows // 16, self.chunks, 1), block=(512, 1, 1), stream=stream
-        )
+        self.swiglu_pack(
+            pre,
+            da,
+            prob,
+            divisor,
+            norm,
+            feature,
+            fs,
+            table,
+            base,
+            offset,
+            partials,
+            rng_state,
+            recomp_experts,
+            recomp_alpha,
+            a_norm,
+            fc2_a,
+            fc2_sfa,
+            interleaved_pre,
+            grouped_b_data,
+            grouped_b_sf,
+            group_ends,
+        ).launch(grid=(self.rows // 16, self.chunks, 1), block=(512, 1, 1), stream=stream)
         self.finish_dp(partials, dp).launch(grid=(self.rows // 128, 1, 1), block=(128, 1, 1), stream=stream)
 
-    def run_swiglu(self, pre, da, prob, divisor, norm, table, base, offset, dp, rng_state=None):
+    def run_swiglu(
+        self,
+        pre,
+        da,
+        prob,
+        divisor,
+        norm,
+        table,
+        base,
+        offset,
+        dp,
+        rng_state=None,
+        *,
+        recomp_experts=None,
+        recomp_alpha=None,
+        a_norm=None,
+        fc2_a=None,
+        fc2_sfa=None,
+        interleaved_pre: bool = False,
+        grouped_b=None,
+        group_ends=None,
+    ):
         self.fn(
             pre.view(-1) if self.local_pre else pre,
             da.view(-1),
@@ -586,6 +730,15 @@ class DualPack:
             self.partials.view(-1),
             dp,
             rng_state if self.sr else None,
+            recomp_experts if self.local_pre else None,
+            recomp_alpha if self.local_pre else None,
+            a_norm.view(1) if self.local_pre else None,
+            fc2_a.view(torch.int64).view(-1) if self.local_pre else None,
+            fc2_sfa.view(torch.uint8).view(-1) if self.local_pre else None,
+            1 if (self.local_pre and interleaved_pre) else 0,
+            grouped_b.data.view(torch.int64).view(-1) if self.fused_grouped_a else None,
+            grouped_b.sf.view(torch.uint8).view(-1) if self.fused_grouped_a else None,
+            group_ends if self.fused_grouped_a else None,
             cuda.CUstream(torch.cuda.current_stream().cuda_stream),
         )
 

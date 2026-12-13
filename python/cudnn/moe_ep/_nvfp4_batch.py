@@ -26,6 +26,7 @@ class WindowDgrad:
         peer_store=None,
         persistent=False,
         local_pre=False,
+        fused_grouped_a=False,
     ):
         rows = tiles * 256
         gemm = state.gemms[256, n, k]
@@ -54,6 +55,7 @@ class WindowDgrad:
             rht_wgrad=state.path.rht_wgrad,
             rht_sign_mask=state.path.rht_sign_mask,
             local_pre=local_pre,
+            fused_grouped_a=fused_grouped_a,
         )
 
     def run(self, x, norm, bank, experts, table, base, offset, mma_ready=None, dest=None, rng_state=None):
@@ -101,6 +103,7 @@ class BackwardWindow:
             activation=activation,
             peer_store=peer_store,
             local_pre=self.recompute_fc1,
+            fused_grouped_a=state.fused_recomp_grouped,
         )
         self.activation = None
         if activation is None:
@@ -113,18 +116,20 @@ class BackwardWindow:
                 fields=0 if self.recompute_fc1 else state.read_window.count,
             )
         self.recomp_gather = None
+        self.recomp_pack_a = None
         if self.recompute_fc1:
             self.recomp_gather = GatherSwizzleX(h, rows, device, indirect_k=state.k if state.compact_fc1_a else 0)
             self.recomp_gemm = state.gemms[256, 2 * i, h]
             self.recomp_direct = self.recomp_gemm.compile_dgrad(state.topology.experts_per_rank, 2 * i, h, tiles, live=state.bounded_groups)
             self.recomp_pre = torch.empty((1, rows, 2 * i), dtype=torch.float32, device=device).permute(1, 2, 0)
-            self.recomp_pack_a = RecomputePreScaleAndPackA(
-                i,
-                rows,
-                state.path.gate_up_clamp,
-                rht_wgrad=state.path.rht_wgrad,
-                rht_sign_mask=state.path.rht_sign_mask,
-            )
+            if self.activation is not None:
+                self.recomp_pack_a = RecomputePreScaleAndPackA(
+                    i,
+                    rows,
+                    state.path.gate_up_clamp,
+                    rht_wgrad=state.path.rht_wgrad,
+                    rht_sign_mask=state.path.rht_sign_mask,
+                )
         self.packed = None
         if peers is None:
             self.dy = [torch.empty((rows, h), dtype=torch.bfloat16, device=device) for _ in range(2)]
@@ -146,7 +151,22 @@ class BackwardWindow:
         self.sent = [torch.cuda.Event() for _ in self.p]
         self.dx = [self.fc1.out, self.fc1.out if direct_return else torch.empty_like(self.fc1.out)]
 
-    def run(self, state, record, divisors, banks, overlap, experts, width, *, full_record=None, full_out=None, fc1_fwd_bank=None):
+    def run(
+        self,
+        state,
+        record,
+        divisors,
+        banks,
+        overlap,
+        experts,
+        width,
+        *,
+        full_record=None,
+        full_out=None,
+        fc1_fwd_bank=None,
+        fc1_fwd_sf=None,
+        fc1_interleaved=False,
+    ):
         # Separate pairs of receive and return buffers allow both transfers
         # to run alongside dgrad. Join the writer before reusing a window.
         main = torch.cuda.current_stream()
@@ -226,7 +246,7 @@ class BackwardWindow:
                     mma_operand(rx),
                     fc1_fwd_bank,
                     rxsf,
-                    self.recomp_gemm.expert_sf,
+                    fc1_fwd_sf,
                     self.recomp_pre,
                     self.recomp_gemm.amax,
                     cuda.CUstream(main.cuda_stream),
@@ -234,17 +254,20 @@ class BackwardWindow:
                     *route,
                 )
                 pre_2d = self.recomp_pre.squeeze(-1)
-                self.recomp_pack_a.run(
-                    pre_2d,
-                    self.p[buffer],
-                    e,
-                    state.recomp_alpha,
-                    norm[path.a_wgrad_norm],
-                    full_out.fc2_a,
-                    full_out.fc2_sfa,
-                    base if state.bounded_groups else state.recomp_bounds,
-                    offset,
-                )
+                if self.activation is not None:
+                    if fc1_interleaved:
+                        pre_2d = pre_2d.reshape(rows, (2 * state.i) // 32, 2, 16).transpose(1, 2).reshape(rows, 2 * state.i).contiguous()
+                    self.recomp_pack_a.run(
+                        pre_2d,
+                        self.p[buffer],
+                        e,
+                        state.recomp_alpha,
+                        norm[path.a_wgrad_norm],
+                        full_out.fc2_a,
+                        full_out.fc2_sfa,
+                        base if state.bounded_groups else state.recomp_bounds,
+                        offset,
+                    )
                 pre_source = pre_2d
 
             if self.activation is None:
@@ -259,6 +282,14 @@ class BackwardWindow:
                     offset,
                     self.dp[buffer],
                     rng_state=rng_state,
+                    recomp_experts=e if self.recompute_fc1 else None,
+                    recomp_alpha=state.recomp_alpha if self.recompute_fc1 else None,
+                    a_norm=norm[path.a_wgrad_norm] if self.recompute_fc1 else None,
+                    fc2_a=full_out.fc2_a if self.recompute_fc1 else None,
+                    fc2_sfa=full_out.fc2_sfa if self.recompute_fc1 else None,
+                    interleaved_pre=fc1_interleaved,
+                    grouped_b=state.grouped[1].b if state.fused_recomp_grouped else None,
+                    group_ends=state.group_ends if state.fused_recomp_grouped else None,
                 )
                 if self.notify is not None:
                     slots = record.route_slots[group * rows : (group + 1) * rows]

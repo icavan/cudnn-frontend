@@ -27,6 +27,9 @@ _LAZY_EXPORTS = {
     "nvfp4_quantize": (".nvfp4", "nvfp4_quantize"),
     "nvfp4_quantize_weight_2d": (".nvfp4", "nvfp4_quantize_weight_2d"),
     "rmsnorm_rht_nvfp4_quant": (".nvfp4", "rmsnorm_rht_nvfp4_quant"),
+    "nvfp4_adamw_step": (".nvfp4", "nvfp4_adamw_step"),
+    "swiglu_nvfp4_quant": (".nvfp4", "swiglu_nvfp4_quant"),
+    "swiglu_bwd_nvfp4_quant": (".nvfp4", "swiglu_bwd_nvfp4_quant"),
 }
 
 __all__ = list(_LAZY_EXPORTS)
