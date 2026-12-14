@@ -1,0 +1,29 @@
+python/cudnn/linear_attention/hopper/kernel/kda_prefill_sm90.py
+  s_093bb267b933a2::t_4f7d7b151f9b5e 131-135,208-212,817-821,840,855-856,858-862,878-882,897-901,1153-1160,1209-1211,1215-1218,1220
+test/python/linear_attention/hopper/test_kda_sm90_compile_cache.py
+  s_093bb267b933a2::t_1b2f4150f9ca73 1-11,13,15,17-31,38-40,44-61
+  s_093bb267b933a2::t_9067c39b2cdfdf 12,14,16,62-75
+  s_093bb267b933a2::t_1488ccd20db847 32-37,41-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8d53b998c66d2541898007fd4aeb9428211b8173",
+  "prompts": {},
+  "sessions": {
+    "s_093bb267b933a2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25462-dce1-7df0-b61c-7cc138866f58",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_1488ccd20db847": 5,
+    "t_1b2f4150f9ca73": 5,
+    "t_4f7d7b151f9b5e": 5,
+    "t_9067c39b2cdfdf": 6
+  }
+}

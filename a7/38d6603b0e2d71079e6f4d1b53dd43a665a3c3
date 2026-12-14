@@ -1,0 +1,34 @@
+python/cudnn/linear_attention/ops/kda.py
+  s_805249f1d743a6::t_ce488b71f24506 1692
+docs/operations/linear_attention/kda_cp.md
+  s_805249f1d743a6::t_21c42816bff050 17
+python/cudnn/AGENTS.md
+  s_805249f1d743a6::t_21c42816bff050 24
+test/python/linear_attention/frost/test_kda_execution.py
+  s_805249f1d743a6::t_ce488b71f24506 94-96
+  s_805249f1d743a6::t_49a7b754f7765f 108-109,112-115
+  s_805249f1d743a6::t_90cb7e5cf1ebfd 7,79-93,97-107,110-111,116-120
+  s_805249f1d743a6::t_d5f6b8b808464e 121-122
+python/cudnn/linear_attention/graph_analyzer.py
+  s_805249f1d743a6::t_21c42816bff050 435-437
+  s_805249f1d743a6::t_49a7b754f7765f 428-431
+python/cudnn/linear_attention/kimi_cp.py
+  s_805249f1d743a6::t_ce488b71f24506 179-181
+  s_805249f1d743a6::t_b3f3395eed0427 182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a738d6603b0e2d71079e6f4d1b53dd43a665a3c3",
+  "prompts": {},
+  "sessions": {
+    "s_805249f1d743a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23cce-8374-7300-be06-9c36a7ee31a9",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+python/cudnn/linear_attention/frost/kernel/kda_bprop_f16.py
+  h_4fcb07cc3ccaae 177,261,263-265,1342-1351,1361-1362,1604,1763-1765,2622,2663-2692,3516-3517,3530,3553-3554,3561,4035,4185-4187,4533,4567,4661-4662
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ec2e8e05415562a7fd9f460bb14b5bbd5ada7768",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

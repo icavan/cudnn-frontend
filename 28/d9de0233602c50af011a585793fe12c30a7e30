@@ -1,0 +1,34 @@
+benchmark/linear_attention/test_kimi_cp_transition.py
+  s_e0a3f9075ba889::t_9a04d5aed071e5 85-98
+  s_e0a3f9075ba889::t_5fbb236c09bebe 41,47-49
+  s_e0a3f9075ba889::t_0efdfe264e707e 9,38-40,42-46,50-79,81-84
+  s_e0a3f9075ba889::t_9e338c7e94204c 80
+  s_e0a3f9075ba889::t_2634aa1af6b3d0 1-8,10-37
+benchmark/linear_attention/README.md
+  s_e0a3f9075ba889::t_5fbb236c09bebe 189-230
+benchmark/linear_attention/benchmark_kimi_cp_transition.py
+  s_e0a3f9075ba889::t_4b04343919b309 1-2,4-84,92-113,116-144,146-148,156-169,171-182,188-197,199-209
+  s_e0a3f9075ba889::t_92e910d1317c70 114-115,145
+  s_e0a3f9075ba889::t_25cd5a3f6c5c2f 183-187,198
+  s_e0a3f9075ba889::t_2634aa1af6b3d0 3,85-91,149-155,170
+benchmark/linear_attention/kimi_cp_transition.py
+  s_e0a3f9075ba889::t_7ba5402e267d3c 1-29,34-44,50-115,125-144,146-182
+  s_e0a3f9075ba889::t_2634aa1af6b3d0 30-33,145
+  s_e0a3f9075ba889::t_4b04343919b309 45-49,116-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "28d9de0233602c50af011a585793fe12c30a7e30",
+  "prompts": {},
+  "sessions": {
+    "s_e0a3f9075ba889": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a236b9-148f-7ca3-a936-ad88cb0fcf08",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

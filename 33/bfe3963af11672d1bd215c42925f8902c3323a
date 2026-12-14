@@ -1,0 +1,39 @@
+docs/operations/determinism.md
+  s_093bb267b933a2::t_eeaef259e1468b 567-568
+python/cudnn/_pygraph.py
+  s_093bb267b933a2::t_eeaef259e1468b 4377
+test/python/linear_attention/jax/test_kda_jax.py
+  s_093bb267b933a2::t_05a38c81306a09 573,581
+docs/operations/linear_attention/linear_attention_jax.md
+  s_093bb267b933a2::t_05a38c81306a09 50
+test/python/linear_attention/frost/test_kda_decay_probe.py
+  s_093bb267b933a2::t_698cd76865d4b8 94-101,120-149
+python/cudnn/linear_attention/frost/kda_engine.py
+  s_093bb267b933a2::t_eeaef259e1468b 6,332-333
+python/cudnn/linear_attention/ops/kda.py
+  s_093bb267b933a2::t_eeaef259e1468b 279,335,395,537,571,645,674,703,734,766,833,859,1324,1437,1478,1533,1712,1742
+  s_093bb267b933a2::t_05a38c81306a09 1661-1662
+python/cudnn/linear_attention/jax_api.py
+  s_093bb267b933a2::t_eeaef259e1468b 54,451,499,513,544,550,565
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "33bfe3963af11672d1bd215c42925f8902c3323a",
+  "prompts": {},
+  "sessions": {
+    "s_093bb267b933a2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25462-dce1-7df0-b61c-7cc138866f58",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_05a38c81306a09": 30,
+    "t_698cd76865d4b8": 30,
+    "t_eeaef259e1468b": 30
+  }
+}

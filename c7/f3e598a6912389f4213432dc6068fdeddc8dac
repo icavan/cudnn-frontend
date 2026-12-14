@@ -1,0 +1,22 @@
+python/cudnn/ops/__init__.py
+  h_4fcb07cc3ccaae 27-29
+python/cudnn/ops/_nvfp4_training_kernels.py
+  h_4fcb07cc3ccaae 1-703
+python/cudnn/ops/_nvfp4_training_primitives.py
+  h_4fcb07cc3ccaae 1-150
+python/cudnn/ops/nvfp4.py
+  h_4fcb07cc3ccaae 408-721,727-729
+test/python/moe_ep/test_nvfp4_quantize_ops.py
+  h_4fcb07cc3ccaae 1-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c7f3e598a6912389f4213432dc6068fdeddc8dac",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

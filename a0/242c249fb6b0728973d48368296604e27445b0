@@ -1,0 +1,14 @@
+python/cudnn/flex_attention/kernels/sm100/bwd/backward.py
+  h_4fcb07cc3ccaae 3546-3551
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a0242c249fb6b0728973d48368296604e27445b0",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

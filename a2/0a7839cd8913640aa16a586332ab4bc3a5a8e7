@@ -1,0 +1,28 @@
+test/python/moe_ep/test_nvfp4_trtllm.py
+  s_d533f5ea78f9c4::t_fa27b17bd241f6 22,62-68,202
+test/AGENTS.md
+  s_d533f5ea78f9c4::t_fa27b17bd241f6 977,980-981
+  s_d533f5ea78f9c4::t_61bfa5d0547382 978-979
+test/python/moe_ep/test_nvfp4_training.py
+  s_d533f5ea78f9c4::t_fa27b17bd241f6 7,33,35-42,52-53,56-112,357-369,384,391-392,394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a20a7839cd8913640aa16a586332ab4bc3a5a8e7",
+  "prompts": {},
+  "sessions": {
+    "s_d533f5ea78f9c4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f831-c9bc-7370-9772-56a6c47774c5",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_61bfa5d0547382": 70,
+    "t_fa27b17bd241f6": 70
+  }
+}

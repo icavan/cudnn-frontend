@@ -1,0 +1,25 @@
+test/python/sdpa/frost/test_sdpa_fwd_thd_sm90_offsets.py
+  s_7aed628fb58f91::t_959d89059629c7 354-358,362-364,404
+  s_7aed628fb58f91::t_a0dc87a5f0e6ff 209,411-416
+python/cudnn/sdpa/frost/support/sm90.md
+  s_7aed628fb58f91::t_ca866fd76d2e8e 90-92
+  s_7aed628fb58f91::t_959d89059629c7 83-84,93,153-154,219
+test/python/sdpa/frost/test_sdpa_fwd_score_max_sm90.py
+  s_7aed628fb58f91::t_959d89059629c7 83,85,162-164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a49452022d297753bbe70dcd7cdbba5a4f96ba4b",
+  "prompts": {},
+  "sessions": {
+    "s_7aed628fb58f91": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235e7-45df-77e2-b6a6-b4c94c0fe6c1",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

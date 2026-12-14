@@ -1,0 +1,22 @@
+python/cudnn/linear_attention/frost/kda_engine.py
+  h_4fcb07cc3ccaae 1438,1440
+python/cudnn/linear_attention/frost/kernel/kda_chain_backward_f16.py
+  h_4fcb07cc3ccaae 669,991
+python/cudnn/linear_attention/frost/kernel/kda_uncut_backward_f16.py
+  h_4fcb07cc3ccaae 952,1403
+test/python/linear_attention/frost/test_kda_execution.py
+  h_4fcb07cc3ccaae 239-292
+python/cudnn/linear_attention/frost/kernel/kda_bprop_f16.py
+  h_4fcb07cc3ccaae 70-73,177,263,1654-1655,1691-1692,1711-1712,1760-1763,1788-1798,2758,2797,3502-3519,3541-3552,4024-4026,4174,4384-4385,4415
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6d06b2e667b7f34035671aae91f8fecfaa2564ca",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

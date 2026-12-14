@@ -1,0 +1,14 @@
+python/cudnn/moe_ep/_nvfp4_fused.py
+  h_4fcb07cc3ccaae 23,125-129,140-147,154-156,161-196,198,202-267,270-271,274-275
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a2c7a1b4bc6a319a12b96b1e0aa0aba61ce411fa",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

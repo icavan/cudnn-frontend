@@ -1,0 +1,72 @@
+python/cudnn/moe_ep/_math.py
+  s_d533f5ea78f9c4::t_5d981454830901 4,8-28,38
+docs/operations/moe_ep.md
+  s_d533f5ea78f9c4::t_5d981454830901 589-591,674-780,783-791,795-938,941-942,977
+  s_d533f5ea78f9c4::t_caa82951191e4d 781-782,792-794
+test/python/moe_ep/test_nvfp4_training.py
+  s_d533f5ea78f9c4::t_5d981454830901 1-808
+benchmark/bench_nvfp4_moe_ep.py
+  s_d533f5ea78f9c4::t_5d981454830901 1-256
+python/cudnn/moe_ep/_nvfp4_pack.py
+  s_d533f5ea78f9c4::t_5d981454830901 1-655
+test/python/moe_ep/test_nvfp4_trtllm.py
+  s_d533f5ea78f9c4::t_5d981454830901 1-248
+benchmark/bench_deepgemm_bf16_moe_ep.py
+  s_d533f5ea78f9c4::t_686425d42dccad 1-294
+python/cudnn/__init__.py
+  s_d533f5ea78f9c4::t_78bc1165566847 346-347,421-422
+python/cudnn/_cutlass_helpers/named_barrier.py
+  s_d533f5ea78f9c4::t_aa44e080972c9d 1-14
+python/cudnn/gemm/cutedsl/dense/amax/dense_blockscaled_gemm_persistent_amax.py
+  s_d533f5ea78f9c4::t_ed9c0738ba9bd1 3,10,142,169,185,190,338-345,358-362,409,413,585-589,626-630,635-642,852-856,885-888,893,1240-1252,1274,1277,1279-1283,1292-1300,1302-1327,1344-1353
+python/cudnn/gemm/cutedsl/grouped/wgrad/moe_blockscaled_grouped_gemm_wgrad.py
+  s_d533f5ea78f9c4::t_413c0c3cb6a71b 34,848,937-939,1580,1591,1614
+python/cudnn/moe_ep/__init__.py
+  s_d533f5ea78f9c4::t_ba6e3bec70e90e 33-34,66-67
+python/cudnn/moe_ep/_backend.py
+  s_d533f5ea78f9c4::t_05032e7c0877f2 19,47-49
+python/cudnn/moe_ep/_config.py
+  s_d533f5ea78f9c4::t_85acf9e6077d14 16,102-106,109-112,268
+python/cudnn/moe_ep/_nvfp4.py
+  s_d533f5ea78f9c4::t_7fbdcc1c908946 1-192
+python/cudnn/moe_ep/_nvfp4_batch.py
+  s_d533f5ea78f9c4::t_3e5304c46b08f9 1-175
+python/cudnn/moe_ep/_nvfp4_forward.py
+  s_d533f5ea78f9c4::t_4aff5fbc7e5bad 1-256
+python/cudnn/moe_ep/_nvfp4_peer.py
+  s_d533f5ea78f9c4::t_0f2bb3e8cdb797 1-402
+python/cudnn/moe_ep/_nvfp4_schedule.py
+  s_d533f5ea78f9c4::t_709e688ce83796 1-215
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_d533f5ea78f9c4::t_6a4ce06641159f 1-595
+python/cudnn/moe_ep/_nvfp4_wgrad.py
+  s_d533f5ea78f9c4::t_1806b186ff1dd3 1-125
+python/cudnn/moe_ep/_types.py
+  s_d533f5ea78f9c4::t_0213d8aac5e6a2 15,345-445,456-459,474-477,482-488,490,511,535-536
+python/cudnn/moe_ep/_validation.py
+  s_d533f5ea78f9c4::t_0a19259c0aff2e 676-682
+python/cudnn/moe_ep/api.py
+  s_d533f5ea78f9c4::t_67b6eec46663e9 46-47,183-184,1172-1174,1176-1185,1187-1202,1282,1285-1295,1301-1303,1380-1381,1387-1390,1401-1409,1516-1548,1564-1565
+test/AGENTS.md
+  s_d533f5ea78f9c4::t_2c048f97b50270 301-313,954-993
+test/python/moe_ep/nvfp4_distributed_worker.py
+  s_d533f5ea78f9c4::t_bf199bee681421 1-306
+test/python/moe_ep/test_moe_ep_backward.py
+  s_d533f5ea78f9c4::t_5a801203a2ac43 477-480,491-494,717,719
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "3337c8e3255d2f5e688696df54a04c3c318f1753",
+  "prompts": {},
+  "sessions": {
+    "s_d533f5ea78f9c4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f831-c9bc-7370-9772-56a6c47774c5",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

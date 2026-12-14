@@ -1,0 +1,19 @@
+test/python/sdpa/frost/test_sdpa_fwd_thd_sm90_offsets.py
+  s_7aed628fb58f91::t_b7668afa285c06 354-370,385,399,418
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "252b98325c0912797991388746fa19032e351fd0",
+  "prompts": {},
+  "sessions": {
+    "s_7aed628fb58f91": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235e7-45df-77e2-b6a6-b4c94c0fe6c1",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+test/python/determinism_goldens/README.md
+  s_805249f1d743a6::t_0f403a7e21a5b1 2026
+test/python/linear_attention/frost/test_kda_execution.py
+  s_805249f1d743a6::t_adc6759aa03222 102-105,108
+python/cudnn/linear_attention/kimi_cp.py
+  s_805249f1d743a6::t_adc6759aa03222 70,174-177,179-180,204-207,285-286,315,319,335-336
+  s_805249f1d743a6::t_0f403a7e21a5b1 275-276,316-317,320
+python/cudnn/linear_attention/_kimi_cp_pieces.py
+  s_805249f1d743a6::t_adc6759aa03222 152-204
+docs/operations/linear_attention/kda_cp.md
+  s_805249f1d743a6::t_0f403a7e21a5b1 3
+test/python/linear_attention/test_kimi_cp_exchange.py
+  s_805249f1d743a6::t_adc6759aa03222 407,419,459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6edd89f05fd3b24460c7fc2f80a335a1d66bcdfc",
+  "prompts": {},
+  "sessions": {
+    "s_805249f1d743a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23cce-8374-7300-be06-9c36a7ee31a9",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0f403a7e21a5b1": 58,
+    "t_adc6759aa03222": 58
+  }
+}

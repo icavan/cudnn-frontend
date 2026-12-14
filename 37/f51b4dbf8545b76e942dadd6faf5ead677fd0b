@@ -1,0 +1,33 @@
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h16.py
+  s_f2011078dafaf6::t_42fb2bdb8874af 9
+  s_f2011078dafaf6::t_52a656207cc6bc 670,877,879,1198,2235,2335,2350,2354,2358,2362-2363,2370-2383
+  s_f2011078dafaf6::t_c59a90b232fc5e 2384
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h32.py
+  s_f2011078dafaf6::t_609b750969275e 754
+test/python/warm_stress.py
+  s_f2011078dafaf6::t_87783a8eb5742d 572,580,593,639-647,649
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_f2011078dafaf6::t_93a2f1f05b4342 5888-5897,5903,5905-5907
+  s_f2011078dafaf6::t_b33bdc26ae1aa9 5899-5902,5904
+  s_f2011078dafaf6::t_ab80f42a4128aa 5898
+python/cudnn/frost/tile_dsl/_release_zero.py
+  s_f2011078dafaf6::t_460aab0827e5f9 1-72
+python/cudnn/frost/tile_dsl/consume.py
+  s_f2011078dafaf6::t_460aab0827e5f9 70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "37f51b4dbf8545b76e942dadd6faf5ead677fd0b",
+  "prompts": {},
+  "sessions": {
+    "s_f2011078dafaf6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f6f4-2040-71e3-a16a-9d285974c705",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+python/cudnn/deepseek_sparse_attention/indexer_top_k/block_scan.py
+  s_3adb794d7d5863::t_be2ceb2a5c7738 67,157
+python/cudnn/deepseek_sparse_attention/indexer_top_k/indexer_top_k_varlen_util.py
+  s_3adb794d7d5863::t_be2ceb2a5c7738 487,579
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_block_scan.py
+  s_3adb794d7d5863::t_be2ceb2a5c7738 1-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "61ed280c716076a274e09dcae24443953d3c1654",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

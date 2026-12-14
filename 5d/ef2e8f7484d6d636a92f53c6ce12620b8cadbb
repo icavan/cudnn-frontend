@@ -1,0 +1,14 @@
+python/cudnn/linear_attention/frost/kernel/kda_recompute_f16.py
+  h_4fcb07cc3ccaae 526-527,694,847,1350,2263,2294,2632,2726-2731
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5def2e8f7484d6d636a92f53c6ce12620b8cadbb",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

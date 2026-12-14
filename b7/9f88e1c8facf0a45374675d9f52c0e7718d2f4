@@ -1,0 +1,18 @@
+python/cudnn/moe_ep/_nvfp4_fused.py
+  h_4fcb07cc3ccaae 23,228,248-250,256-257,285-286,294,298,312,315-320,322-327,336-339,385-386,390-391,404,409-422,425-442,444-445,450,453-455
+python/cudnn/moe_ep/_trt_blackwell/helpers/ptx_helpers.py
+  h_4fcb07cc3ccaae 689-705
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_epilogue.py
+  h_4fcb07cc3ccaae 2061,2063-2098,2600-2617,2946,2948-2983
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b79f88e1c8facf0a45374675d9f52c0e7718d2f4",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

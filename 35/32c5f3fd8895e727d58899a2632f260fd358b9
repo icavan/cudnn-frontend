@@ -1,0 +1,38 @@
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/api.py
+  s_24a49a30c566ee::t_f11937ee9a1268 32,80-84,135,743
+  s_24a49a30c566ee::t_768de7560e8148 414-421
+  s_24a49a30c566ee::t_bceacbb628832c 413
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm90.py
+  s_24a49a30c566ee::t_f11937ee9a1268 32,113,144-145,210-220,230,423,459
+  s_24a49a30c566ee::t_768de7560e8148 146-148
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_24a49a30c566ee::t_f11937ee9a1268 7065-7075,7077-7101
+  s_24a49a30c566ee::t_ba6cb100931985 7076
+docs/operations/sparse_attention/dsa.md
+  s_24a49a30c566ee::t_eb99538ef3fe6f 324-328
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_sm90_relay.py
+  s_24a49a30c566ee::t_ba6cb100931985 93
+  s_24a49a30c566ee::t_f11937ee9a1268 12,76-92,94
+benchmark/dsa/README.md
+  s_24a49a30c566ee::t_eb99538ef3fe6f 365-368,432
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm90.py
+  s_24a49a30c566ee::t_f11937ee9a1268 623,655-656
+  s_24a49a30c566ee::t_eb99538ef3fe6f 1001-1003
+  s_24a49a30c566ee::t_ba6cb100931985 654
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "3532c5f3fd8895e727d58899a2632f260fd358b9",
+  "prompts": {},
+  "sessions": {
+    "s_24a49a30c566ee": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e87e-9ef7-7b32-92c3-855f240b165c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

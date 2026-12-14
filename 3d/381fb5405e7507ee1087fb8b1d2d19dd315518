@@ -1,0 +1,19 @@
+python/cudnn/moe_ep/api.py
+  s_d533f5ea78f9c4::t_31c879f0631648 1160-1161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "3d381fb5405e7507ee1087fb8b1d2d19dd315518",
+  "prompts": {},
+  "sessions": {
+    "s_d533f5ea78f9c4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f831-c9bc-7370-9772-56a6c47774c5",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

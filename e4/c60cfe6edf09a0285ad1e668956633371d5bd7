@@ -1,0 +1,43 @@
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100_common.py
+  s_80244e2ccf0ced::t_c82c479045065a 290-292
+docs/operations/sparse_attention/dsa.md
+  s_80244e2ccf0ced::t_c82c479045065a 389-394
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_80244e2ccf0ced::t_10e957786132c2 3672-3675,3679,4742-4745,4747-4793
+  s_80244e2ccf0ced::t_45a38d02738634 3670-3671,4746
+  s_80244e2ccf0ced::t_4cda6f0b7e330b 4794-4795
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/api.py
+  s_80244e2ccf0ced::t_617ac0d4aa5697 620
+  s_80244e2ccf0ced::t_45a38d02738634 588-590
+  s_80244e2ccf0ced::t_c82c479045065a 496-498,587,621-623
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100_d576.py
+  s_80244e2ccf0ced::t_c82c479045065a 43-50,52,62-69,72-73,165-166
+  s_80244e2ccf0ced::t_617ac0d4aa5697 37-41,54-55,57-58,71,161,233,332-333,346,442,454
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h128_d576_2cta.py
+  s_80244e2ccf0ced::t_617ac0d4aa5697 1432,1442,1802-1805,1880-1882,1889,2052,2080,2083-2094
+  s_80244e2ccf0ced::t_45a38d02738634 1443-1444
+  s_80244e2ccf0ced::t_c82c479045065a 1995,2736
+  s_80244e2ccf0ced::t_89aedd2d62c6f1 2095
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e4c60cfe6edf09a0285ad1e668956633371d5bd7",
+  "prompts": {},
+  "sessions": {
+    "s_80244e2ccf0ced": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e0e-437e-7240-a95b-fdbce1c392cd",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_10e957786132c2": 12,
+    "t_45a38d02738634": 12,
+    "t_617ac0d4aa5697": 12,
+    "t_c82c479045065a": 12
+  }
+}

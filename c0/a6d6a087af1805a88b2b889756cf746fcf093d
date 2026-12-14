@@ -1,0 +1,35 @@
+test/python/moe_ep/nvfp4_test_support.py
+  s_d533f5ea78f9c4::t_aed0d4ebe6c562 36-42
+test/python/moe_ep/test_nvfp4_training.py
+  s_d533f5ea78f9c4::t_aed0d4ebe6c562 27,852,995,1009,1011-1014,1017,1024,1065-1068,1070-1072,1074-1077
+  s_d533f5ea78f9c4::t_dca5a79618ec08 1040,1078-1082,1084-1088,1090-1091,1093-1101
+  s_d533f5ea78f9c4::t_2ae893cdcf200e 1069,1073,1083,1089,1092
+test/python/moe_ep/test_nvfp4_trtllm.py
+  s_d533f5ea78f9c4::t_aed0d4ebe6c562 11,105,108-121,135-136,321
+  s_d533f5ea78f9c4::t_dca5a79618ec08 304-310
+test/AGENTS.md
+  s_d533f5ea78f9c4::t_050bd503797b0d 1001-1004,1009-1011
+  s_d533f5ea78f9c4::t_3e8fc2dddb3260 1012
+benchmark/bench_nvfp4_moe_ep.py
+  s_d533f5ea78f9c4::t_aed0d4ebe6c562 22-45,175
+test/python/moe_ep/test_nvfp4_profiler.py
+  s_d533f5ea78f9c4::t_2ae893cdcf200e 1-69
+python/cudnn/moe_ep/api.py
+  s_d533f5ea78f9c4::t_dca5a79618ec08 1158-1162,1181-1184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "c0a6d6a087af1805a88b2b889756cf746fcf093d",
+  "prompts": {},
+  "sessions": {
+    "s_d533f5ea78f9c4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f831-c9bc-7370-9772-56a6c47774c5",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

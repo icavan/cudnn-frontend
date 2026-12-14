@@ -1,0 +1,27 @@
+benchmark/linear_attention/benchmark_kimi_cp_boundary.py
+  s_805249f1d743a6::t_291ce87b8730b9 35,50
+benchmark/linear_attention/results/kimi_cp8/README.md
+  s_805249f1d743a6::t_0540a7f77303cd 1-6,8-98
+  s_805249f1d743a6::t_4eeb0dcae8a7c6 7
+benchmark/linear_attention/results/kimi_cp8/study.json
+  s_805249f1d743a6::t_291ce87b8730b9 1-2863,3670-3683
+  s_805249f1d743a6::t_0540a7f77303cd 2864-3669
+python/cudnn/linear_attention/kimi_cp.py
+  s_805249f1d743a6::t_f8a91041928877 95-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6860ca5fc704b004ee97c0d615f788f4e125c6cc",
+  "prompts": {},
+  "sessions": {
+    "s_805249f1d743a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23cce-8374-7300-be06-9c36a7ee31a9",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

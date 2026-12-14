@@ -1,0 +1,99 @@
+docs/operations/determinism.md
+  s_d4826b35da75c5::t_2f7edd737eeb80 62,290-299
+  s_d4826b35da75c5::t_b813b68b61c555 300
+test/python/determinism_goldens/README.md
+  s_d4826b35da75c5::t_05781a316a7622 643-651
+  s_d4826b35da75c5::t_9cd3909470fbe7 566-642,652-722
+benchmark/linear_attention/benchmark_sm90_summary_tc.py
+  s_d4826b35da75c5::t_84fb8c9c4a1b9f 30-31,34-42,91-92,99-100,109,116-117,136-140,143-148
+  s_d4826b35da75c5::t_00e89c8d2d91bd 131-133
+  s_d4826b35da75c5::t_309c32213b5f3c 43-82,90,101-102,107-108,129-130,141-142
+  s_d4826b35da75c5::t_7a36197758c501 1-29,32-33,83-89,93-98,103-106,110-115,118-128,134-135,149-163
+benchmark/linear_attention/benchmark_sm90_summary.py
+  s_d4826b35da75c5::t_7a36197758c501 43,50
+test/python/linear_attention/hopper/test_kda_summary_tc_sm90.py
+  s_d4826b35da75c5::t_00e89c8d2d91bd 213,237,241,245
+  s_d4826b35da75c5::t_fda52388f59b55 235
+  s_d4826b35da75c5::t_c52936117614e1 1-12,14-29,31,37,41-121,123-146,148-193
+  s_d4826b35da75c5::t_8ab7c5297bb9e1 13,265-277
+  s_d4826b35da75c5::t_006dc2a12d3108 30,32-36,38-40,122,147,194-212,214-234,236,238-240,242-244,246-264
+docs/operations/linear_attention/kda_sm90_tensor_core_summary.md
+  s_d4826b35da75c5::t_2f7edd737eeb80 1-94,99-101
+  s_d4826b35da75c5::t_9cd3909470fbe7 95-98
+python/cudnn/linear_attention/ops/kda.py
+  s_d4826b35da75c5::t_a22aaa38a766e5 2334-2350,2426-2431
+  s_d4826b35da75c5::t_2f6ab847c983c1 2432
+python/cudnn/linear_attention/hopper/summary_engine.py
+  s_d4826b35da75c5::t_a22aaa38a766e5 4,11-12,257-261,265
+  s_d4826b35da75c5::t_74d89fafd414a8 184-188,222-226,228-229,240-243,245-248,250-256,266-277,300-303
+  s_d4826b35da75c5::t_36500539729ac2 294-299,304-306
+  s_d4826b35da75c5::t_94423b8c6bd18f 28,42,46,98-103,116-117,189,192,200,204,218-221,230-236,238-239,249,278-293
+  s_d4826b35da75c5::t_6b3986816af4fe 237
+  s_d4826b35da75c5::t_1c97559a738c20 262-264
+  s_d4826b35da75c5::t_8b4afac2d824ae 227,244
+python/cudnn/linear_attention/__init__.py
+  s_d4826b35da75c5::t_94423b8c6bd18f 91
+python/cudnn/engines/manifest.py
+  s_d4826b35da75c5::t_7a36197758c501 246
+python/cudnn/linear_attention/hopper/cuda_kernels/kda_summary_tc_sm90.cu
+  s_d4826b35da75c5::t_a2d5c0870a305e 15-17,55-56,180,256-258,260,267,271,274,276-279,288-289,292,294,297,299
+  s_d4826b35da75c5::t_bf83cf62a40fd5 104-106
+  s_d4826b35da75c5::t_6b3986816af4fe 14,253,285-287,291
+  s_d4826b35da75c5::t_8a5cc350ad9668 126-127
+  s_d4826b35da75c5::t_364c7e884bd671 1-11,18-20,22,27-32,35-39,42-45,49-54,57-58,60-61,66,99,111-115,122-123,128-129,143-144,146,148-149,154-155,157,161,164,166-168,179,181-183,186-189,194-201,203-209,214-215,217-230,236,240,246-248,251-252,254-255,261-262,264,268-270,273,275,280-284,290,293,295-296,298,300-305,310-311
+  s_d4826b35da75c5::t_00e89c8d2d91bd 12-13,21,23-26,33-34,40-41,47-48,77-98,107,117-118,130-141,150-152,159,162-163,165,169-178,184-185,190-191,202,210-213,216,242-245,249-250,259,265-266,306-309,313-328
+  s_d4826b35da75c5::t_4bdec24190f409 46
+  s_d4826b35da75c5::t_25f475d083e819 59
+  s_d4826b35da75c5::t_1476f6d854a684 62-65
+  s_d4826b35da75c5::t_25cff8fe42282f 67-69,74-76
+  s_d4826b35da75c5::t_821f2aa3aa088e 100-103
+  s_d4826b35da75c5::t_e168129c9ce3bb 108-110
+  s_d4826b35da75c5::t_326b3062fdeaa8 116
+  s_d4826b35da75c5::t_95dabdc4b2ac96 119-121
+  s_d4826b35da75c5::t_66c74a23926742 124-125
+  s_d4826b35da75c5::t_53421b741699b9 142
+  s_d4826b35da75c5::t_d03c03e3464b8a 145
+  s_d4826b35da75c5::t_f89ffa763c2507 147
+  s_d4826b35da75c5::t_3479455db1e4fe 153
+  s_d4826b35da75c5::t_7ba02f964d351e 156
+  s_d4826b35da75c5::t_59a375f94daf72 158
+  s_d4826b35da75c5::t_95c8ceff587638 160
+  s_d4826b35da75c5::t_e7c6525be59ed8 192-193
+  s_d4826b35da75c5::t_def181870b54bf 231-235
+  s_d4826b35da75c5::t_3a1459423c1d17 237-239
+  s_d4826b35da75c5::t_4bdf5ce8815d0a 241
+  s_d4826b35da75c5::t_542f48dd432a2f 263
+  s_d4826b35da75c5::t_90e7a2bd888a4c 272
+  s_d4826b35da75c5::t_370d6fcbae296c 312
+  s_3adb794d7d5863::t_d5431752a70e36 70-73
+test/python/linear_attention/hopper/test_kda_summary_sm90.py
+  s_d4826b35da75c5::t_006dc2a12d3108 147,172
+test/python/determinism_goldens/32cb2f58db95235f/kda_summary_tc_sm90_bwd_bf16.json
+  s_d4826b35da75c5::t_3a87e489f2bd0b 1-111
+test/python/determinism_goldens/32cb2f58db95235f/kda_summary_tc_sm90_fwd_bf16.json
+  s_d4826b35da75c5::t_e028e827419d9c 1-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "677e2967eed222b768eb8f5674404868be95b5b1",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    },
+    "s_d4826b35da75c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a187dd-d76f-7323-b91d-cb37785b22d1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

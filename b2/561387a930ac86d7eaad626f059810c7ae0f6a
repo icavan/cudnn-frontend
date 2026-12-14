@@ -1,0 +1,14 @@
+test/python/linear_attention/test_kimi_cp_exchange.py
+  h_4fcb07cc3ccaae 154,157,161-162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b2561387a930ac86d7eaad626f059810c7ae0f6a",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

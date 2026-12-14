@@ -1,0 +1,77 @@
+python/cudnn/moe_ep/_validation.py
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 129-143
+benchmark/bench_nvfp4_moe_ep.py
+  s_d533f5ea78f9c4::t_16149834f0cc3b 248
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 150,152,154-161
+test/python/moe_ep/test_nvfp4_training.py
+  s_d533f5ea78f9c4::t_b3b14c73e5d9b3 1045-1063
+  s_d533f5ea78f9c4::t_53ed27a411ac20 849,857-864,878
+  s_d533f5ea78f9c4::t_80cc4049e14374 91-107,135-153,167-170,174-182,220-221,240-250,480-487,504-530,607-608,615-628,692-699,750-762,834-845
+  s_d533f5ea78f9c4::t_9c9ae74466c718 119,900-906,931,935,963-964,972-988,1000-1001,1005-1044
+  s_d533f5ea78f9c4::t_b7ba39e22140c0 27,73,110,156,185,227,253,413,561,632,664,728,765,814,846-848,850-856,865-877,879-899,907-913
+  s_d533f5ea78f9c4::t_8195e8b98598ee 914-930,932-934,936-940
+  s_d533f5ea78f9c4::t_9a1801f69c262b 941-962,965-970,989-999,1002-1004
+  s_d533f5ea78f9c4::t_646b944636ffa9 971
+test/python/moe_ep/nvfp4_distributed_worker.py
+  s_d533f5ea78f9c4::t_8195e8b98598ee 271-272,277-280,282-283,293-295
+  s_d533f5ea78f9c4::t_ef4e32f5eb1b8c 108-119
+  s_d533f5ea78f9c4::t_80cc4049e14374 14,147-179,181-205,207-227,230-236,238-241,247-251,253-258,260-263,265-269,274-276,281,285-292,296-317
+  s_d533f5ea78f9c4::t_e7171f66f080d2 228-229,242-246
+  s_d533f5ea78f9c4::t_c77f9d6ac0d19c 146
+python/cudnn/moe_ep/_nvfp4_pack.py
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 125-126,189-190,267-268,422-423,432-433,530-531,641
+  s_d533f5ea78f9c4::t_a7f24db20f3740 642
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_d533f5ea78f9c4::t_9c9ae74466c718 117,120-123
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 83,234,413-414,421,426
+  s_d533f5ea78f9c4::t_c2db59f4fd012a 235,238-245
+python/cudnn/moe_ep/_nvfp4_schedule.py
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 148-149,206
+  s_d533f5ea78f9c4::t_424605a5ae4cb6 207
+python/cudnn/moe_ep/api.py
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 199-200
+  s_d533f5ea78f9c4::t_ef4e32f5eb1b8c 1187
+python/cudnn/moe_ep/_nvfp4.py
+  s_d533f5ea78f9c4::t_9c9ae74466c718 55
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 136-144
+python/cudnn/moe_ep/_config.py
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 283
+python/cudnn/moe_ep/_nvfp4_forward.py
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 118-119,173-174,195
+  s_d533f5ea78f9c4::t_fd8fc0d2d7a526 196
+docs/operations/moe_ep.md
+  s_d533f5ea78f9c4::t_4025c844c6d040 208-210
+  s_d533f5ea78f9c4::t_7f926021ae4cd3 731-734,792-796
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 955-956
+test/python/moe_ep/test_nvfp4_trtllm.py
+  s_d533f5ea78f9c4::t_4025c844c6d040 8-10,33-34,45,64,99-100,104-123,268-272,279-299
+python/cudnn/moe_ep/_nvfp4_peer.py
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 106-107,168-169,186-187,232
+  s_d533f5ea78f9c4::t_e49ed8e412ee5b 233
+python/cudnn/moe_ep/_nvfp4_wgrad.py
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 73-74
+test/python/moe_ep/nvfp4_test_support.py
+  s_d533f5ea78f9c4::t_b7ba39e22140c0 1-35
+test/AGENTS.md
+  s_d533f5ea78f9c4::t_caddf56eeaa47d 995-997,1001-1003
+  s_d533f5ea78f9c4::t_e7171f66f080d2 1004-1012
+  s_d533f5ea78f9c4::t_9c9ae74466c718 994,998-1000
+benchmark/bench_deepgemm_bf16_moe_ep.py
+  s_d533f5ea78f9c4::t_5bd7434bd1e9c3 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "1f63da5a65e3a8e33f949c88537c4ad67a22c913",
+  "prompts": {},
+  "sessions": {
+    "s_d533f5ea78f9c4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f831-c9bc-7370-9772-56a6c47774c5",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

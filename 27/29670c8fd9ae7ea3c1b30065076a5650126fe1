@@ -1,0 +1,19 @@
+python/cudnn/linear_attention/hopper/summary_engine.py
+  s_3adb794d7d5863::t_9a6bd600e23898 41,45,61,202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "2729670c8fd9ae7ea3c1b30065076a5650126fe1",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

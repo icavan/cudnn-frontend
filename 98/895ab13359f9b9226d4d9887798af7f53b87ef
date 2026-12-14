@@ -1,0 +1,39 @@
+benchmark/linear_attention/benchmark_kimi_cp_boundary.py
+  s_805249f1d743a6::t_bcf40df742951d 81,103,107-108,120,122-124,126-132,242-247,258-259
+  s_805249f1d743a6::t_6b1d5b85cbd3c4 3,84-102,104-106,109-119,121,146-148,156,166-170,188-193,206-207,265-268
+  s_805249f1d743a6::t_74b52f0fa56b4d 125,133,176-185,208
+  s_805249f1d743a6::t_61d59763c1f4be 82-83
+benchmark/linear_attention/kimi_cp_fp64_reference.py
+  s_805249f1d743a6::t_99dbd4cb99edc6 48-53,56,71,91,94,99,103
+docs/operations/determinism.md
+  s_805249f1d743a6::t_7ab769f348b5e0 1585
+python/cudnn/linear_attention/_kimi_cp_boundary.py
+  s_805249f1d743a6::t_74b52f0fa56b4d 22,54-55
+  s_805249f1d743a6::t_555dfae404eb6f 12-13,18-21,41-49,51,159,166,168,211,213,219,221
+benchmark/linear_attention/check_kimi_cp_boundary.py
+  s_805249f1d743a6::t_a1218d05189d9d 15,61-63,73-84,91-96,101
+test/python/linear_attention/test_kimi_cp_exchange.py
+  s_805249f1d743a6::t_fcaabed4ff77c4 69-83,162-177
+  s_805249f1d743a6::t_62d2d81b15224d 68
+python/cudnn/linear_attention/kimi_cp.py
+  s_805249f1d743a6::t_555dfae404eb6f 69,78-80,86-87,119
+docs/operations/linear_attention/kda_cp.md
+  s_805249f1d743a6::t_bcf40df742951d 63
+  s_805249f1d743a6::t_7ab769f348b5e0 49-62,64-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "98895ab13359f9b9226d4d9887798af7f53b87ef",
+  "prompts": {},
+  "sessions": {
+    "s_805249f1d743a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23cce-8374-7300-be06-9c36a7ee31a9",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

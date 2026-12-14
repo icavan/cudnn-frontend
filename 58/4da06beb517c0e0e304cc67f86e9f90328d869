@@ -1,0 +1,19 @@
+benchmark/linear_attention/test_kimi_cp_transition.py
+  s_e0a3f9075ba889::t_cb74a4d9fe7e94 87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "584da06beb517c0e0e304cc67f86e9f90328d869",
+  "prompts": {},
+  "sessions": {
+    "s_e0a3f9075ba889": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a236b9-148f-7ca3-a936-ad88cb0fcf08",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

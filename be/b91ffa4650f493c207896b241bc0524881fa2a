@@ -1,0 +1,16 @@
+python/cudnn/oblivious_uniform/reference.py
+  h_4fcb07cc3ccaae 257-261,268,286-289,294
+test/python/oblivious_uniform/cutedsl/test_oblivious_uniform.py
+  h_4fcb07cc3ccaae 520-561
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "beb91ffa4650f493c207896b241bc0524881fa2a",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

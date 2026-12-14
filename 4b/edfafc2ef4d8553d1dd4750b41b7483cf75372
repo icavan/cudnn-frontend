@@ -1,0 +1,25 @@
+docs/operations/determinism.md
+  s_e0a3f9075ba889::t_06cde2b5e9f25a 437-438
+test/python/linear_attention/hopper/test_kda_summary_sm90.py
+  s_e0a3f9075ba889::t_bba1a3e15ab7f7 123-124,128,130,135-136,140,145-146
+test/python/determinism_goldens/27cb37748161a3d5/kda_summary_sm90_bwd_bf16_unseeded.json
+  s_e0a3f9075ba889::t_e0f3caf86115a9 1-111
+test/python/determinism_goldens/27cb37748161a3d5/kda_summary_sm90_fwd_bf16_unseeded.json
+  s_e0a3f9075ba889::t_a59fda5ec94b3c 1-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4bedfafc2ef4d8553d1dd4750b41b7483cf75372",
+  "prompts": {},
+  "sessions": {
+    "s_e0a3f9075ba889": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a236b9-148f-7ca3-a936-ad88cb0fcf08",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

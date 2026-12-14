@@ -1,0 +1,20 @@
+python/cudnn/linear_attention/_kimi_cp_boundary.py
+  h_4fcb07cc3ccaae 61-87,113-114,135-138,183,253,309
+test/python/linear_attention/test_kimi_cp_exchange.py
+  h_4fcb07cc3ccaae 154,157,161-162,617-653,1048-1086
+python/cudnn/linear_attention/kimi_cp.py
+  h_4fcb07cc3ccaae 231-249,251-253,257,259,262-276,283,307-308
+python/cudnn/linear_attention/_kimi_cp_pieces.py
+  h_4fcb07cc3ccaae 39-65,169-170,175,184,324-331,333-339,383-735
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "61e5efe71db1f1a5059e72110175bd804be2a946",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

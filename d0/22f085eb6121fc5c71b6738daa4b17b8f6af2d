@@ -1,0 +1,42 @@
+python/cudnn/linear_attention/hopper/cuda_host.py
+  s_093bb267b933a2::t_3e9506baf0cc95 139,149
+python/cudnn/linear_attention/ops/kda.py
+  s_093bb267b933a2::t_3e9506baf0cc95 1661-1663
+  s_093bb267b933a2::t_58dbee3fbea20d 279,335,395,537,571,645,674,703,734,766,833,859,1324,1437,1478,1533,1713,1743
+docs/operations/LinearAttention.md
+  s_093bb267b933a2::t_f32050951a39a2 48-57
+docs/operations/determinism.md
+  s_093bb267b933a2::t_3f6eab0d6afdbd 415-416
+test/python/linear_attention/hopper/test_kda_sm90_cuda.py
+  s_093bb267b933a2::t_dd749f5ab7609a 92-98,100-180
+  s_093bb267b933a2::t_3900dafaf3a21a 99
+python/cudnn/_pygraph.py
+  s_093bb267b933a2::t_58dbee3fbea20d 4417
+python/cudnn/linear_attention/hopper/cuda_kernels/kda_fused_sm90.cu
+  s_093bb267b933a2::t_58dbee3fbea20d 12,24-25,42,56-58,545-547,549-552,555-560,562-564,567-569,571-574,576-584,586-588,590-592,594,596-597,1026-1027
+  s_093bb267b933a2::t_3e9506baf0cc95 59-61,553,575,595
+python/cudnn/linear_attention/hopper/cuda_engine.py
+  s_093bb267b933a2::t_3e9506baf0cc95 131-140,236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d022f085eb6121fc5c71b6738daa4b17b8f6af2d",
+  "prompts": {},
+  "sessions": {
+    "s_093bb267b933a2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25462-dce1-7df0-b61c-7cc138866f58",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_3900dafaf3a21a": 44,
+    "t_3e9506baf0cc95": 44,
+    "t_58dbee3fbea20d": 44,
+    "t_dd749f5ab7609a": 44
+  }
+}

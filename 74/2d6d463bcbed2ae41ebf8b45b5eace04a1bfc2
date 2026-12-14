@@ -1,0 +1,33 @@
+test/python/linear_attention/test_kimi_cp_exchange.py
+  s_805249f1d743a6::t_a39594a73ebb34 912-923
+  s_805249f1d743a6::t_0d51509464adb1 911
+docs/operations/linear_attention/kda_cp.md
+  s_805249f1d743a6::t_a39594a73ebb34 54,84
+  s_805249f1d743a6::t_cfa129f56203c9 31-37,85
+benchmark/linear_attention/benchmark_kimi_cp_boundary.py
+  s_805249f1d743a6::t_1d4222ef4080e2 178-183,209-210,217
+  s_805249f1d743a6::t_8afc23045fe6f2 57,68-72,161-162,208,218-221,272-273,287,308,338
+python/cudnn/linear_attention/_kimi_cp_schedule.py
+  s_805249f1d743a6::t_a39594a73ebb34 97-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "742d6d463bcbed2ae41ebf8b45b5eace04a1bfc2",
+  "prompts": {},
+  "sessions": {
+    "s_805249f1d743a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23cce-8374-7300-be06-9c36a7ee31a9",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1d4222ef4080e2": 99,
+    "t_8afc23045fe6f2": 99,
+    "t_a39594a73ebb34": 99
+  }
+}

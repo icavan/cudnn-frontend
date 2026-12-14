@@ -1,0 +1,55 @@
+python/cudnn/sdpa/fwd/kernels/sm90/d64_f16_one_wg/contract.py
+  s_7aed628fb58f91::t_594d3ce3f67a11 16,21
+docs/operations/Attention.md
+  s_7aed628fb58f91::t_01ae8db0780ec5 524-528
+test/python/sdpa/frost/test_sdpa_fwd_score_stats.py
+  s_7aed628fb58f91::t_d2f76b47c80bc9 99-112
+  s_7aed628fb58f91::t_fd0ec1df4ac254 28
+  s_7aed628fb58f91::t_6c4d3717fbdcb3 77,93-95
+python/cudnn/sdpa/fwd/kernels/sm90/f16_three_wg/contract.py
+  s_7aed628fb58f91::t_594d3ce3f67a11 20
+python/cudnn/sdpa/fwd/kernels/sm90/f16_three_wg/kernel.py
+  s_7aed628fb58f91::t_63f8fd9ef65285 874,1215-1228,1290,1493,1522,1682,1790
+python/cudnn/sdpa/fwd/api_dsl.py
+  s_7aed628fb58f91::t_63f8fd9ef65285 1615-1629,2759,5918,5971-5976,5990,6140,6158,6293,6295-6296,6311,6330-6333,6352-6355
+  s_7aed628fb58f91::t_eea6738254688f 6338-6351
+  s_7aed628fb58f91::t_594d3ce3f67a11 6334-6337
+  s_7aed628fb58f91::t_01ae8db0780ec5 1192-1193
+python/cudnn/sdpa/fwd/kernels/sm90/prepared_host.py
+  s_7aed628fb58f91::t_63f8fd9ef65285 46-47,109-111,116,161-162
+python/cudnn/sdpa/frost/SUPPORT_MATRIX_TRACKER.md
+  s_7aed628fb58f91::t_6c4d3717fbdcb3 395,594-596
+python/cudnn/sdpa/fwd/config_sm90.py
+  s_7aed628fb58f91::t_eea6738254688f 376-378
+  s_7aed628fb58f91::t_6c4d3717fbdcb3 478
+  s_7aed628fb58f91::t_63f8fd9ef65285 71,391,595,644
+test/python/sdpa/frost/test_sdpa_fwd_score_max_sm90.py
+  s_7aed628fb58f91::t_a2a6b327539101 1-80,85-91,96-97,99-100,107-121
+  s_7aed628fb58f91::t_d2f76b47c80bc9 81-82
+  s_7aed628fb58f91::t_594d3ce3f67a11 83-84,92-94,102-105,122-126,128-131,133-138
+  s_7aed628fb58f91::t_eea6738254688f 95,98,101,127,132
+  s_7aed628fb58f91::t_781d4b10b04f33 106
+  s_7aed628fb58f91::t_01ae8db0780ec5 139-145,147-158
+  s_7aed628fb58f91::t_9bb664516d3e02 146
+python/cudnn/sdpa/fwd/engines.py
+  s_7aed628fb58f91::t_63f8fd9ef65285 6037
+  s_7aed628fb58f91::t_6c4d3717fbdcb3 2580,5977
+docs/operations/determinism.md
+  s_7aed628fb58f91::t_594d3ce3f67a11 143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6aa932537aaeb37f004b4e57a8000e79ae535e89",
+  "prompts": {},
+  "sessions": {
+    "s_7aed628fb58f91": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235e7-45df-77e2-b6a6-b4c94c0fe6c1",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+test/python/sdpa/frost/test_sdpa_fwd_score_stats.py
+  s_7aed628fb58f91::t_3b103a61228a70 121-122
+  s_7aed628fb58f91::t_98e7b98aa7d05c 113-120,123-126
+python/cudnn/sdpa/fwd/engines.py
+  s_7aed628fb58f91::t_63bb11685bfc82 1329-1332
+test/python/sdpa/frost/test_sdpa_fwd_thd_sm90_offsets.py
+  s_7aed628fb58f91::t_98e7b98aa7d05c 395,401
+  s_7aed628fb58f91::t_fa06760548a362 73,176,394,396-400,402-409
+python/cudnn/sdpa/fwd/api_dsl.py
+  s_7aed628fb58f91::t_63bb11685bfc82 6176,6185-6186
+python/cudnn/sdpa/frost/SUPPORT_MATRIX_TRACKER.md
+  s_7aed628fb58f91::t_3b103a61228a70 601
+  s_7aed628fb58f91::t_98e7b98aa7d05c 599-600,775,782
+python/cudnn/sdpa/fwd/config_sm90.py
+  s_7aed628fb58f91::t_63bb11685bfc82 807-808
+python/cudnn/sdpa/fwd/heuristics.py
+  s_7aed628fb58f91::t_3b103a61228a70 1473-1476
+  s_7aed628fb58f91::t_63bb11685bfc82 1470-1472
+python/cudnn/sdpa/fwd/kernels/sm90/f16_three_wg/kernel.py
+  s_7aed628fb58f91::t_63bb11685bfc82 1924-1930,2055
+  s_7aed628fb58f91::t_98e7b98aa7d05c 225-226,1902
+  s_7aed628fb58f91::t_01ca3e01e48ddb 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "60053d251ac9be593a9cff089d4fc0c270b23e5c",
+  "prompts": {},
+  "sessions": {
+    "s_7aed628fb58f91": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235e7-45df-77e2-b6a6-b4c94c0fe6c1",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

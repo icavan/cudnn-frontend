@@ -1,0 +1,38 @@
+python/cudnn/AGENTS.md
+  s_d4826b35da75c5::t_9ab28e8db1221d 1032-1034
+  s_d4826b35da75c5::t_8547269cf00c11 1022-1031,1035
+python/cudnn/linear_attention/frost/common/piece_chain.py
+  s_d4826b35da75c5::t_db52e30e5577fb 474,776
+  s_d4826b35da75c5::t_176d550ca3039e 462-473,475-487,526-528,766,771,773,775,777-778
+python/cudnn/linear_attention/frost/kda_engine.py
+  s_d4826b35da75c5::t_aed982727ff666 32,38-40,43,47-48
+  s_d4826b35da75c5::t_e09b68d1d92e27 28,36,46,66
+  s_d4826b35da75c5::t_6f76ed9702600b 54-55,57-61,63-65,67-70,272-273
+  s_d4826b35da75c5::t_176d550ca3039e 289-291,299,301
+test/python/linear_attention/frost/test_kda_checkpoint_waves.py
+  s_d4826b35da75c5::t_aed982727ff666 27,99,101,103,106,110-111,153
+test/python/determinism_goldens/README.md
+  s_d4826b35da75c5::t_7de7a995d23ea3 951-954
+  s_d4826b35da75c5::t_b6cd6068e70bca 752-950,955-959
+docs/operations/determinism.md
+  s_d4826b35da75c5::t_0470533b1e3e77 250-258
+test/python/linear_attention/frost/test_kda_state_reuse.py
+  s_d4826b35da75c5::t_6f76ed9702600b 15-28
+  s_d4826b35da75c5::t_4cf52e65e21ebb 1-14,29-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "edeea242b4171bb2791c26f7ef26a444839996cd",
+  "prompts": {},
+  "sessions": {
+    "s_d4826b35da75c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a187dd-d76f-7323-b91d-cb37785b22d1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

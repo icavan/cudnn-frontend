@@ -1,0 +1,50 @@
+python/cudnn/flex_attention/dispatch.py
+  h_4fcb07cc3ccaae 835,839-841,860-862,865-867,894,896,905,938,949,974,985,1007,1009,1022,1053,1067,1091,1105,1185,1365,1376-1377,1388-1389,1398-1401,1407-1411,1462-1474,1484-1486,1488-1489,1503-1505,1533,1537,1554,1573-1574,1616,1629,1666,1680,1733,1737,1782,1784,1801,1807,1841,1869,1873
+python/cudnn/flex_attention/execution.py
+  h_4fcb07cc3ccaae 111,429
+python/cudnn/flex_attention/kernels/common/backward_postprocess.py
+  h_4fcb07cc3ccaae 27,53,61-62,74,185-186,205,214,276,287-290,364,376-379
+python/cudnn/flex_attention/kernels/common/backward_preprocess.py
+  h_4fcb07cc3ccaae 28-33,41,52,63-64,74,130-138,161,170,232-238,253-256,299-302
+python/cudnn/flex_attention/kernels/common/pack_gqa.py
+  h_4fcb07cc3ccaae 1-4,6,13,19,224-304
+python/cudnn/flex_attention/kernels/sm100/bwd/backward.py
+  h_4fcb07cc3ccaae 23,61,103-107,402-404,1252,1599-1612,1622-1625
+python/cudnn/flex_attention/kernels/sm100/bwd/backward_config.py
+  h_4fcb07cc3ccaae 28,65,74,90,144-147,172-180,198,216
+python/cudnn/flex_attention/kernels/sm90/bwd/backward.py
+  h_4fcb07cc3ccaae 27,75,84-88,90,339-341,637,778-788
+python/cudnn/flex_attention/kernels/sm90/bwd/backward_config.py
+  h_4fcb07cc3ccaae 21,69,95,246-249,280-292,310,331
+python/cudnn/flex_attention/plan/builder.py
+  h_4fcb07cc3ccaae 504,510,518,528,1196-1200,1211-1214,1312-1315,1331-1332,1383,1421,2280
+python/cudnn/flex_attention/plan/kernels/__init__.py
+  h_4fcb07cc3ccaae 281,293-299
+python/cudnn/flex_attention/plan/kernels/common.py
+  h_4fcb07cc3ccaae 255-256,267-268
+python/cudnn/flex_attention/plan/kernels/materialize_sm100.py
+  h_4fcb07cc3ccaae 411-416,419
+python/cudnn/flex_attention/plan/kernels/materialize_sm90.py
+  h_4fcb07cc3ccaae 408-413,416
+python/cudnn/flex_attention/plan/kernels/scan_header.py
+  h_4fcb07cc3ccaae 26,34,90,133-134
+python/cudnn/flex_attention/plan/mask_plan.py
+  h_4fcb07cc3ccaae 420-472,602,612,632-639,657-658,754
+python/cudnn/flex_attention/plan/topology.py
+  h_4fcb07cc3ccaae 38,73,110-111,142
+test/python/flex_attention/cutedsl/test_flex_attention_contracts.py
+  h_4fcb07cc3ccaae 20-28,183-300
+test/python/flex_attention/cutedsl/test_flex_attention_pack_gqa_bwd.py
+  h_4fcb07cc3ccaae 1-411
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a5cdab60575617f05d2f65d308b23d1e7c23fcaf",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+LICENSING.md
+  h_4fcb07cc3ccaae 42-52
+THIRD_PARTY_LICENSES.txt
+  h_4fcb07cc3ccaae 502-527
+python/cudnn/flex_attention/kernels/common/backward_postprocess.py
+  h_4fcb07cc3ccaae 6-8
+python/cudnn/flex_attention/kernels/common/backward_preprocess.py
+  h_4fcb07cc3ccaae 1,3-5
+python/cudnn/flex_attention/kernels/common/pack_gqa.py
+  h_4fcb07cc3ccaae 3-5
+python/cudnn/flex_attention/kernels/sm100/bwd/backward.py
+  h_4fcb07cc3ccaae 6-8
+python/cudnn/flex_attention/kernels/sm90/bwd/backward.py
+  h_4fcb07cc3ccaae 5-7
+test/python/flex_attention/cutedsl/test_flex_attention_pack_gqa_bwd.py
+  h_4fcb07cc3ccaae 138-143,149-154,192,197-204,254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d54974f464ef6bf6fba309f2ec46d43421bdfd02",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

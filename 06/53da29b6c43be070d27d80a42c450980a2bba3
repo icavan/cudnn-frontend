@@ -1,0 +1,23 @@
+docs/operations/determinism.md
+  s_c6ce6c80e5dced::t_f326fc68ec8fec 108
+test/python/determinism_goldens/README.md
+  s_c6ce6c80e5dced::t_f326fc68ec8fec 4269-4272
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_indexer_top_k.py
+  s_c6ce6c80e5dced::t_f326fc68ec8fec 1129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "0653da29b6c43be070d27d80a42c450980a2bba3",
+  "prompts": {},
+  "sessions": {
+    "s_c6ce6c80e5dced": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f8c0-3a8b-7953-8fc6-11b848d00adf",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

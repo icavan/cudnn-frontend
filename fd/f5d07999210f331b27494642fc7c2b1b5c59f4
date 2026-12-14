@@ -1,0 +1,32 @@
+python/cudnn/csa/selection_cp/__init__.py
+  s_366b7a48eb29ae::t_a12aee9284374a 46-47
+  s_366b7a48eb29ae::t_8fd59acbf9ed50 121-125
+python/cudnn/csa/selection_cp/_planner.py
+  s_366b7a48eb29ae::t_a12aee9284374a 68,970-972
+docs/operations/sparse_attention/csa.md
+  s_366b7a48eb29ae::t_a12aee9284374a 644-647
+test/python/compressed_sparse_attention/cutedsl/test_selection_cp.py
+  s_366b7a48eb29ae::t_a12aee9284374a 4,28-30,34-35,69-72,80
+  s_366b7a48eb29ae::t_d2e932b448dcdb 151-154
+python/cudnn/csa/selection_cp/_layout.py
+  s_366b7a48eb29ae::t_a12aee9284374a 43,103,106,143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fdf5d07999210f331b27494642fc7c2b1b5c59f4",
+  "prompts": {},
+  "sessions": {
+    "s_366b7a48eb29ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2503d-e77c-7a92-a547-4dc388d953c0",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_a12aee9284374a": 8
+  }
+}

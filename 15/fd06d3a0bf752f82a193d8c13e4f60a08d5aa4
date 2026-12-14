@@ -1,0 +1,29 @@
+test/python/linear_attention/hopper/test_kda_summary_sm90.py
+  s_e0a3f9075ba889::t_78fa74f6fe7400 178,181,201-202,205
+  s_e0a3f9075ba889::t_10119ac9097cd7 147,150,154-155,177,179-180,182-200,203-204,206-219
+  s_e0a3f9075ba889::t_90eb73c570254b 220-221
+python/cudnn/linear_attention/hopper/summary_engine.py
+  s_e0a3f9075ba889::t_10119ac9097cd7 111-114,127,129,131
+  s_e0a3f9075ba889::t_72ba0cd6c08c1b 115-116,128
+python/cudnn/linear_attention/hopper/cuda_kernels/kda_summary_sm90.cu
+  s_e0a3f9075ba889::t_72ba0cd6c08c1b 32-34
+  s_e0a3f9075ba889::t_10119ac9097cd7 26,29-31,35,38,119-126
+docs/operations/determinism.md
+  s_e0a3f9075ba889::t_0e3c57a71a5d44 433-436
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "15fd06d3a0bf752f82a193d8c13e4f60a08d5aa4",
+  "prompts": {},
+  "sessions": {
+    "s_e0a3f9075ba889": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a236b9-148f-7ca3-a936-ad88cb0fcf08",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

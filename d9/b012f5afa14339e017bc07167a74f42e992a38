@@ -1,0 +1,23 @@
+test/python/linear_attention/frost/test_kda_checkpoint_waves.py
+  s_d4826b35da75c5::t_80592ff3beaaea 146-254
+test/python/determinism_goldens/README.md
+  s_d4826b35da75c5::t_5e3543c11cfd0c 421-426
+  s_d4826b35da75c5::t_48f80075686193 524-534
+  s_d4826b35da75c5::t_8c178281d25059 427-429
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "d9b012f5afa14339e017bc07167a74f42e992a38",
+  "prompts": {},
+  "sessions": {
+    "s_d4826b35da75c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a187dd-d76f-7323-b91d-cb37785b22d1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
