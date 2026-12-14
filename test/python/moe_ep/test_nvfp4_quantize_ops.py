@@ -294,3 +294,59 @@ def test_swiglu_fwd_and_bwd_nvfp4_quant():
     assert (dq_bwd_row - dgu_ref).norm() / dgu_ref.norm() < 0.14
     col_bwd_ref = _ref_rht16(dgu_ref.T.contiguous())
     assert (dq_bwd_col - col_bwd_ref).norm() / col_bwd_ref.norm() < 0.14
+
+
+@pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float16, torch.float32])
+def test_nvfp4_quantize_boundary_tiles_and_cuda_graph_amax_replay(dtype):
+    _require_sm100()
+    torch.manual_seed(97)
+
+    # Non-128-multiple shapes exercise both 128x128 interior and partial boundary tiles.
+    w = torch.randn((144, 176), dtype=dtype, device="cuda") * 2.5
+    for swz in (True, False):
+        out_w = cudnn.ops.nvfp4_quantize_weight_2d(w, return_transpose=True, swizzle_scales=swz)
+        dq_w = _dequant_nvfp4(out_w["packed_tensor"], out_w["scale_tensor"], out_w["decode_scale"], swizzled=swz)
+        dq_wt = _dequant_nvfp4(out_w["transposed_packed_tensor"], out_w["transposed_scale_tensor"], out_w["decode_scale"], swizzled=swz)
+        assert torch.equal(dq_w.T, dq_wt), f"2D W/W^T transpose mismatch for {dtype}, swizzle={swz}"
+        assert (dq_w - w.float()).norm() / w.float().norm() < 0.14
+
+    x = torch.randn((137, 144), dtype=dtype, device="cuda") * 1.5
+    out_d = cudnn.ops.nvfp4_quantize(x, return_colwise=True, swizzle_scales=True)
+    dq_row = _dequant_nvfp4(out_d["packed_tensor"], out_d["scale_tensor"], out_d["decode_scale"], swizzled=True)
+    dq_col = _dequant_nvfp4(out_d["colwise_packed_tensor"], out_d["colwise_scale_tensor"], out_d["decode_scale"], swizzled=True)[:144, :137]
+    assert (dq_row - x.float()).norm() / x.float().norm() < 0.14
+    assert (dq_col - x.float().T).norm() / x.float().T.norm() < 0.14
+
+    # Explicit non-default CUDA stream path.
+    s = torch.cuda.Stream()
+    with torch.cuda.stream(s):
+        out_s = cudnn.ops.nvfp4_quantize_weight_2d(w, return_transpose=True, stream=s)
+    s.synchronize()
+    dq_ws = _dequant_nvfp4(out_s["packed_tensor"], out_s["scale_tensor"], out_s["decode_scale"], swizzled=True)
+    assert (dq_ws - w.float()).norm() / w.float().norm() < 0.14
+
+    # CUDA Graph replay must self-reset amax scratch so a smaller input produces a larger encode_scale.
+    if dtype == torch.bfloat16:
+        buf = torch.randn((256, 256), dtype=dtype, device="cuda") * 4.0
+        cudnn.ops.nvfp4_quantize(buf)
+        cudnn.ops.nvfp4_quantize(buf, return_colwise=True)
+        cudnn.ops.nvfp4_quantize_weight_2d(buf, return_transpose=True)
+        torch.cuda.synchronize()
+        g = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(g):
+            r_row = cudnn.ops.nvfp4_quantize(buf)
+            r_dual = cudnn.ops.nvfp4_quantize(buf, return_colwise=True)
+            r_w2d = cudnn.ops.nvfp4_quantize_weight_2d(buf, return_transpose=True)
+        g.replay()
+        torch.cuda.synchronize()
+        enc_hi = r_w2d["encode_scale"].item()
+        expected_hi = 2688.0 / buf.abs().amax().float().item()
+        assert abs(enc_hi - expected_hi) / expected_hi < 1e-4
+
+        buf.mul_(0.1)
+        g.replay()
+        torch.cuda.synchronize()
+        expected_lo = 2688.0 / buf.abs().amax().float().item()
+        for res in (r_row, r_dual, r_w2d):
+            got = res["encode_scale"].item()
+            assert abs(got - expected_lo) / expected_lo < 1e-4, f"CUDA Graph amax scratch did not reset: got={got}, expected={expected_lo}"

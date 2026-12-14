@@ -91,15 +91,250 @@ def pack_e2m1_16_sr(values, inv: Float32, r0: Uint32, r1: Uint32, r2: Uint32, r3
     return word.bitcast(Int64)
 
 
+@dsl_user_op
+def cvt_rn_e2m1x8_f32(v0, v1, v2, v3, v4, v5, v6, v7, *, loc=None, ip=None) -> Uint32:
+    """SM100 hardware RNE FP32x8 -> packed E2M1x8 (32 bits, little-endian sequential order)."""
+    res = llvm.inline_asm(
+        T.i32(),
+        [
+            Float32(v0).ir_value(loc=loc, ip=ip),
+            Float32(v1).ir_value(loc=loc, ip=ip),
+            Float32(v2).ir_value(loc=loc, ip=ip),
+            Float32(v3).ir_value(loc=loc, ip=ip),
+            Float32(v4).ir_value(loc=loc, ip=ip),
+            Float32(v5).ir_value(loc=loc, ip=ip),
+            Float32(v6).ir_value(loc=loc, ip=ip),
+            Float32(v7).ir_value(loc=loc, ip=ip),
+        ],
+        "{ .reg .b8 b0, b1, b2, b3;"
+        " cvt.rn.satfinite.e2m1x2.f32 b0, $2, $1;"
+        " cvt.rn.satfinite.e2m1x2.f32 b1, $4, $3;"
+        " cvt.rn.satfinite.e2m1x2.f32 b2, $6, $5;"
+        " cvt.rn.satfinite.e2m1x2.f32 b3, $8, $7;"
+        " mov.b32 $0, {b0, b1, b2, b3}; }",
+        "=r,f,f,f,f,f,f,f,f",
+        has_side_effects=False,
+        is_align_stack=False,
+        asm_dialect=0,
+        loc=loc,
+        ip=ip,
+    )
+    return Uint32(res)
+
+
+@dsl_user_op
+def max_abs_bf16x2(a, b, *, loc=None, ip=None) -> Uint32:
+    """Hardware packed BF16x2 abs-max (`max.xorsign.abs.bf16x2`). Clear sign bit before reading final result."""
+    res = llvm.inline_asm(
+        T.i32(),
+        [Uint32(a).ir_value(loc=loc, ip=ip), Uint32(b).ir_value(loc=loc, ip=ip)],
+        "max.xorsign.abs.bf16x2 $0, $1, $2;",
+        "=r,r,r",
+        has_side_effects=False,
+        is_align_stack=False,
+        asm_dialect=0,
+        loc=loc,
+        ip=ip,
+    )
+    return Uint32(res)
+
+
+@dsl_user_op
+def max_abs_f16x2(a, b, *, loc=None, ip=None) -> Uint32:
+    """Hardware packed FP16x2 abs-max (`max.xorsign.abs.f16x2`). Clear sign bit before reading final result."""
+    res = llvm.inline_asm(
+        T.i32(),
+        [Uint32(a).ir_value(loc=loc, ip=ip), Uint32(b).ir_value(loc=loc, ip=ip)],
+        "max.xorsign.abs.f16x2 $0, $1, $2;",
+        "=r,r,r",
+        has_side_effects=False,
+        is_align_stack=False,
+        asm_dialect=0,
+        loc=loc,
+        ip=ip,
+    )
+    return Uint32(res)
+
+
+@dsl_user_op
+def bf16x2_abs_max_to_f32(packed_u32, *, loc=None, ip=None) -> Float32:
+    """Extract max(|lo|, |hi|) as non-negative FP32 from packed BF16x2 bits (zero cvt instructions)."""
+    res = llvm.inline_asm(
+        T.f32(),
+        [Uint32(packed_u32).ir_value(loc=loc, ip=ip)],
+        "{ .reg .b32 lo, hi; .reg .f32 fl, fh;"
+        " shl.b32 lo, $1, 16;"
+        " and.b32 lo, lo, 0x7FFF0000;"
+        " and.b32 hi, $1, 0x7FFF0000;"
+        " mov.b32 fl, lo;"
+        " mov.b32 fh, hi;"
+        " max.f32 $0, fl, fh; }",
+        "=f,r",
+        has_side_effects=False,
+        is_align_stack=False,
+        asm_dialect=0,
+        loc=loc,
+        ip=ip,
+    )
+    return Float32(res)
+
+
+@dsl_user_op
+def f16x2_abs_max_to_f32(packed_u32, *, loc=None, ip=None) -> Float32:
+    """Extract max(|lo|, |hi|) as non-negative FP32 from packed FP16x2 bits."""
+    res = llvm.inline_asm(
+        T.f32(),
+        [Uint32(packed_u32).ir_value(loc=loc, ip=ip)],
+        "{ .reg .b32 clean; .reg .b16 lo, hi; .reg .f32 fl, fh;"
+        " and.b32 clean, $1, 0x7FFF7FFF;"
+        " mov.b32 {lo, hi}, clean;"
+        " cvt.f32.f16 fl, lo;"
+        " cvt.f32.f16 fh, hi;"
+        " max.f32 $0, fl, fh; }",
+        "=f,r",
+        has_side_effects=False,
+        is_align_stack=False,
+        asm_dialect=0,
+        loc=loc,
+        ip=ip,
+    )
+    return Float32(res)
+
+
+@dsl_user_op
+def redux_max_u32(val, *, loc=None, ip=None) -> Uint32:
+    """Single-instruction 32-thread warp unsigned max (`redux.sync.max.u32`)."""
+    res = llvm.inline_asm(
+        T.i32(),
+        [Uint32(val).ir_value(loc=loc, ip=ip)],
+        "redux.sync.max.u32 $0, $1, 0xFFFFFFFF;",
+        "=r,r",
+        has_side_effects=False,
+        is_align_stack=False,
+        asm_dialect=0,
+        loc=loc,
+        ip=ip,
+    )
+    return Uint32(res)
+
+
+@dsl_user_op
+def atomic_add_u32_acq_rel_addr(addr_i64, val, *, loc=None, ip=None) -> Uint32:
+    """Global-memory acquire-release unsigned 32-bit atomic add returning prior value."""
+    res = llvm.inline_asm(
+        T.i32(),
+        [Int64(addr_i64).ir_value(loc=loc, ip=ip), Uint32(val).ir_value(loc=loc, ip=ip)],
+        "atom.acq_rel.gpu.global.add.u32 $0, [$1], $2;",
+        "=r,l,r",
+        has_side_effects=True,
+        is_align_stack=False,
+        asm_dialect=0,
+        loc=loc,
+        ip=ip,
+    )
+    return Uint32(res)
+
+
+@dsl_user_op
+def ld_u32_relaxed_gpu_addr(addr_i64, *, loc=None, ip=None) -> Uint32:
+    """Global-memory relaxed GPU-scope unsigned 32-bit load."""
+    res = llvm.inline_asm(
+        T.i32(),
+        [Int64(addr_i64).ir_value(loc=loc, ip=ip)],
+        "ld.relaxed.gpu.global.u32 $0, [$1];",
+        "=r,l",
+        has_side_effects=True,
+        is_align_stack=False,
+        asm_dialect=0,
+        loc=loc,
+        ip=ip,
+    )
+    return Uint32(res)
+
+
+@dsl_user_op
+def st_u32_relaxed_gpu_addr(addr_i64, val, *, loc=None, ip=None) -> None:
+    """Global-memory relaxed GPU-scope unsigned 32-bit store."""
+    llvm.inline_asm(
+        None,
+        [Int64(addr_i64).ir_value(loc=loc, ip=ip), Uint32(val).ir_value(loc=loc, ip=ip)],
+        "st.relaxed.gpu.global.u32 [$0], $1;",
+        "l,r",
+        has_side_effects=True,
+        is_align_stack=False,
+        asm_dialect=0,
+        loc=loc,
+        ip=ip,
+    )
+
+
+@dsl_user_op
+def st_global_u32(addr_i64, val, *, loc=None, ip=None) -> None:
+    """Aligned 4-byte global store (`st.global.u32`)."""
+    llvm.inline_asm(
+        None,
+        [Int64(addr_i64).ir_value(loc=loc, ip=ip), Uint32(val).ir_value(loc=loc, ip=ip)],
+        "st.global.u32 [$0], $1;",
+        "l,r",
+        has_side_effects=True,
+        is_align_stack=False,
+        asm_dialect=0,
+        loc=loc,
+        ip=ip,
+    )
+
+
+@dsl_user_op
+def st_global_v4_u32(addr_i64, v0, v1, v2, v3, *, loc=None, ip=None) -> None:
+    """Aligned 16-byte global vector store (`st.global.v4.u32`)."""
+    llvm.inline_asm(
+        None,
+        [
+            Int64(addr_i64).ir_value(loc=loc, ip=ip),
+            Uint32(v0).ir_value(loc=loc, ip=ip),
+            Uint32(v1).ir_value(loc=loc, ip=ip),
+            Uint32(v2).ir_value(loc=loc, ip=ip),
+            Uint32(v3).ir_value(loc=loc, ip=ip),
+        ],
+        "st.global.v4.u32 [$0], {$1, $2, $3, $4};",
+        "l,r,r,r,r",
+        has_side_effects=True,
+        is_align_stack=False,
+        asm_dialect=0,
+        loc=loc,
+        ip=ip,
+    )
+
+
+@cute.jit
+def raw_amax_16(raw, in_dtype: cutlass.Constexpr) -> Float32:
+    """Hardware packed abs-max of 16 elements in BF16/FP16 (or FP32 fallback) without FP32 conversion."""
+    if cutlass.const_expr(in_dtype == cutlass.BFloat16):
+        u = cute.recast_tensor(raw, Uint32)
+        a0 = max_abs_bf16x2(u[0], u[1])
+        a1 = max_abs_bf16x2(u[2], u[3])
+        a2 = max_abs_bf16x2(u[4], u[5])
+        a3 = max_abs_bf16x2(u[6], u[7])
+        return bf16x2_abs_max_to_f32(max_abs_bf16x2(max_abs_bf16x2(a0, a1), max_abs_bf16x2(a2, a3)))
+    if cutlass.const_expr(in_dtype == cutlass.Float16):
+        u = cute.recast_tensor(raw, Uint32)
+        a0 = max_abs_f16x2(u[0], u[1])
+        a1 = max_abs_f16x2(u[2], u[3])
+        a2 = max_abs_f16x2(u[4], u[5])
+        a3 = max_abs_f16x2(u[6], u[7])
+        return f16x2_abs_max_to_f32(max_abs_f16x2(max_abs_f16x2(a0, a1), max_abs_f16x2(a2, a3)))
+    return cute.math.abs(raw.load()).reduce(cute.ReductionOp.MAX, Float32(0.0), 0)
+
+
 @cute.jit
 def pack_e2m1_16_rn(values, inv: Float32) -> Int64:
     """Scale 16 FP32 values by `inv` and round-to-nearest-even to one Int64 packed E2M1x16 word."""
     s = cute.make_rmem_tensor((16,), Float32)
     for i in cutlass.range_constexpr(0, 16, 2):
         s[i], s[i + 1] = cute.arch.mul_packed_f32x2((values[i], values[i + 1]), (inv, inv), rnd="rn", ftz=False)
-    packed = cute.make_rmem_tensor((16,), cutlass.Float4E2M1FN)
-    packed.store(s.load().to(cutlass.Float4E2M1FN))
-    return cute.recast_tensor(packed, Int64)[0]
+    lo = cvt_rn_e2m1x8_f32(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]).to(Uint64)
+    hi = cvt_rn_e2m1x8_f32(s[8], s[9], s[10], s[11], s[12], s[13], s[14], s[15]).to(Uint64)
+    return (lo | (hi << Uint64(32))).bitcast(Int64)
 
 
 @cute.jit

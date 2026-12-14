@@ -324,12 +324,41 @@ _DEQUANTIZER_CACHE: dict[tuple[int, int], Nvfp4BlockScaleDequantizer] = {}
 _CACHE_LOCK = threading.Lock()
 
 
-def _allocate_packed(shape, *, device):
-    import torch
+_TORCH: Any = None
+_FP4_DTYPE_UNSET = object()
+_FP4_DTYPE: Any = _FP4_DTYPE_UNSET
+_TRAINING_KERNELS_MOD: Any = None
 
+
+def _torch():
+    global _TORCH, _FP4_DTYPE
+    if _TORCH is None:
+        import torch
+
+        _TORCH = torch
+        _FP4_DTYPE = getattr(torch, "float4_e2m1fn_x2", None)
+    return _TORCH
+
+
+def _training_kernels():
+    global _TRAINING_KERNELS_MOD
+    if _TRAINING_KERNELS_MOD is None:
+        from . import _nvfp4_training_kernels as mod
+
+        _TRAINING_KERNELS_MOD = mod
+    return _TRAINING_KERNELS_MOD
+
+
+def _allocate_packed(shape, *, device):
+    torch = _torch()
     carrier = torch.empty(shape, device=device, dtype=torch.uint8)
-    fp4_dtype = getattr(torch, "float4_e2m1fn_x2", None)
-    return carrier.view(fp4_dtype) if fp4_dtype is not None else carrier
+    return carrier.view(_FP4_DTYPE) if _FP4_DTYPE is not None else carrier
+
+
+def _view_packed_from_i64(buf_i64, shape):
+    if _FP4_DTYPE is not None:
+        return buf_i64.view(_FP4_DTYPE).view(shape)
+    return buf_i64.view(_TORCH.uint8).view(shape)
 
 
 def nvfp4_block_scale_quantize(input_tensor, encode_scale) -> TupleDict:
@@ -405,27 +434,49 @@ def nvfp4_block_scale_dequantize(packed_tensor, scale_tensor, decode_scale):
     return output_tensor
 
 
-_AMAX_SCRATCH: dict[int, Any] = {}
+_AMAX_SCRATCH: dict[tuple[int, int], Any] = {}
+_AMAX_SCRATCH_DEV: dict[int, Any] = {}
+
+
+def _get_amax_scratch(device, custream):
+    dev_idx = device.index
+    if custream is None:
+        scratch = _AMAX_SCRATCH_DEV.get(dev_idx)
+        if scratch is None:
+            scratch = _torch().zeros((2,), dtype=_TORCH.int32, device=device)
+            _AMAX_SCRATCH_DEV[dev_idx] = scratch
+        return scratch
+    skey = (dev_idx, int(custream))
+    scratch = _AMAX_SCRATCH.get(skey)
+    if scratch is None:
+        scratch = _torch().zeros((2,), dtype=_TORCH.int32, device=device)
+        _AMAX_SCRATCH[skey] = scratch
+    return scratch
 
 
 def _auto_encode_decode_scales(tensor, custream):
-    """Derive [encode_scale, decode_scale] in one fused CuTeDSL pass (zero temp copy)."""
-    import torch
-    from ._nvfp4_training_kernels import compile_amax_scale
+    """Derive [encode_scale, decode_scale] in a single zero-memset hardware BF16x2/FP16x2 CuTeDSL kernel."""
+    torch = _torch()
 
     n_groups = tensor.numel() // 16
     device = tensor.device
     if n_groups > 0 and tensor.data_ptr() % 16 == 0:
-        dev_idx = device.index
-        partials = _AMAX_SCRATCH.get(dev_idx)
-        if partials is None:
-            partials = torch.empty((256,), dtype=torch.float32, device=device)
-            _AMAX_SCRATCH[dev_idx] = partials
+        scratch = _get_amax_scratch(device, custream)
         out = torch.empty((2,), dtype=torch.float32, device=device)
-        grid_x = min(256, max(1, (n_groups + 255) // 256))
-        with torch.cuda.device(device):
-            fn = compile_amax_scale(torch_dtype=tensor.dtype)
-            fn(tensor.view(-1), partials, out, n_groups, grid_x, custream)
+        grid_x = min(640, max(1, (n_groups * 2 + 255) // 256))
+        use_env = custream is None
+        fn = _training_kernels().compile_amax_scale(torch_dtype=tensor.dtype, use_env_stream=use_env)
+        if device.index == torch.cuda.current_device():
+            if use_env:
+                fn(tensor.view(-1), scratch, out, n_groups, grid_x)
+            else:
+                fn(tensor.view(-1), scratch, out, n_groups, grid_x, custream)
+        else:
+            with torch.cuda.device(device):
+                if use_env:
+                    fn(tensor.view(-1), scratch, out, n_groups, grid_x)
+                else:
+                    fn(tensor.view(-1), scratch, out, n_groups, grid_x, custream)
         return out[:1], out[1:]
     amax = torch.linalg.vector_norm(tensor, ord=float("inf")).to(torch.float32).clamp_min(1e-12)
     enc = ((6.0 * 448.0) / amax).reshape(1)
@@ -458,8 +509,7 @@ def nvfp4_quantize(
     When ``return_colwise=True``, executes a single-pass 16x128 SMEM-tiled kernel emitting both
     rowwise ``[M, K/2]`` and colwise transposed ``[K, ceil(M/16)*8]`` NVFP4 tensors.
     """
-    import torch
-    from ._nvfp4_training_kernels import compile_dual_quant, compile_rowwise_quant
+    torch = _torch()
 
     if not isinstance(input_tensor, torch.Tensor) or input_tensor.device.type != "cuda":
         raise TypeError("nvfp4_quantize requires a CUDA torch.Tensor")
@@ -475,97 +525,256 @@ def nvfp4_quantize(
         raise ValueError("return_colwise=True requires a 2D [M, K] tensor")
 
     device = x.device
-    custream = _as_custream(stream, device)
-    if encode_scale is None:
-        enc, dec = _auto_encode_decode_scales(x, custream)
-    else:
-        enc = encode_scale.to(device=device, dtype=torch.float32).reshape(1).contiguous()
-        dec = enc.reciprocal()
+    same_dev = device.index == torch.cuda.current_device()
+    use_env = stream is None
+    custream = None if use_env else _as_custream(stream, device)
 
     k_groups = k // 16
     m_pad = _round_up(m, 128) if swizzle_scales else m
     k_groups_pad = _round_up(k_groups, 4) if swizzle_scales else k_groups
+    total_groups = m * k_groups
+    fused_auto = encode_scale is None and (x.data_ptr() % 16 == 0)
 
-    packed_tensor = _allocate_packed((*orig_prefix, k // 2), device=device)
-    if swizzle_scales:
-        alloc_sf = torch.empty if (m_pad == m and k_groups_pad == k_groups) else torch.zeros
-        scale_tensor = alloc_sf((m_pad, k_groups_pad), device=device, dtype=torch.float8_e4m3fn)
-    else:
-        scale_tensor = torch.empty((*orig_prefix, k_groups), device=device, dtype=torch.float8_e4m3fn)
+    packed_i64 = torch.empty((total_groups,), device=device, dtype=torch.int64)
+    sf_shape = (m_pad, k_groups_pad) if swizzle_scales else (*orig_prefix, k_groups)
+    sf_numel = m_pad * k_groups_pad if swizzle_scales else total_groups
+    alloc_sf = torch.empty if (not swizzle_scales or (m_pad == m and k_groups_pad == k_groups)) else torch.zeros
+    scale_flat = alloc_sf((sf_numel,), device=device, dtype=torch.float8_e4m3fn)
 
     seed_u32 = int(rng_seed) & 0xFFFFFFFF
     off_u32 = int(rng_offset) & 0xFFFFFFFF
+    tk = _training_kernels()
 
     if not return_colwise:
         use_rht = rht if rht_row is None else rht_row
-        with torch.cuda.device(device):
-            fn = compile_rowwise_quant(
+        grid_x = min(4096, max(1, (total_groups + 255) // 256))
+        if fused_auto:
+            scratch = _get_amax_scratch(device, custream)
+            scales_out = torch.empty((2,), dtype=torch.float32, device=device)
+            amax_gx = min(640, max(1, (total_groups * 2 + 255) // 256))
+            fn = tk.compile_auto_rowwise_quant(
                 torch_dtype=x.dtype,
                 stochastic_rounding=stochastic_rounding,
                 rht=use_rht,
                 rht_sign_mask=rht_sign_mask,
                 swizzle_scales=swizzle_scales,
+                use_env_stream=use_env,
             )
-            total_groups = m * k_groups
-            grid_x = min(4096, max(1, (total_groups + 255) // 256))
-            fn(
-                x.view(-1),
-                enc,
-                packed_tensor.view(torch.int64).view(-1),
-                scale_tensor.view(-1),
-                m,
-                k_groups,
-                k_groups_pad,
-                seed_u32,
-                off_u32,
-                grid_x,
-                custream,
+            if same_dev:
+                if use_env:
+                    fn(x.view(-1), scratch, scales_out, packed_i64, scale_flat, total_groups, amax_gx, m, k_groups, k_groups_pad, seed_u32, off_u32, grid_x)
+                else:
+                    fn(
+                        x.view(-1),
+                        scratch,
+                        scales_out,
+                        packed_i64,
+                        scale_flat,
+                        total_groups,
+                        amax_gx,
+                        m,
+                        k_groups,
+                        k_groups_pad,
+                        seed_u32,
+                        off_u32,
+                        grid_x,
+                        custream,
+                    )
+            else:
+                with torch.cuda.device(device):
+                    if use_env:
+                        fn(x.view(-1), scratch, scales_out, packed_i64, scale_flat, total_groups, amax_gx, m, k_groups, k_groups_pad, seed_u32, off_u32, grid_x)
+                    else:
+                        fn(
+                            x.view(-1),
+                            scratch,
+                            scales_out,
+                            packed_i64,
+                            scale_flat,
+                            total_groups,
+                            amax_gx,
+                            m,
+                            k_groups,
+                            k_groups_pad,
+                            seed_u32,
+                            off_u32,
+                            grid_x,
+                            custream,
+                        )
+            enc, dec = scales_out[:1], scales_out[1:]
+        else:
+            if encode_scale is None:
+                enc, dec = _auto_encode_decode_scales(x, custream)
+            else:
+                enc = encode_scale.to(device=device, dtype=torch.float32).reshape(1).contiguous()
+                dec = enc.reciprocal()
+            fn = tk.compile_rowwise_quant(
+                torch_dtype=x.dtype,
+                stochastic_rounding=stochastic_rounding,
+                rht=use_rht,
+                rht_sign_mask=rht_sign_mask,
+                swizzle_scales=swizzle_scales,
+                use_env_stream=use_env,
             )
-        return TupleDict(packed_tensor=packed_tensor, scale_tensor=scale_tensor, encode_scale=enc, decode_scale=dec)
+            if same_dev:
+                if use_env:
+                    fn(x.view(-1), enc, packed_i64, scale_flat, m, k_groups, k_groups_pad, seed_u32, off_u32, grid_x)
+                else:
+                    fn(x.view(-1), enc, packed_i64, scale_flat, m, k_groups, k_groups_pad, seed_u32, off_u32, grid_x, custream)
+            else:
+                with torch.cuda.device(device):
+                    if use_env:
+                        fn(x.view(-1), enc, packed_i64, scale_flat, m, k_groups, k_groups_pad, seed_u32, off_u32, grid_x)
+                    else:
+                        fn(x.view(-1), enc, packed_i64, scale_flat, m, k_groups, k_groups_pad, seed_u32, off_u32, grid_x, custream)
+        return TupleDict(
+            packed_tensor=_view_packed_from_i64(packed_i64, (*orig_prefix, k // 2)),
+            scale_tensor=scale_flat.view(sf_shape),
+            encode_scale=enc,
+            decode_scale=dec,
+        )
 
     use_rht_row = rht if rht_row is None else rht_row
     use_rht_col = rht if rht_col is None else rht_col
     m_groups = (m + 15) // 16
     k_pad = _round_up(k, 128) if swizzle_scales else k
     m_groups_pad = _round_up(m_groups, 4) if swizzle_scales else m_groups
-    col_packed = _allocate_packed((k, m_groups * 8), device=device)
-    if swizzle_scales:
-        alloc_csf = torch.empty if (k_pad == k and m_groups_pad == m_groups) else torch.zeros
-        col_scale = alloc_csf((k_pad, m_groups_pad), device=device, dtype=torch.float8_e4m3fn)
-    else:
-        col_scale = torch.empty((k, m_groups), device=device, dtype=torch.float8_e4m3fn)
+    col_i64 = torch.empty((k * m_groups,), device=device, dtype=torch.int64)
+    csf_shape = (k_pad, m_groups_pad) if swizzle_scales else (k, m_groups)
+    alloc_csf = torch.empty if (not swizzle_scales or (k_pad == k and m_groups_pad == m_groups)) else torch.zeros
+    col_sf_flat = alloc_csf((csf_shape[0] * csf_shape[1],), device=device, dtype=torch.float8_e4m3fn)
+    gx, gy = (m + 127) // 128, (k + 127) // 128
 
-    with torch.cuda.device(device):
-        fn = compile_dual_quant(
+    if fused_auto:
+        scratch = _get_amax_scratch(device, custream)
+        scales_out = torch.empty((2,), dtype=torch.float32, device=device)
+        amax_gx = min(640, max(1, (total_groups * 2 + 255) // 256))
+        fn = tk.compile_auto_dual_quant(
             torch_dtype=x.dtype,
             stochastic_rounding=stochastic_rounding,
             rht_row=use_rht_row,
             rht_col=use_rht_col,
             rht_sign_mask=rht_sign_mask,
             swizzle_scales=swizzle_scales,
+            use_env_stream=use_env,
         )
-        fn(
-            x.view(-1),
-            enc,
-            packed_tensor.view(torch.int64).view(-1),
-            scale_tensor.view(-1),
-            col_packed.view(torch.int64).view(-1),
-            col_scale.view(-1),
-            m,
-            k,
-            m_groups_pad,
-            k_groups_pad,
-            seed_u32,
-            off_u32,
-            (m + 63) // 64,
-            (k + 63) // 64,
-            custream,
+        if same_dev:
+            if use_env:
+                fn(
+                    x.view(-1),
+                    scratch,
+                    scales_out,
+                    packed_i64,
+                    scale_flat,
+                    col_i64,
+                    col_sf_flat,
+                    total_groups,
+                    amax_gx,
+                    m,
+                    k,
+                    m_groups_pad,
+                    k_groups_pad,
+                    seed_u32,
+                    off_u32,
+                    gx,
+                    gy,
+                )
+            else:
+                fn(
+                    x.view(-1),
+                    scratch,
+                    scales_out,
+                    packed_i64,
+                    scale_flat,
+                    col_i64,
+                    col_sf_flat,
+                    total_groups,
+                    amax_gx,
+                    m,
+                    k,
+                    m_groups_pad,
+                    k_groups_pad,
+                    seed_u32,
+                    off_u32,
+                    gx,
+                    gy,
+                    custream,
+                )
+        else:
+            with torch.cuda.device(device):
+                if use_env:
+                    fn(
+                        x.view(-1),
+                        scratch,
+                        scales_out,
+                        packed_i64,
+                        scale_flat,
+                        col_i64,
+                        col_sf_flat,
+                        total_groups,
+                        amax_gx,
+                        m,
+                        k,
+                        m_groups_pad,
+                        k_groups_pad,
+                        seed_u32,
+                        off_u32,
+                        gx,
+                        gy,
+                    )
+                else:
+                    fn(
+                        x.view(-1),
+                        scratch,
+                        scales_out,
+                        packed_i64,
+                        scale_flat,
+                        col_i64,
+                        col_sf_flat,
+                        total_groups,
+                        amax_gx,
+                        m,
+                        k,
+                        m_groups_pad,
+                        k_groups_pad,
+                        seed_u32,
+                        off_u32,
+                        gx,
+                        gy,
+                        custream,
+                    )
+        enc, dec = scales_out[:1], scales_out[1:]
+    else:
+        if encode_scale is None:
+            enc, dec = _auto_encode_decode_scales(x, custream)
+        else:
+            enc = encode_scale.to(device=device, dtype=torch.float32).reshape(1).contiguous()
+            dec = enc.reciprocal()
+        fn = tk.compile_dual_quant(
+            torch_dtype=x.dtype,
+            stochastic_rounding=stochastic_rounding,
+            rht_row=use_rht_row,
+            rht_col=use_rht_col,
+            rht_sign_mask=rht_sign_mask,
+            swizzle_scales=swizzle_scales,
+            use_env_stream=use_env,
         )
+        if same_dev:
+            if use_env:
+                fn(x.view(-1), enc, packed_i64, scale_flat, col_i64, col_sf_flat, m, k, m_groups_pad, k_groups_pad, seed_u32, off_u32, gx, gy)
+            else:
+                fn(x.view(-1), enc, packed_i64, scale_flat, col_i64, col_sf_flat, m, k, m_groups_pad, k_groups_pad, seed_u32, off_u32, gx, gy, custream)
+        else:
+            with torch.cuda.device(device):
+                if use_env:
+                    fn(x.view(-1), enc, packed_i64, scale_flat, col_i64, col_sf_flat, m, k, m_groups_pad, k_groups_pad, seed_u32, off_u32, gx, gy)
+                else:
+                    fn(x.view(-1), enc, packed_i64, scale_flat, col_i64, col_sf_flat, m, k, m_groups_pad, k_groups_pad, seed_u32, off_u32, gx, gy, custream)
     return TupleDict(
-        packed_tensor=packed_tensor,
-        scale_tensor=scale_tensor,
-        colwise_packed_tensor=col_packed,
-        colwise_scale_tensor=col_scale,
+        packed_tensor=_view_packed_from_i64(packed_i64, (*orig_prefix, k // 2)),
+        scale_tensor=scale_flat.view(sf_shape),
+        colwise_packed_tensor=_view_packed_from_i64(col_i64, (k, m_groups * 8)),
+        colwise_scale_tensor=col_sf_flat.view(csf_shape),
         encode_scale=enc,
         decode_scale=dec,
     )
@@ -589,16 +798,19 @@ def nvfp4_quantize_weight_2d(
     ``gate_up_interleave=True`` (requires ``N % 32 == 0``), forward ``W`` and its scales are
     emitted directly in TRT-native 16-row interleaved gate/up layout while ``W^T`` remains logical.
     """
-    import torch
-    from ._nvfp4_training_kernels import compile_weight_2d_quant
+    torch = _torch()
 
     if not isinstance(weight, torch.Tensor) or weight.device.type != "cuda":
         raise TypeError("nvfp4_quantize_weight_2d requires a CUDA torch.Tensor")
     if weight.ndim not in (2, 3):
         raise ValueError(f"expected 2D [N,K] or 3D [E,N,K] weight; got shape {tuple(weight.shape)}")
     is_2d = weight.ndim == 2
-    w = (weight.unsqueeze(0) if is_2d else weight).contiguous()
-    e, n, k = w.shape
+    w = weight if weight.is_contiguous() else weight.contiguous()
+    if is_2d:
+        e = 1
+        n, k = w.shape
+    else:
+        e, n, k = w.shape
     if n <= 0 or k <= 0 or n % 16 != 0 or k % 16 != 0:
         raise ValueError(f"nvfp4_quantize_weight_2d requires N, K divisible by 16; got {(e, n, k)}")
     if gate_up_interleave and n % 32 != 0:
@@ -606,79 +818,191 @@ def nvfp4_quantize_weight_2d(
 
     swz_wt = swizzle_scales if swizzle_transpose_scales is None else bool(swizzle_transpose_scales)
     device = w.device
-    custream = _as_custream(stream, device)
-    if encode_scale is None:
-        enc, dec = _auto_encode_decode_scales(w, custream)
-    else:
-        enc = encode_scale.to(device=device, dtype=torch.float32).reshape(1).contiguous()
-        dec = enc.reciprocal()
+    same_dev = device.index == torch.cuda.current_device()
+    use_env = stream is None
+    custream = None if use_env else _as_custream(stream, device)
+
     n_groups = n // 16
     k_groups = k // 16
     n_pad = _round_up(n, 128) if swizzle_scales else n
     k_groups_pad = _round_up(k_groups, 4) if swizzle_scales else k_groups
     k_pad = _round_up(k, 128) if swz_wt else k
     n_groups_pad = _round_up(n_groups, 4) if swz_wt else n_groups
+    total_groups = e * n * k_groups
+    fused_auto = encode_scale is None and (w.data_ptr() % 16 == 0)
 
-    w_packed = _allocate_packed((e, n, k // 2), device=device)
-    if swizzle_scales:
-        alloc_w = torch.empty if (n_pad == n and k_groups_pad == k_groups) else torch.zeros
-        w_scale = alloc_w((e, n_pad, k_groups_pad), device=device, dtype=torch.float8_e4m3fn)
-    else:
-        w_scale = torch.empty((e, n, k_groups), device=device, dtype=torch.float8_e4m3fn)
+    w_sf_stride_e = (n_pad * k_groups_pad) if swizzle_scales else (n * k_groups)
+    wt_sf_stride_e = ((k_pad * n_groups_pad) if swz_wt else (k * n_groups)) if return_transpose else 0
 
-    wt_packed = None
-    wt_scale = None
+    w_i64 = torch.empty((total_groups,), device=device, dtype=torch.int64)
+    alloc_w = torch.empty if (not swizzle_scales or (n_pad == n and k_groups_pad == k_groups)) else torch.zeros
+    w_sf_flat = alloc_w((e * w_sf_stride_e,), device=device, dtype=torch.float8_e4m3fn)
+
+    wt_i64 = None
+    wt_sf_flat = None
     if return_transpose:
-        wt_packed = _allocate_packed((e, k, n // 2), device=device)
-        if swz_wt:
-            alloc_wt = torch.empty if (k_pad == k and n_groups_pad == n_groups) else torch.zeros
-            wt_scale = alloc_wt((e, k_pad, n_groups_pad), device=device, dtype=torch.float8_e4m3fn)
-        else:
-            wt_scale = torch.empty((e, k, n_groups), device=device, dtype=torch.float8_e4m3fn)
+        wt_i64 = torch.empty((e * k * n_groups,), device=device, dtype=torch.int64)
+        alloc_wt = torch.empty if (not swz_wt or (k_pad == k and n_groups_pad == n_groups)) else torch.zeros
+        wt_sf_flat = alloc_wt((e * wt_sf_stride_e,), device=device, dtype=torch.float8_e4m3fn)
 
-    w_sf_stride_e = w_scale.shape[1] * w_scale.shape[2]
-    wt_sf_stride_e = (wt_scale.shape[1] * wt_scale.shape[2]) if return_transpose else 0
+    gx, gy = (n + 127) // 128, (k + 127) // 128
+    tk = _training_kernels()
 
-    with torch.cuda.device(device):
-        fn = compile_weight_2d_quant(
+    if fused_auto:
+        scratch = _get_amax_scratch(device, custream)
+        scales_out = torch.empty((2,), dtype=torch.float32, device=device)
+        amax_gx = min(640, max(1, (total_groups * 2 + 255) // 256))
+        fn = tk.compile_auto_weight_2d_quant(
             torch_dtype=w.dtype,
             return_transpose=return_transpose,
             swizzle_scales=swizzle_scales,
             swizzle_transpose_scales=swz_wt,
             gate_up_interleave=gate_up_interleave,
+            use_env_stream=use_env,
         )
-        fn(
-            w.view(-1),
-            enc,
-            w_packed.view(torch.int64).view(-1),
-            w_scale.view(-1),
-            wt_packed.view(torch.int64).view(-1) if return_transpose else None,
-            wt_scale.view(-1) if return_transpose else None,
-            n,
-            k,
-            n_groups_pad,
-            k_groups_pad,
-            w_sf_stride_e,
-            wt_sf_stride_e,
-            (n + 63) // 64,
-            (k + 63) // 64,
-            e,
-            custream,
+        if same_dev:
+            if use_env:
+                fn(
+                    w.view(-1),
+                    scratch,
+                    scales_out,
+                    w_i64,
+                    w_sf_flat,
+                    wt_i64,
+                    wt_sf_flat,
+                    total_groups,
+                    amax_gx,
+                    n,
+                    k,
+                    n_groups_pad,
+                    k_groups_pad,
+                    w_sf_stride_e,
+                    wt_sf_stride_e,
+                    gx,
+                    gy,
+                    e,
+                )
+            else:
+                fn(
+                    w.view(-1),
+                    scratch,
+                    scales_out,
+                    w_i64,
+                    w_sf_flat,
+                    wt_i64,
+                    wt_sf_flat,
+                    total_groups,
+                    amax_gx,
+                    n,
+                    k,
+                    n_groups_pad,
+                    k_groups_pad,
+                    w_sf_stride_e,
+                    wt_sf_stride_e,
+                    gx,
+                    gy,
+                    e,
+                    custream,
+                )
+        else:
+            with torch.cuda.device(device):
+                if use_env:
+                    fn(
+                        w.view(-1),
+                        scratch,
+                        scales_out,
+                        w_i64,
+                        w_sf_flat,
+                        wt_i64,
+                        wt_sf_flat,
+                        total_groups,
+                        amax_gx,
+                        n,
+                        k,
+                        n_groups_pad,
+                        k_groups_pad,
+                        w_sf_stride_e,
+                        wt_sf_stride_e,
+                        gx,
+                        gy,
+                        e,
+                    )
+                else:
+                    fn(
+                        w.view(-1),
+                        scratch,
+                        scales_out,
+                        w_i64,
+                        w_sf_flat,
+                        wt_i64,
+                        wt_sf_flat,
+                        total_groups,
+                        amax_gx,
+                        n,
+                        k,
+                        n_groups_pad,
+                        k_groups_pad,
+                        w_sf_stride_e,
+                        wt_sf_stride_e,
+                        gx,
+                        gy,
+                        e,
+                        custream,
+                    )
+        enc, dec = scales_out[:1], scales_out[1:]
+    else:
+        if encode_scale is None:
+            enc, dec = _auto_encode_decode_scales(w, custream)
+        else:
+            enc = encode_scale.to(device=device, dtype=torch.float32).reshape(1).contiguous()
+            dec = enc.reciprocal()
+        fn = tk.compile_weight_2d_quant(
+            torch_dtype=w.dtype,
+            return_transpose=return_transpose,
+            swizzle_scales=swizzle_scales,
+            swizzle_transpose_scales=swz_wt,
+            gate_up_interleave=gate_up_interleave,
+            use_env_stream=use_env,
         )
+        if same_dev:
+            if use_env:
+                fn(w.view(-1), enc, w_i64, w_sf_flat, wt_i64, wt_sf_flat, n, k, n_groups_pad, k_groups_pad, w_sf_stride_e, wt_sf_stride_e, gx, gy, e)
+            else:
+                fn(w.view(-1), enc, w_i64, w_sf_flat, wt_i64, wt_sf_flat, n, k, n_groups_pad, k_groups_pad, w_sf_stride_e, wt_sf_stride_e, gx, gy, e, custream)
+        else:
+            with torch.cuda.device(device):
+                if use_env:
+                    fn(w.view(-1), enc, w_i64, w_sf_flat, wt_i64, wt_sf_flat, n, k, n_groups_pad, k_groups_pad, w_sf_stride_e, wt_sf_stride_e, gx, gy, e)
+                else:
+                    fn(
+                        w.view(-1),
+                        enc,
+                        w_i64,
+                        w_sf_flat,
+                        wt_i64,
+                        wt_sf_flat,
+                        n,
+                        k,
+                        n_groups_pad,
+                        k_groups_pad,
+                        w_sf_stride_e,
+                        wt_sf_stride_e,
+                        gx,
+                        gy,
+                        e,
+                        custream,
+                    )
 
-    if is_2d:
-        w_packed = w_packed.squeeze(0)
-        w_scale = w_scale.squeeze(0)
-        if return_transpose:
-            wt_packed = wt_packed.squeeze(0)
-            wt_scale = wt_scale.squeeze(0)
-
+    w_sf_shape = ((n_pad, k_groups_pad) if swizzle_scales else (n, k_groups)) if is_2d else ((e, n_pad, k_groups_pad) if swizzle_scales else (e, n, k_groups))
+    w_packed = _view_packed_from_i64(w_i64, (n, k // 2) if is_2d else (e, n, k // 2))
+    w_scale = w_sf_flat.view(w_sf_shape)
     if return_transpose:
+        wt_sf_shape = ((k_pad, n_groups_pad) if swz_wt else (k, n_groups)) if is_2d else ((e, k_pad, n_groups_pad) if swz_wt else (e, k, n_groups))
         return TupleDict(
             packed_tensor=w_packed,
             scale_tensor=w_scale,
-            transposed_packed_tensor=wt_packed,
-            transposed_scale_tensor=wt_scale,
+            transposed_packed_tensor=_view_packed_from_i64(wt_i64, (k, n // 2) if is_2d else (e, k, n // 2)),
+            transposed_scale_tensor=wt_sf_flat.view(wt_sf_shape),
             encode_scale=enc,
             decode_scale=dec,
         )
