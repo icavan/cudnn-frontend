@@ -1,0 +1,25 @@
+test/python/linear_attention/frost/test_kda_execution.py
+  h_4fcb07cc3ccaae 14-24,286-478
+python/cudnn/linear_attention/frost/kernel/kda_chain_backward_f16.py
+  h_4fcb07cc3ccaae 458-459,461-462,468-476,526,557-559,639,668,730,756,957,987
+python/cudnn/linear_attention/frost/kda_engine.py
+  h_4fcb07cc3ccaae 873-874,1123-1133,1446
+python/cudnn/linear_attention/frost/common/gate_bwd.py
+  h_4fcb07cc3ccaae 417-519,570-606,1069
+python/cudnn/linear_attention/frost/kernel/kda_bprop_f16.py
+  h_4fcb07cc3ccaae 146,2751-2755,2775-2777,2805-2806,2816-2821,2824-2843,3475-3551,3594-3628,3633-3636,3646-3681,3708-3739,3759-3760,3762-3763,3766-3790,4136-4137,4171-4172,4206-4207,4653-4657,4711,4823,4836
+  h_4fcb07cc3ccaae 2807-2815,2822-2823,3637-3645,3682-3686,3764-3765
+python/cudnn/linear_attention/frost/kernel/kda_uncut_backward_f16.py
+  h_4fcb07cc3ccaae 578-579,582-593,681-682,772-773,775-776,782-790,854,879,943,967,1041,1072,1174,1259,1395,1417
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "40e92c58b1d0455f3b89daaf20c5cd7379a239b5",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
