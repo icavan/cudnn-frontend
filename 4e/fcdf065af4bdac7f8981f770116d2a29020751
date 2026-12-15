@@ -1,0 +1,19 @@
+python/cudnn/moe_ep/_nvfp4_pack.py
+  h_4fcb07cc3ccaae 40-63,71-72,91,93
+python/cudnn/moe_ep/_nvfp4_training.py
+  h_4fcb07cc3ccaae 643-648
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  h_4fcb07cc3ccaae 233-254,257-258,269-270,273,275-276,299-302,304,311-399
+  h_4fcb07cc3ccaae 281-282,303
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4efcdf065af4bdac7f8981f770116d2a29020751",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
