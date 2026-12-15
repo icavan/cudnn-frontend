@@ -1,0 +1,22 @@
+python/cudnn/moe_ep/_nvfp4_fused.py
+  h_4fcb07cc3ccaae 980-981
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/token_comm.py
+  h_4fcb07cc3ccaae 1137,1143-1164,1169-1190,1203-1224
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/token_comm_dedup.py
+  h_4fcb07cc3ccaae 1381-1384
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_mega_moe_kernel.py
+  h_4fcb07cc3ccaae 303-304
+test/python/moe_ep/test_nvfp4_megamoe_forward.py
+  h_4fcb07cc3ccaae 318-324,406-454
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "2910fd81c1d9b11f6f72b6a5c271959a88d3bad5",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
