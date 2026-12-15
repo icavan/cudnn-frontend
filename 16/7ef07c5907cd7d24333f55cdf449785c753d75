@@ -1,0 +1,32 @@
+python/cudnn/quantize/nvfp4_training/fused_api.py
+  h_4fcb07cc3ccaae 1-724
+python/cudnn/quantize/nvfp4_training/primitives.py
+  h_4fcb07cc3ccaae 393-422
+test/python/api_index/api_index.txt
+  h_4fcb07cc3ccaae 1780,1801,1807-1808
+python/cudnn/ops/__init__.py
+  h_4fcb07cc3ccaae 92-95
+docs/operations/overview.md
+  h_4fcb07cc3ccaae 102
+test/python/quantize/cutedsl/test_nvfp4_fused_training_ops.py
+  h_4fcb07cc3ccaae 1-354
+docs/operations/block_scaling/nvfp4_fused_training_ops.md
+  h_4fcb07cc3ccaae 1-17
+python/cudnn/quantize/nvfp4_training/__init__.py
+  h_4fcb07cc3ccaae 15-18
+python/cudnn/quantize/nvfp4_training/fused_kernels.py
+  h_4fcb07cc3ccaae 1-1389
+docs/fern/versions/latest.yml
+  h_4fcb07cc3ccaae 128-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "167ef07c5907cd7d24333f55cdf449785c753d75",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
