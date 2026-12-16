@@ -1,0 +1,16 @@
+python/cudnn/moe_ep/_config.py
+  h_4fcb07cc3ccaae 143-146
+python/cudnn/moe_ep/api.py
+  h_4fcb07cc3ccaae 17,1848-1858
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "1dcc5a9f43b15791e9331eabaf7cc4f42b0472ab",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
