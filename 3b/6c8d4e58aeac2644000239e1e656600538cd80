@@ -1,0 +1,16 @@
+python/cudnn/csa/selection_cp/__init__.py
+  h_4fcb07cc3ccaae 29-31,58,230,236-244,353-363,380-384,394,720-727,733-736
+python/cudnn/csa/selection_cp/_heuristic.py
+  h_4fcb07cc3ccaae 66-78,80,84,89-90,95-103,107,112-116,125-128,135-192,255-256,263-265,273,286-287,294,300,304-307,323,325,327
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "3b6c8d4e58aeac2644000239e1e656600538cd80",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
