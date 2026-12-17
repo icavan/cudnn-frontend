@@ -1,0 +1,44 @@
+benchmark/norms/benchmark_batch_invariant_rmsnorm.py
+  h_4fcb07cc3ccaae 47-48,92-93,95,103,406,495,502-513
+python/cudnn/conv/frost/templates/sm100_conv_fprop.py
+  h_4fcb07cc3ccaae 78,88,94,293-295,299,338,397-410,418-420,1390,1393,1568,1580,1753
+python/cudnn/linear_attention/frost/common/gate_bwd.py
+  h_4fcb07cc3ccaae 417-519,570-606,1069
+python/cudnn/linear_attention/frost/kda_engine.py
+  h_4fcb07cc3ccaae 873-874,1123-1133,1446
+python/cudnn/linear_attention/frost/kernel/kda_bprop_f16.py
+  h_4fcb07cc3ccaae 1528,1784-1787,2751-2756,2776-2778,2806-2834,2892-2894,3226,3430-3432,3508-3601,3614,3630,3648-3674,4020-4021,4055-4056,4090-4091,4148-4151,4379,4540-4545,4599,4711,4724,4737-4743,4769
+python/cudnn/linear_attention/frost/kernel/kda_chain_backward_f16.py
+  h_4fcb07cc3ccaae 458-459,461-462,468-476,526,557-559,639,730,756,957
+python/cudnn/linear_attention/frost/kernel/kda_uncut_backward_f16.py
+  h_4fcb07cc3ccaae 578-579,582-593,681-682,772-773,775-776,782-790,854,879,943,1041,1072,1174,1259,1395
+python/cudnn/norm/batch_invariant/_heuristic.py
+  h_4fcb07cc3ccaae 14,25-27,53,98,105,128,235,259,332,335,347,350-351,353,357-359,362,365,398,437,443,448-449,451-453,458,466
+python/cudnn/norm/batch_invariant/_knobs.py
+  h_4fcb07cc3ccaae 28,69
+python/cudnn/norm/batch_invariant/_schedule.py
+  h_4fcb07cc3ccaae 15,85,88-89,91,96,113,120,124-125
+python/cudnn/norm/batch_invariant/engine.py
+  h_4fcb07cc3ccaae 655,875,889,891
+python/cudnn/norm/batch_invariant/kernel.py
+  h_4fcb07cc3ccaae 21-24,28,45,47,53-58,82,164-165,386,392,398-403,407,409,412-414,416-420,424-426,428-429,432,434,436-437,441,542-543,552,573,575,577-579,581-583,623-624,626-627,632-649,653-654,662,664,668-672,681-685,693-696,698-712,715-721,751,753,756-784,792-793,796,801-804,856,887,892-899,922-925,927,952,995,1009,1016-1022,1024-1067,1082,1086-1087,1092-1094,1101-1106,1110,1112,1115,1117,1121-1132,1138-1144,1147-1149,1152-1153,1159,1188,1194-1200,1207,1211-1212,1214-1218,1220-1224,1228,1232,1234-1235,1243-1247,1249-1251,1273-1276,1279-1280,1284-1285,1310-1316,1367,1370,1386-1387,1391,1393-1397,1408,1413,1415,1421-1423,1429-1430,1432-1433,1440,1443,1445,1451,1522-1523,1526,1531-1534
+test/python/linear_attention/frost/test_kda_execution.py
+  h_4fcb07cc3ccaae 14-24,286-478
+test/python/norm/batch_invariant/README.md
+  h_4fcb07cc3ccaae 33-35
+test/python/norm/batch_invariant/bi_rmsnorm_utils.py
+  h_4fcb07cc3ccaae 55,97,101,103,105-106,112-113,173,177,179-181,186,190,193,571-573,578,580
+test/python/norm/batch_invariant/test_bi_rmsnorm_dispatch.py
+  h_4fcb07cc3ccaae 130-131,133-134,147,149-151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "9f55b285f1aa9313780c02829e294409d4f8c1cb",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

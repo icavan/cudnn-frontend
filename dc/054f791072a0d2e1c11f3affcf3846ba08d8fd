@@ -1,0 +1,20 @@
+docs/operations/block_scaling/nvfp4_training_quantize.md
+  h_4fcb07cc3ccaae 78-88
+python/cudnn/quantize/nvfp4_training/api.py
+  h_4fcb07cc3ccaae 156-162
+python/cudnn/quantize/nvfp4_training/kernels.py
+  h_4fcb07cc3ccaae 230-238,1057-1058,1066,1098-1099,1107,1143-1144,1153,1190-1191,1200
+test/python/quantize/cutedsl/test_nvfp4_training_quantize.py
+  h_4fcb07cc3ccaae 251-255,259,309-335
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "dc054f791072a0d2e1c11f3affcf3846ba08d8fd",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

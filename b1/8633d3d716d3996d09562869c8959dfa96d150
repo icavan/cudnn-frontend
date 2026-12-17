@@ -1,0 +1,18 @@
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_epilogue.py
+  h_4fcb07cc3ccaae 2294,2521,2620-2624,2633-2637
+  h_4fcb07cc3ccaae 2162,2166
+python/cudnn/moe_ep/_nvfp4_fused.py
+  h_4fcb07cc3ccaae 1079-1080,1083,1085-1102,1105-1106,1112
+  h_4fcb07cc3ccaae 1103-1104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "b18633d3d716d3996d09562869c8959dfa96d150",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

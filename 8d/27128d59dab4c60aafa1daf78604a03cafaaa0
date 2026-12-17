@@ -1,0 +1,16 @@
+python/cudnn/quantize/nvfp4_training/fused_api.py
+  h_4fcb07cc3ccaae 96-118,556,647-684,690,706-707,710-711,716-717,719,724-725,727-729,759-760,784-789
+test/python/quantize/cutedsl/test_nvfp4_fused_training_ops.py
+  h_4fcb07cc3ccaae 72-73,501,504-516
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "8d27128d59dab4c60aafa1daf78604a03cafaaa0",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

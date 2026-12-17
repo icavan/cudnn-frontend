@@ -1,0 +1,24 @@
+docs/operations/moe_ep.md
+  h_4fcb07cc3ccaae 940,945-947,953-957,960-970
+python/cudnn/moe_ep/_config.py
+  h_4fcb07cc3ccaae 94-118
+python/cudnn/moe_ep/_nvfp4_fused.py
+  h_4fcb07cc3ccaae 1254-1258
+python/cudnn/moe_ep/_types.py
+  h_4fcb07cc3ccaae 460-464,471-475,501-519,523,525-536,545-548,565-571
+python/cudnn/moe_ep/api.py
+  h_4fcb07cc3ccaae 1206-1207,1209-1215,1374-1381
+test/python/moe_ep/test_nvfp4_megamoe_forward.py
+  h_4fcb07cc3ccaae 576-599
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "fecd1a2cc587e5ac8bf30165f1ed1cfd68ba2fb8",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

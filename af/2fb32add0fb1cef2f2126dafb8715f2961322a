@@ -1,0 +1,20 @@
+python/cudnn/moe_ep/_nvfp4_forward.py
+  h_4fcb07cc3ccaae 12,95,103,164
+python/cudnn/moe_ep/_nvfp4_pack.py
+  h_4fcb07cc3ccaae 12,380,625,738-739,777-778,994,998,1036-1037,1080,1084,1125-1126,1419-1420,1540-1541
+python/cudnn/moe_ep/_nvfp4_peer.py
+  h_4fcb07cc3ccaae 16,46,94,104,110,126,140,150,162,173,185
+python/cudnn/moe_ep/_nvfp4_schedule.py
+  h_4fcb07cc3ccaae 16,177-178,239
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "af2fb32add0fb1cef2f2126dafb8715f2961322a",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

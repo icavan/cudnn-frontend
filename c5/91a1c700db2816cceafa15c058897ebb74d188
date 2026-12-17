@@ -1,0 +1,21 @@
+python/cudnn/quantize/nvfp4_training/kernels.py
+  h_4fcb07cc3ccaae 26,70-104,320,343-344,350,352,432,485-486,497,499,523-524,535,537,571-572,583,585,669,745,781,873
+test/python/quantize/cutedsl/test_nvfp4_training_quantize.py
+  h_4fcb07cc3ccaae 336-395
+python/cudnn/quantize/nvfp4_training/primitives.py
+  h_4fcb07cc3ccaae 14
+python/cudnn/quantize/nvfp4_training/api.py
+  h_4fcb07cc3ccaae 179,197,199,206,254,289,346,436,458,460,466,524
+  h_4fcb07cc3ccaae 22,198,459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c591a1c700db2816cceafa15c058897ebb74d188",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+python/cudnn/moe_ep/__init__.py
+  h_4fcb07cc3ccaae 16,31,67,79
+python/cudnn/moe_ep/_config.py
+  h_4fcb07cc3ccaae 16,103-106,111-113,130-134,137-140
+python/cudnn/moe_ep/_nvfp4.py
+  h_4fcb07cc3ccaae 1-212
+python/cudnn/moe_ep/_nvfp4_autograd.py
+  h_4fcb07cc3ccaae 1-188
+python/cudnn/moe_ep/_nvfp4_batch.py
+  h_4fcb07cc3ccaae 1-317
+python/cudnn/moe_ep/_nvfp4_dgrad_gemm.py
+  h_4fcb07cc3ccaae 1-1687
+python/cudnn/moe_ep/_nvfp4_forward.py
+  h_4fcb07cc3ccaae 1-265
+python/cudnn/moe_ep/_nvfp4_pack.py
+  h_4fcb07cc3ccaae 1-1308
+python/cudnn/moe_ep/_nvfp4_peer.py
+  h_4fcb07cc3ccaae 1-456
+python/cudnn/moe_ep/_nvfp4_ring.py
+  h_4fcb07cc3ccaae 1-200
+python/cudnn/moe_ep/_nvfp4_schedule.py
+  h_4fcb07cc3ccaae 1-219
+python/cudnn/moe_ep/_nvfp4_training.py
+  h_4fcb07cc3ccaae 1-865
+python/cudnn/moe_ep/_nvfp4_wgrad.py
+  h_4fcb07cc3ccaae 1-144
+python/cudnn/moe_ep/_types.py
+  h_4fcb07cc3ccaae 404-469,575-616,645-648,677,748
+python/cudnn/moe_ep/api.py
+  h_4fcb07cc3ccaae 46,1251,1254,1430-1431,1437-1444,1452-1508,1688,1690-1694,1700-1711,1844
+test/python/api_index/api_index.txt
+  h_4fcb07cc3ccaae 1215,1258,1262-1263,1271-1274,1446-1447,1449,1466-1467,1473-1474,1489,1607
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  h_4fcb07cc3ccaae 1-213
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "1a6dd0e387bdfeff4ac28b110a6935fa9617d3ea",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

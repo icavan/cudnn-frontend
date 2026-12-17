@@ -1,0 +1,24 @@
+python/cudnn/csa/selection_cp/__init__.py
+  h_4fcb07cc3ccaae 21-40,51-55,57,83-221,223-224,227-244,248,333-355,363-369,379-493,631-634,637,643-697
+python/cudnn/csa/selection_cp/_layout.py
+  h_4fcb07cc3ccaae 125-128
+python/cudnn/csa/selection_cp/_routing.py
+  h_4fcb07cc3ccaae 11,233-413
+python/cudnn/deepseek_sparse_attention/indexer_forward/_compressed_top_k_sm100.py
+  h_4fcb07cc3ccaae 39,107-114,116-122,1004-1005,1008-1009,1097-1098,1101-1102
+python/cudnn/deepseek_sparse_attention/indexer_top_k/compress_top_k_sm100.py
+  h_4fcb07cc3ccaae 295-306
+test/python/compressed_sparse_attention/cutedsl/test_selection_cp.py
+  h_4fcb07cc3ccaae 459-472,579
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "3c9ac1c4c812476d44150ac47976ab8850a90dd6",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

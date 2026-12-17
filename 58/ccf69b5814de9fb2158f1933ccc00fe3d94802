@@ -1,0 +1,36 @@
+python/cudnn/quantize/nvfp4_training/__init__.py
+  h_4fcb07cc3ccaae 1-26
+test/python/api_index/api_index.txt
+  h_4fcb07cc3ccaae 1785-1786
+python/cudnn/quantize/nvfp4_training/kernels.py
+  h_4fcb07cc3ccaae 1-1048,1050-1088,1090-1132,1134-1178,1180-1226,1228-1272,1274-1311
+  h_4fcb07cc3ccaae 1049,1089,1133,1179,1227,1273
+docs/fern/versions/latest.yml
+  h_4fcb07cc3ccaae 125-127
+python/cudnn/quantize/nvfp4_training/api.py
+  h_4fcb07cc3ccaae 1-17,19-35,38-69,72-96,98-104,106,108-171,174-184,186-218,220-264,266-287,290-302,304-357,359-455,458-477,479-533,535-593
+  h_4fcb07cc3ccaae 18,36-37,70-71,97,105,107,172-173,185,219,265,288-289,303,358,456-457,478,534
+test/python/quantize/cutedsl/test_nvfp4_training_quantize.py
+  h_4fcb07cc3ccaae 1-265,270-275
+  h_4fcb07cc3ccaae 266-269,276-303
+docs/operations/overview.md
+  h_4fcb07cc3ccaae 101
+python/cudnn/ops/__init__.py
+  h_4fcb07cc3ccaae 90-91
+python/cudnn/quantize/nvfp4_training/primitives.py
+  h_4fcb07cc3ccaae 1-392
+docs/operations/block_scaling/nvfp4_training_quantize.md
+  h_4fcb07cc3ccaae 1-72,79
+  h_4fcb07cc3ccaae 73-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "58ccf69b5814de9fb2158f1933ccc00fe3d94802",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

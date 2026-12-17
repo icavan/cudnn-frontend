@@ -1,0 +1,16 @@
+test/python/compressed_sparse_attention/cutedsl/test_selection_cp.py
+  h_4fcb07cc3ccaae 14,17,43-47,55,119-120,122-128,181,183-221,264-266,268-272,633-749
+benchmark/csa/selection_cp_training.py
+  h_4fcb07cc3ccaae 186-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "90bb2573e78f2f321ea3351d3b292b7c44d9243f",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
