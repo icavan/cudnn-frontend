@@ -1,0 +1,42 @@
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_4555da39a615fa::t_7060537329986b 1547-1548,1552,1558-1564,1580-1583,1606-1611,1663,1665-1666,1668-1671,1673-1679,1681-1690
+  s_4555da39a615fa::t_75e53c13ffb6d5 1612-1637
+test/python/determinism_goldens/README.md
+  s_4555da39a615fa::t_133f6f14b7901d 97-104
+test/python/api_index/api_index.txt
+  s_4555da39a615fa::t_133f6f14b7901d 1208
+python/cudnn/moe_ep/_nvfp4_autograd.py
+  s_4555da39a615fa::t_c3e020efa2de65 105,109-110
+python/cudnn/moe_ep/_types.py
+  s_4555da39a615fa::t_c3e020efa2de65 9,93-100,103-107,114,117-118,145-148,180,183-186,397-398,438,480-481,716-717,744-749
+docs/operations/determinism.md
+  s_4555da39a615fa::t_133f6f14b7901d 153
+python/cudnn/moe_ep/api.py
+  s_4555da39a615fa::t_133f6f14b7901d 1803-1805
+docs/operations/moe_ep.md
+  s_4555da39a615fa::t_7060537329986b 1041-1043,1073-1074
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_4555da39a615fa::t_7060537329986b 586-592,652,708,1359,1370-1379
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "de0604d374c2338e6021db6245570cae53df623e",
+  "prompts": {},
+  "sessions": {
+    "s_4555da39a615fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28514-b2ed-79b1-8d49-1d3e628e2ea4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_133f6f14b7901d": 2,
+    "t_7060537329986b": 2,
+    "t_75e53c13ffb6d5": 2,
+    "t_c3e020efa2de65": 2
+  }
+}
