@@ -1,0 +1,27 @@
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h16.py
+  s_af44f7fc765354::t_d4b515d6df27b3 9-10,12,664,833,835,1147,1528,1575,1771,1774,2185,2285,2300,2304,2308,2312-2313,2320-2334
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h32.py
+  s_af44f7fc765354::t_8be2971bbb5008 754
+python/cudnn/frost/tile_dsl/_release_zero.py
+  s_af44f7fc765354::t_ee4a8b200b93ea 1-72
+python/cudnn/frost/tile_dsl/consume.py
+  s_af44f7fc765354::t_9a4ed2328216cc 70
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_af44f7fc765354::t_f8f5ae55eec126 4698-4725
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "2f8b191386feece0f09fa5371e60e13a483cbbbd",
+  "prompts": {},
+  "sessions": {
+    "s_af44f7fc765354": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28355-8af7-7842-a634-c202c547f419",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  }
+}
