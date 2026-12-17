@@ -1,0 +1,31 @@
+test/python/quantize/cutedsl/test_nvfp4_fused_training_ops.py
+  s_4555da39a615fa::t_34bb863629a251 422,432-442,444-490
+  s_4555da39a615fa::t_3d0f43089ffa1c 443
+  s_4555da39a615fa::t_766edfeccaddf7 491-492
+python/cudnn/quantize/nvfp4_training/fused_api.py
+  s_4555da39a615fa::t_3d0f43089ffa1c 825-827
+python/cudnn/quantize/nvfp4_training/fused_kernels.py
+  s_4555da39a615fa::t_3d0f43089ffa1c 57,1373-1374,1396-1397,1399-1400,1402-1403,1411-1412
+docs/operations/block_scaling/nvfp4_fused_training_ops.md
+  s_4555da39a615fa::t_3d0f43089ffa1c 34-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c43f0682c331b0a527ac6697675994ef2579c442",
+  "prompts": {},
+  "sessions": {
+    "s_4555da39a615fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28514-b2ed-79b1-8d49-1d3e628e2ea4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_34bb863629a251": 2,
+    "t_3d0f43089ffa1c": 2
+  }
+}
