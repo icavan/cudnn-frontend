@@ -1,0 +1,16 @@
+python/cudnn/linear_attention/frost/common/kda_steep_decay.py
+  h_68893c29d2db26 95-96,206-273,283-313
+test/python/linear_attention/frost/test_kda_execution.py
+  h_68893c29d2db26 25,746-782
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c1e48ca5b0dc4fd5b940f3280f896034d08c025b",
+  "prompts": {},
+  "humans": {
+    "h_68893c29d2db26": {
+      "author": "huanxian <yz262713@antgroup.com>"
+    }
+  }
+}

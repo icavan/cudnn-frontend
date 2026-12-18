@@ -1,0 +1,19 @@
+python/cudnn/deepseek_sparse_attention/indexer_backward/indexer_backward_sm90.py
+  s_498443b0f471a6::t_32b4efe3320b14 687
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "f3a612b19eee535b16ac31cf5dba64d1d1df67c1",
+  "prompts": {},
+  "sessions": {
+    "s_498443b0f471a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28481-da08-7b11-8fd8-895c1203df58",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  }
+}
