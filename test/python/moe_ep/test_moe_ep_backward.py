@@ -1711,7 +1711,7 @@ def _prepare_blackwell_backward(resolved):
 
 
 @pytest.mark.L0
-def test_blackwell_backward_declines_ds3_outside_qualified_workload():
+def test_blackwell_backward_accepts_generic_ds3_and_declines_oversized_intermediate():
     from cudnn import MoeEpTuningConfig
 
     resolved = _training_config(
@@ -1721,16 +1721,30 @@ def test_blackwell_backward_declines_ds3_outside_qualified_workload():
         top_k=8,
         max_tokens_per_rank=2048,
         physical_recv_pool_rows=None,
+        combine_format="bf16",
+        ep_size=8,
+        ep_global_ranks=(0, 1, 2, 3, 4, 5, 6, 7),
+        experts_per_rank=4,
+        training_backward_tuning=MoeEpTuningConfig(dgrad_optimization="ds3_ep4_pattern"),
+    )
+    prepared = _prepare_blackwell_backward(resolved)
+    assert prepared.kernel.resolved_dgrad_config["dgrad_optimization_profile"] == "ds3_ep4_v1"
+
+    oversized = _training_config(
+        num_experts=16,
+        hidden_size=1024,
+        intermediate_size=4096,
+        top_k=2,
+        max_tokens_per_rank=256,
+        physical_recv_pool_rows=None,
         combine_format="mxfp8",
-        ep_size=4,
-        ep_global_ranks=(0, 1, 2, 3),
+        ep_size=2,
+        ep_global_ranks=(0, 1),
         experts_per_rank=8,
         training_backward_tuning=MoeEpTuningConfig(dgrad_optimization="ds3_ep4_pattern"),
     )
-    with pytest.raises(
-        NotImplementedError, match="qualified on Blackwell SM100 only for the DS3 EP4 workload: ds3_ep4_v1 unsupported problem: max_tokens_per_rank=2048"
-    ):
-        _prepare_blackwell_backward(resolved)
+    with pytest.raises(NotImplementedError, match="30 ready-mask bits"):
+        _prepare_blackwell_backward(oversized)
 
 
 @pytest.mark.L0
@@ -3022,14 +3036,8 @@ def _skip_forward_tuning_declined_on_device(device: torch.device, tuning: dict, 
 
 
 def _skip_dgrad_profile_declined_on_device(device: torch.device, dgrad_optimization: str) -> None:
-    """Skip ds3_ep4_pattern off the DS3 EP4 workload on Blackwell SM100, which declines it there (see prepare_backward_kernel)."""
-
-    from cudnn.moe_ep._megamoe_backend.mxfp8._arch import BLACKWELL_SM100, architecture_for
-
-    if dgrad_optimization == "ds3_ep4_pattern" and architecture_for(torch.cuda.get_device_capability(device)) is BLACKWELL_SM100:
-        pytest.skip(
-            "ds3_ep4_pattern is qualified on Blackwell SM100 only for the DS3 EP4 workload; test_ds3_ep4_profiles_match_baseline_and_reference covers it"
-        )
+    """No-op hook retained for callers: Blackwell SM100/SM103 and Rubin SM107 both support generic ds3_ep4_pattern."""
+    _ = (device, dgrad_optimization)
 
 
 _TRAINING_FORWARD_TUNING_CASES = {

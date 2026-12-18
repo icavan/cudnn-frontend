@@ -14,11 +14,27 @@ _COMBINE_WIRE_FORMATS = {
 
 
 def operand_dtype(value: MoeFormat):
-    """Resolve the kernel payload type only after the DSL compatibility check."""
+    """Resolve the activation/gradient kernel payload type only after the DSL compatibility check."""
 
     import cutlass
 
-    return {MoeFormat.MXFP8: cutlass.Float8E4M3FN, MoeFormat.MXFP8_E5M2: cutlass.Float8E5M2}[value]
+    return {
+        MoeFormat.MXFP8: cutlass.Float8E4M3FN,
+        MoeFormat.MXFP8_E5M2: cutlass.Float8E5M2,
+        MoeFormat.MXFP4_MXFP8: cutlass.Float8E4M3FN,
+    }[value]
+
+
+def weight_operand_dtype(value: MoeFormat):
+    """Resolve the weight kernel payload type only after the DSL compatibility check."""
+
+    import cutlass
+
+    return {
+        MoeFormat.MXFP8: cutlass.Float8E4M3FN,
+        MoeFormat.MXFP8_E5M2: cutlass.Float8E5M2,
+        MoeFormat.MXFP4_MXFP8: cutlass.Float4E2M1FN,
+    }[value]
 
 
 def combine_wire_format(value: MoeFormat | str) -> str:
@@ -27,4 +43,4 @@ def combine_wire_format(value: MoeFormat | str) -> str:
     return _COMBINE_WIRE_FORMATS[parse_format(value)]
 
 
-__all__ = ["combine_wire_format", "operand_dtype"]
+__all__ = ["combine_wire_format", "operand_dtype", "weight_operand_dtype"]

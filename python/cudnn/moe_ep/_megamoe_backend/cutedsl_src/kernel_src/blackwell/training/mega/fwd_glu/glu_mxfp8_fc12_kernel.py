@@ -63,6 +63,11 @@ class _EpilogueCommView:
 # Sm100Mxfp8GluFc12Kernel
 # =============================================================================
 
+# L2 TMA cache policy descriptors (PTX 8.0+ / Hopper+ / Blackwell):
+# EVICT_LAST encourages L2 retention for expert weights reused across M token tiles.
+_TMA_L2_EVICT_LAST = 0x14F0000000000000
+
+
 class Sm100Mxfp8GluFc12Kernel:
 
     # SMEM budget for all "non-problem-tensor" buffers (mbarriers, sched
@@ -109,6 +114,7 @@ class Sm100Mxfp8GluFc12Kernel:
         weight_storage_mode: WeightStorageMode = "contiguous",
         use_stg_fc1_c: bool = False,
         gate_up_interleaved: bool = True,
+        weight_dtype: Optional[Type[cutlass.Numeric]] = None,
     ) -> None:
         # Non-interleaved fc1 weight: rows [0, I) are gate and rows [I, 2I) are up.
         if not gate_up_interleaved and (
@@ -183,8 +189,25 @@ class Sm100Mxfp8GluFc12Kernel:
                 f"got mma_tiler_mnk={mma_tiler_mnk}, use_2cta_instrs={use_2cta_instrs}."
             )
 
-        # Store ab_dtype so workspace-size helpers can use it without tensors.
+        # Store ab_dtype (activation dtype) and weight_dtype so workspace-size
+        # and mixed-width W4A8 helpers can use them without tensors.
+        resolved_weight_dtype = ab_dtype if weight_dtype is None else weight_dtype
+        if resolved_weight_dtype is cutlass.Float4E2M1FN:
+            if ab_dtype is not cutlass.Float8E4M3FN or sf_vec_size != 32:
+                raise ValueError(
+                    "W4A8 (Float4E2M1FN weight) requires ab_dtype=Float8E4M3FN and sf_vec_size=32; "
+                    f"got ab_dtype={ab_dtype.__name__}, sf_vec_size={sf_vec_size}."
+                )
+        elif resolved_weight_dtype is not ab_dtype:
+            raise ValueError(
+                f"Unsupported (ab_dtype={ab_dtype.__name__}, weight_dtype={resolved_weight_dtype.__name__}) pairing."
+            )
         self.ab_dtype = ab_dtype
+        self.weight_dtype = resolved_weight_dtype
+        self.is_w4a8 = self.weight_dtype is cutlass.Float4E2M1FN
+        # Blackwell mixed-width mxf8f6f4 consumes E2M1 weights unpacked into an 8-bit SMEM container via U4_UNPACK_U8 TMA.
+        self.b_smem_dtype = cutlass.Int8 if self.is_w4a8 else self.weight_dtype
+        self.b_tma_internal = cutlass.Int8 if self.is_w4a8 else None
         self.c_dtype = cutlass.BFloat16
         self.act_func = act_func
         self.combine_format = combine_format
@@ -540,7 +563,7 @@ class Sm100Mxfp8GluFc12Kernel:
             tiled_mma,
             self.mma_tiler,
             self.a_dtype,
-            self.b_dtype,
+            self.b_smem_dtype,
             self.sf_dtype,
             self.sf_vec_size,
             c_bytes_total + d_bytes_total + fc2_tma_bytes_total,
@@ -558,7 +581,7 @@ class Sm100Mxfp8GluFc12Kernel:
         self.b_smem_layout_staged = sm100_utils.make_smem_layout_b(
             tiled_mma,
             self.mma_tiler,
-            self.b_dtype,
+            self.b_smem_dtype,
             self.num_b_stage,
         )
         self.sfa_smem_layout_staged = blockscaled_utils.make_smem_layout_sfa(
@@ -755,7 +778,10 @@ class Sm100Mxfp8GluFc12Kernel:
 
         data_total_rows, _hidden = fc1_activation_tensor.shape
         if self.weight_storage_mode == "contiguous":
-            experts, _hidden_w, intermediate_gateup = fc1_weight_tensor.shape
+            if self.is_w4a8:
+                experts, intermediate_gateup, _hidden_half = fc1_weight_tensor.shape
+            else:
+                experts, _hidden_w, intermediate_gateup = fc1_weight_tensor.shape
         else:
             experts, intermediate_gateup, _hidden_w = self.static_expert_shape
         intermediate_downproj = intermediate_gateup // 2
@@ -948,20 +974,46 @@ class Sm100Mxfp8GluFc12Kernel:
             intermediate_downproj_static = intermediate_gateup_static // 2
 
             if cutlass.const_expr(self.weight_storage_mode == "contiguous"):
-                fc1_weight = cute.make_tensor(
-                    fc1_weight.iterator,
-                    cute.make_layout(
-                        (experts_static, hidden_static, intermediate_gateup_static),
-                        stride=fc1_weight.stride,
-                    ),
-                )
-                fc2_weight = cute.make_tensor(
-                    fc2_weight.iterator,
-                    cute.make_layout(
-                        (experts_static, intermediate_downproj_static, hidden_static),
-                        stride=fc2_weight.stride,
-                    ),
-                )
+                if cutlass.const_expr(self.is_w4a8):
+                    fc1_weight = (
+                        cute.recast_tensor(fc1_weight, self.weight_dtype)
+                        if cutlass.const_expr(fc1_weight.element_type is not self.weight_dtype)
+                        else fc1_weight
+                    )
+                    fc2_weight = (
+                        cute.recast_tensor(fc2_weight, self.weight_dtype)
+                        if cutlass.const_expr(fc2_weight.element_type is not self.weight_dtype)
+                        else fc2_weight
+                    )
+                    fc1_weight = cute.make_tensor(
+                        fc1_weight.iterator,
+                        cute.make_layout(
+                            (experts_static, intermediate_gateup_static, hidden_static),
+                            stride=fc1_weight.stride,
+                        ),
+                    )
+                    fc2_weight = cute.make_tensor(
+                        fc2_weight.iterator,
+                        cute.make_layout(
+                            (experts_static, hidden_static, intermediate_downproj_static),
+                            stride=fc2_weight.stride,
+                        ),
+                    )
+                else:
+                    fc1_weight = cute.make_tensor(
+                        fc1_weight.iterator,
+                        cute.make_layout(
+                            (experts_static, hidden_static, intermediate_gateup_static),
+                            stride=fc1_weight.stride,
+                        ),
+                    )
+                    fc2_weight = cute.make_tensor(
+                        fc2_weight.iterator,
+                        cute.make_layout(
+                            (experts_static, intermediate_downproj_static, hidden_static),
+                            stride=fc2_weight.stride,
+                        ),
+                    )
             activation = cute.make_tensor(
                 activation.iterator,
                 cute.make_layout(
@@ -1009,21 +1061,42 @@ class Sm100Mxfp8GluFc12Kernel:
             ),
         )
 
-        # B_gemm (fc1 weights): (experts, hidden, intermediate_gateup) with hidden stride-1 (K-major)
+        # B_gemm (fc1 weights):
+        #   MXFP8: (experts, hidden, intermediate_gateup) with hidden stride-1 (K-major)
+        #   W4A8:  packed uint8 (experts, intermediate_gateup, hidden // 2) contiguous -> recast to Float4E2M1FN (K-major)
         # -> (N=intermediate_gateup, K=hidden, L=experts).
         if cutlass.const_expr(self.weight_storage_mode == "contiguous"):
-            experts, hidden_b, intermediate_gateup = fc1_weight.shape
-            fc1_weight_gemm = cute.make_tensor(
-                fc1_weight.iterator,
-                cute.make_layout(
-                    (intermediate_gateup, hidden_b, experts),
-                    stride=(
-                        fc1_weight.stride[2],
-                        fc1_weight.stride[1],
-                        fc1_weight.stride[0],
+            if cutlass.const_expr(self.is_w4a8):
+                fc1_weight_fp4 = (
+                    cute.recast_tensor(fc1_weight, self.weight_dtype)
+                    if cutlass.const_expr(fc1_weight.element_type is not self.weight_dtype)
+                    else fc1_weight
+                )
+                experts, intermediate_gateup, hidden_b = fc1_weight_fp4.shape
+                fc1_weight_gemm = cute.make_tensor(
+                    fc1_weight_fp4.iterator,
+                    cute.make_layout(
+                        (intermediate_gateup, hidden_b, experts),
+                        stride=(
+                            fc1_weight_fp4.stride[1],
+                            fc1_weight_fp4.stride[2],
+                            fc1_weight_fp4.stride[0],
+                        ),
                     ),
-                ),
-            )
+                )
+            else:
+                experts, hidden_b, intermediate_gateup = fc1_weight.shape
+                fc1_weight_gemm = cute.make_tensor(
+                    fc1_weight.iterator,
+                    cute.make_layout(
+                        (intermediate_gateup, hidden_b, experts),
+                        stride=(
+                            fc1_weight.stride[2],
+                            fc1_weight.stride[1],
+                            fc1_weight.stride[0],
+                        ),
+                    ),
+                )
         else:
             experts, intermediate_gateup, hidden_b = self.static_expert_shape
             fc1_weight_n = cutlass.Int32(intermediate_gateup)
@@ -1032,7 +1105,7 @@ class Sm100Mxfp8GluFc12Kernel:
             # static so TMA coordinates do not retain a dynamic broadcast axis.
             fc1_weight_gemm = cute.make_tensor(
                 cute.make_ptr(
-                    self.ab_dtype,
+                    self.weight_dtype,
                     fc1_weight.toint(),
                     cute.AddressSpace.gmem,
                     assumed_align=16,
@@ -1103,21 +1176,42 @@ class Sm100Mxfp8GluFc12Kernel:
         #
         # fc2 roles: M=hidden, N=tokens_sum, K=intermediate_downproj.
 
-        # A_gemm (fc2 weights): (experts, intermediate_downproj, hidden)
+        # A_gemm (fc2 weights):
+        #   MXFP8: (experts, intermediate_downproj, hidden) with intermediate_downproj stride-1 (K-major)
+        #   W4A8:  packed uint8 (experts, hidden, intermediate_downproj // 2) contiguous -> recast to Float4E2M1FN (K-major)
         # -> (M=hidden, K=intermediate_downproj, L=experts).
         if cutlass.const_expr(self.weight_storage_mode == "contiguous"):
-            experts2, intermediate_downproj_b2, hidden_b2 = fc2_weight.shape
-            fc2_weight_gemm = cute.make_tensor(
-                fc2_weight.iterator,
-                cute.make_layout(
-                    (hidden_b2, intermediate_downproj_b2, experts2),
-                    stride=(
-                        fc2_weight.stride[2],
-                        fc2_weight.stride[1],
-                        fc2_weight.stride[0],
+            if cutlass.const_expr(self.is_w4a8):
+                fc2_weight_fp4 = (
+                    cute.recast_tensor(fc2_weight, self.weight_dtype)
+                    if cutlass.const_expr(fc2_weight.element_type is not self.weight_dtype)
+                    else fc2_weight
+                )
+                experts2, hidden_b2, intermediate_downproj_b2 = fc2_weight_fp4.shape
+                fc2_weight_gemm = cute.make_tensor(
+                    fc2_weight_fp4.iterator,
+                    cute.make_layout(
+                        (hidden_b2, intermediate_downproj_b2, experts2),
+                        stride=(
+                            fc2_weight_fp4.stride[1],
+                            fc2_weight_fp4.stride[2],
+                            fc2_weight_fp4.stride[0],
+                        ),
                     ),
-                ),
-            )
+                )
+            else:
+                experts2, intermediate_downproj_b2, hidden_b2 = fc2_weight.shape
+                fc2_weight_gemm = cute.make_tensor(
+                    fc2_weight.iterator,
+                    cute.make_layout(
+                        (hidden_b2, intermediate_downproj_b2, experts2),
+                        stride=(
+                            fc2_weight.stride[2],
+                            fc2_weight.stride[1],
+                            fc2_weight.stride[0],
+                        ),
+                    ),
+                )
         else:
             experts2 = experts
             intermediate_downproj_b2 = intermediate_gateup // 2
@@ -1126,7 +1220,7 @@ class Sm100Mxfp8GluFc12Kernel:
             fc2_weight_k = cutlass.Int32(intermediate_downproj_b2)
             fc2_weight_gemm = cute.make_tensor(
                 cute.make_ptr(
-                    self.ab_dtype,
+                    self.weight_dtype,
                     fc2_weight.toint(),
                     cute.AddressSpace.gmem,
                     assumed_align=16,
@@ -1257,6 +1351,7 @@ class Sm100Mxfp8GluFc12Kernel:
             self.mma_tiler,
             tiled_mma,
             self.cluster_layout_vmnk.shape,
+            internal_type=self.b_tma_internal,
         )
 
         # TMA load SFA1
@@ -1353,6 +1448,7 @@ class Sm100Mxfp8GluFc12Kernel:
                 self.mma_tiler,
                 tiled_mma,
                 self.cluster_layout_vmnk.shape,
+                internal_type=self.b_tma_internal,
             )
         )
         tma_atom_fc2_activation_sf, tma_tensor_fc2_activation_sf = (
@@ -1400,13 +1496,14 @@ class Sm100Mxfp8GluFc12Kernel:
                 sfb_smem_layout,
                 self.cluster_layout_vmnk.shape,
                 self.cluster_layout_sfb_vmnk.shape,
-                self.ab_dtype,
+                self.weight_dtype,
                 self.sf_dtype,
                 self.sf_vec_size,
                 self.cluster_shape_mn,
                 self.mma_tiler,
                 self.mma_tiler_sfb,
                 self.static_expert_shape,
+                b_tma_internal=self.b_tma_internal,
             ).launch(
                 grid=(expert_cnt, 1, 1),
                 block=(1, 1, 1),
@@ -1817,7 +1914,7 @@ class Sm100Mxfp8GluFc12Kernel:
             swizzle=a_smem_layout_staged.inner,
         )
         sB = smem.allocate_tensor(
-            element_type=self.b_dtype,
+            element_type=self.b_smem_dtype,
             layout=b_smem_layout_staged.outer,
             byte_alignment=128,
             swizzle=b_smem_layout_staged.inner,
@@ -2280,6 +2377,7 @@ class Sm100Mxfp8GluFc12Kernel:
                             tma_bar_ptr=handle.barrier,
                             tma_desc_ptr=desc_ptr_b,
                             mcast_mask=b_full_mcast_mask,
+                            cache_policy=cutlass.Int64(_TMA_L2_EVICT_LAST),
                         )
                         cute.copy(
                             tma_atom_fc1_weight_sf,
@@ -2288,6 +2386,7 @@ class Sm100Mxfp8GluFc12Kernel:
                             tma_bar_ptr=handle.barrier,
                             tma_desc_ptr=desc_ptr_sfb,
                             mcast_mask=sfb_full_mcast_mask,
+                            cache_policy=cutlass.Int64(_TMA_L2_EVICT_LAST),
                         )
                 else:
                     # fc2 phase B-side: load fc2_weight (N=hidden)
@@ -2362,6 +2461,7 @@ class Sm100Mxfp8GluFc12Kernel:
                             tma_bar_ptr=handle.barrier,
                             tma_desc_ptr=desc_ptr_b,
                             mcast_mask=b_full_mcast_mask,
+                            cache_policy=cutlass.Int64(_TMA_L2_EVICT_LAST),
                         )
                         cute.copy(
                             tma_atom_fc2_weight_sf,
@@ -2370,6 +2470,7 @@ class Sm100Mxfp8GluFc12Kernel:
                             tma_bar_ptr=handle.barrier,
                             tma_desc_ptr=desc_ptr_sfb,
                             mcast_mask=sfb_full_mcast_mask,
+                            cache_policy=cutlass.Int64(_TMA_L2_EVICT_LAST),
                         )
                 if _iket_active:
                     iket.range_pop()

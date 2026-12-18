@@ -28,6 +28,8 @@ class MegaMoeArchitecture:
     supports_training_wgrad: bool
     forward_kernel: tuple[str, str]
     backward_kernel: tuple[str, str]
+    # W4A8 (MXFP4 weights x MXFP8 activations/gradients) support.
+    supports_w4a8: bool = False
 
     @property
     def uses_blackwell_dgrad(self) -> bool:
@@ -88,7 +90,8 @@ BLACKWELL_SM100 = MegaMoeArchitecture(
     supports_forward_schedule_options=False,
     supports_backward_transport_options=False,
     forward_bulk_store_requires_quantized_combine=True,
-    supports_training_wgrad=False,
+    supports_training_wgrad=True,
+    supports_w4a8=True,
     forward_kernel=(
         "blackwell.training.mega.fwd_glu.glu_mxfp8_mega_moe_kernel",
         "Sm100MegaMoEMxfp8GluKernel",
@@ -97,6 +100,12 @@ BLACKWELL_SM100 = MegaMoeArchitecture(
         "blackwell.training.mega.bwd_dglu.dglu_mxfp8_mega_moe_kernel",
         "Sm100MegaMoEMxfp8DgluKernel",
     ),
+)
+BLACKWELL_SM103 = replace(
+    BLACKWELL_SM100,
+    name="Blackwell SM103",
+    compute_capability=(10, 3),
+    cute_dsl_arch="sm_103a",
 )
 RUBIN_SM107 = MegaMoeArchitecture(
     name="Rubin SM107",
@@ -107,6 +116,7 @@ RUBIN_SM107 = MegaMoeArchitecture(
     supports_backward_transport_options=True,
     forward_bulk_store_requires_quantized_combine=False,
     supports_training_wgrad=True,
+    supports_w4a8=False,
     forward_kernel=(
         "rubin.training.mega.fwd_glu.glu_mxfp8_mega_moe_kernel",
         "Sm107MegaMoEMxfp8GluKernel",
@@ -116,12 +126,12 @@ RUBIN_SM107 = MegaMoeArchitecture(
         "Sm107MegaMoEMxfp8DgluKernel",
     ),
 )
-_ARCHITECTURES = {architecture.compute_capability: architecture for architecture in (BLACKWELL_SM100, RUBIN_SM107)}
+_ARCHITECTURES = {architecture.compute_capability: architecture for architecture in (BLACKWELL_SM100, BLACKWELL_SM103, RUBIN_SM107)}
 
 # Batch-invariant rollout executes the same forward kernel as training.
 _BATCH_INVARIANT_ARCHITECTURES = {
     (10, 0): replace(BLACKWELL_SM100, supports_inference=True),
-    (10, 3): replace(BLACKWELL_SM100, name="Blackwell SM103", compute_capability=(10, 3), cute_dsl_arch="sm_103a", supports_inference=True),
+    (10, 3): replace(BLACKWELL_SM103, supports_inference=True),
     (10, 7): RUBIN_SM107,
 }
 
@@ -154,6 +164,7 @@ def inference_architecture_for(compute_capability: tuple[int, int], *, batch_inv
 
 __all__ = [
     "BLACKWELL_SM100",
+    "BLACKWELL_SM103",
     "RUBIN_SM107",
     "MegaMoeArchitecture",
     "architecture_for",

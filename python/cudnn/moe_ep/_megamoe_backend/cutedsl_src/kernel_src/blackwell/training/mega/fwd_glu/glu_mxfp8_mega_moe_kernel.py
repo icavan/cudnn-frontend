@@ -28,7 +28,11 @@ from .glu_mxfp8_fc12_kernel import Sm100Mxfp8GluFc12Kernel
 
 
 _AB_DTYPE_TO_QUANT_KIND = {cutlass.Float8E4M3FN: QuantKind.mxfp8_e4m3, cutlass.Float8E5M2: QuantKind.mxfp8_e5m2}
-_QUANT_KIND_TO_AB_DTYPE = {str(k): d for d, k in _AB_DTYPE_TO_QUANT_KIND.items()}
+_QUANT_KIND_TO_DTYPES = {
+    str(QuantKind.mxfp8_e4m3): (cutlass.Float8E4M3FN, cutlass.Float8E4M3FN),
+    str(QuantKind.mxfp8_e5m2): (cutlass.Float8E5M2, cutlass.Float8E5M2),
+    str(QuantKind.mxfp4_mxfp8): (cutlass.Float8E4M3FN, cutlass.Float4E2M1FN),
+}
 
 # TVM-FFI export symbol for the AOT-compiled callable (consumed by ``tester.compiler``).
 _aot_symbol_prefix = "blackwell_mega_moe_glu_mxfp8_aot"
@@ -168,13 +172,22 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
                 Int64, 0, AddressSpace.gmem, assumed_align=8
             )
         else:
-            fc1_weight_arg = fake_tensor(
-                self.ab_dtype,
-                (experts, hidden, intermediate_gateup),
-                (2, 0, 1),
-                {0, 2},
-                16,
-            )
+            if self.is_w4a8:
+                fc1_weight_arg = fake_tensor(
+                    cutlass.Uint8,
+                    (experts, intermediate_gateup, hidden // 2),
+                    (2, 1, 0),
+                    {0, 1},
+                    16,
+                )
+            else:
+                fc1_weight_arg = fake_tensor(
+                    self.ab_dtype,
+                    (experts, hidden, intermediate_gateup),
+                    (2, 0, 1),
+                    {0, 2},
+                    16,
+                )
             fc1_weight_sf_arg = fake_tensor(
                 weight_sf_dtype,
                 (experts, fc1_weight_sf_columns),
@@ -182,13 +195,22 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
                 {0},
                 16,
             )
-            fc2_weight_arg = fake_tensor(
-                self.ab_dtype,
-                (experts, intermediate_downproj, hidden),
-                (2, 0, 1),
-                {0, 2},
-                16,
-            )
+            if self.is_w4a8:
+                fc2_weight_arg = fake_tensor(
+                    cutlass.Uint8,
+                    (experts, hidden, intermediate_downproj // 2),
+                    (2, 1, 0),
+                    {0, 1},
+                    16,
+                )
+            else:
+                fc2_weight_arg = fake_tensor(
+                    self.ab_dtype,
+                    (experts, intermediate_downproj, hidden),
+                    (2, 0, 1),
+                    {0, 2},
+                    16,
+                )
             fc2_weight_sf_arg = fake_tensor(
                 weight_sf_dtype,
                 (experts, fc2_weight_sf_columns),
@@ -304,6 +326,7 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
         gate_up_interleaved: bool = True,
         batch_invariant: bool = False,
         is_inference: bool = False,
+        weight_dtype: Optional[Type[cutlass.Numeric]] = None,
     ) -> "Sm100MegaMoEMxfp8GluKernel":
         """Build the ``(ProblemDesc, ImplDesc)`` pair from the legacy flat signature.
 
@@ -317,8 +340,15 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
             raise NotImplementedError("Sm100MegaMoEMxfp8GluKernel requires a static_expert_shape.")
         if hidden != static_expert_shape[2]:
             raise ValueError(f"hidden ({hidden}) must equal static_expert_shape[2] ({static_expert_shape[2]}).")
-        if ab_dtype not in _AB_DTYPE_TO_QUANT_KIND:
-            raise ValueError(f"ab_dtype {ab_dtype} has no mxfp8 QuantKind.")
+        resolved_weight_dtype = ab_dtype if weight_dtype is None else weight_dtype
+        if resolved_weight_dtype is cutlass.Float4E2M1FN:
+            if ab_dtype is not cutlass.Float8E4M3FN:
+                raise ValueError(f"W4A8 forward requires ab_dtype=Float8E4M3FN, got {ab_dtype}.")
+            quant_kind = QuantKind.mxfp4_mxfp8
+        elif resolved_weight_dtype is ab_dtype and ab_dtype in _AB_DTYPE_TO_QUANT_KIND:
+            quant_kind = _AB_DTYPE_TO_QUANT_KIND[ab_dtype]
+        else:
+            raise ValueError(f"Unsupported (ab_dtype={ab_dtype}, weight_dtype={resolved_weight_dtype}) pairing.")
         num_experts_per_rank, intermediate_gateup, _hidden = static_expert_shape
         combine_format = CombineFormat.parse("bf16" if combine_format is None else str(combine_format))
         problem_desc = ProblemDesc(
@@ -326,7 +356,7 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
                 "expert_count": world_size * num_experts_per_rank,
                 "intermediate_gateup_size": intermediate_gateup,
                 "hidden_size": hidden,
-                "quant_kind": str(_AB_DTYPE_TO_QUANT_KIND[ab_dtype]),
+                "quant_kind": str(quant_kind),
                 "combine_format": combine_format,
                 "world_size": world_size,
                 "local_rank": local_rank,
@@ -406,7 +436,9 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
         gate_up_clamp = problem_desc["gate_up_clamp"]
         combine_format = problem_desc["combine_format"]
         _quant_kind = problem_desc["quant_kind"]
-        ab_dtype = _QUANT_KIND_TO_AB_DTYPE[_quant_kind]
+        if _quant_kind not in _QUANT_KIND_TO_DTYPES:
+            raise ValueError(f"Unsupported quant_kind {_quant_kind!r} for Blackwell GLU.")
+        ab_dtype, weight_dtype = _QUANT_KIND_TO_DTYPES[_quant_kind]
         static_expert_shape = (
             problem_desc["expert_count"] // world_size,
             problem_desc["intermediate_gateup_size"],
@@ -491,6 +523,7 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
             fc2_use_bulk=fc2_use_bulk,
             fc2_tma_stages=fc2_tma_stages,
             weight_storage_mode=weight_storage_mode,
+            weight_dtype=weight_dtype,
         )
 
         # --- Warp topology: expand to 12 warps (or 16 for standalone token-back). ---
@@ -527,7 +560,7 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
         hidden_per_fc2_cluster_tile = cta_tile_m * cluster_m
         fc2_done_signals_per_token_tile = ceil_div(hidden, hidden_per_fc2_cluster_tile) * cluster_m * cluster_n
         promised_launchable_sm_count = launch_cluster_count * cluster_m * cluster_n
-        quant_kind = _AB_DTYPE_TO_QUANT_KIND[ab_dtype]
+        quant_kind = QuantKind(_quant_kind)
         tc_problem_desc = ProblemDesc(
             {
                 "world_size": world_size,

@@ -1626,14 +1626,14 @@ class MoeEp:
     ) -> MoeEpTrainingWgradOutputs | MoeEpTrainingDiscreteWgradOutputs:
         """Compute dW1 and dW2 from the operands of :meth:`training_backward`.
 
-        The Rubin WGrad kernel reads ``operands`` in place, so they must be
-        the caller-owned buffers in the exact layouts that ``prepare_training``
-        returned. Each expert reduces over its whole padded segment, whose
-        padding rows contribute zero. ``accumulate=False`` overwrites ``out``;
-        ``accumulate=True`` adds to it. Runs on the current CUDA stream after
-        the backward that produced ``operands``. Requires a CUTLASS DSL with
-        Rubin TMA descriptor overrides and MXFP8 E4M3 operands. Other DSL
-        builds, E5M2 operands and Blackwell devices raise ``RuntimeError``.
+        The WGrad kernel (Blackwell SM100/SM103 ``GroupedGemmWgradSm100`` or
+        Rubin SM107 ``BlockScaledMoeWgradKernel``) reads ``operands`` in place,
+        so they must be the caller-owned buffers in the exact layouts that
+        ``prepare_training`` returned. Each expert reduces over its whole padded
+        segment, whose padding rows contribute zero. ``accumulate=False``
+        overwrites ``out``; ``accumulate=True`` adds to it. Runs on the current
+        CUDA stream after the backward that produced ``operands``. Requires
+        MXFP8 E4M3 activation/gradient operands (including ``MXFP4_MXFP8``).
         """
 
         with self._lifecycle_lock:

@@ -185,9 +185,11 @@ def prepare_backward_kernel(
     """Instantiate the fixed dGLU specialization for the device architecture."""
 
     from ..cutedsl_src.quant_def import CombineFormat
-    from ._formats import operand_dtype
+    from ._formats import operand_dtype, weight_operand_dtype
 
     kernel_architecture = architecture_for(architecture, batch_invariant=resolved_config.public_config.batch_invariant)
+    if config.operand_format._is_w4a8 and not kernel_architecture.supports_w4a8:
+        raise NotImplementedError(f"MoeEp MegaMoE operand_format='mxfp4_mxfp8' is not supported on {kernel_architecture.name}")
     if kernel_architecture.uses_blackwell_dgrad:
         selector_kwargs = _blackwell_dgrad_selector_kwargs(config)
     else:
@@ -228,15 +230,14 @@ def prepare_backward_kernel(
             dfc2_col_output=config.dfc2_col_output,
             enable_grad_y2_col_quant=config.enable_grad_y2_col_quant,
             weight_storage_mode=config.weight_storage_mode,
+            **({"weight_dtype": weight_operand_dtype(config.operand_format)} if kernel_architecture.supports_w4a8 else {}),
             **selector_kwargs,
         )
     except ValueError as error:
-        # Blackwell qualifies the ds3_ep4_v1 preset only for the DS3 EP4 workload,
-        # while Rubin supports it more widely.
         if not kernel_architecture.uses_blackwell_dgrad or config.dgrad_optimization != "ds3_ep4_pattern":
             raise
         raise NotImplementedError(
-            "MoeEp training backward dgrad_optimization='ds3_ep4_pattern' is qualified on " f"{kernel_architecture.name} only for the DS3 EP4 workload: {error}"
+            f"MoeEp training backward dgrad_optimization='ds3_ep4_pattern' is unsupported on {kernel_architecture.name} for this configuration: {error}"
         ) from error
     for name in ("token_back_mode", "input_dedup_mode"):
         actual, expected = getattr(kernel, name), getattr(config, name)

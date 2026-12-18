@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-"""Preparation, compilation and launch of the Rubin MXFP8 MoE weight-gradient kernel.
+"""Preparation, compilation and launch of the MXFP8 MoE weight-gradient kernels (Blackwell SM100/SM103 and Rubin SM107).
 
 The kernel reads the WGrad operands that training forward/backward already
 wrote, in place: no operand is copied, transposed or re-padded.
@@ -31,17 +31,29 @@ import torch
 
 from ..._config import ResolvedMoeEpConfig
 from ._arch import MegaMoeArchitecture, architecture_for
-from ._cutedsl import require_rubin_wgrad_cutedsl, rubin_wgrad_cutedsl_error
+from ._cutedsl import (
+    MEGAMOE_CUTEDSL_MIN_VERSION,
+    _cutlass_installed,
+    require_megamoe_cutedsl,
+    require_rubin_wgrad_cutedsl,
+    rubin_wgrad_cutedsl_error,
+)
 
 WGRAD_TILE_K = 128
 _SF_VEC_SIZE = 32
 _WORKSPACE_ALIGNMENT = 128
 _MIN_WORKSPACE_BYTES = 128
 
-# (tile_m, tile_n), most preferred first. M = 512 is the B-reuse tile.
+# (tile_m, tile_n), most preferred first. M = 512 is the Rubin B-reuse tile;
+# Blackwell GroupedGemmWgradSm100 supports M/N in (128, 256).
 _TILE_CANDIDATES = ((512, 256), (256, 256), (256, 128), (128, 128))
+_BLACKWELL_TILE_CANDIDATES = ((256, 256), (256, 128), (128, 256), (128, 128))
 
 _OUTPUT_DTYPES = (torch.bfloat16, torch.float32)
+
+
+def _is_blackwell_arch(architecture: tuple[int, int]) -> bool:
+    return architecture in ((10, 0), (10, 3))
 
 
 @dataclass(frozen=True)
@@ -113,16 +125,24 @@ class PreparedMxfp8Wgrad:
 class CompiledMxfp8Wgrad:
     key: tuple
     callable: Any
+    backend: str = "rubin"
+    workspace_bytes: int = 0
 
 
 _COMPILE_LOCK = threading.RLock()
 _COMPILE_CACHE: dict[tuple, CompiledMxfp8Wgrad] = {}
 
 
-def select_wgrad_tile(m: int, n: int) -> tuple[tuple[int, int, int], tuple[int, int]] | None:
+def select_wgrad_tile(
+    m: int,
+    n: int,
+    *,
+    architecture: tuple[int, int] = (10, 7),
+) -> tuple[tuple[int, int, int], tuple[int, int]] | None:
     """Pick the first tile whose M and N divide the problem exactly."""
 
-    for tile_m, tile_n in _TILE_CANDIDATES:
+    candidates = _BLACKWELL_TILE_CANDIDATES if _is_blackwell_arch(architecture) else _TILE_CANDIDATES
+    for tile_m, tile_n in candidates:
         if m % tile_m or n % tile_n:
             continue
         cluster = (2, 1) if tile_m >= 256 else (1, 1)
@@ -140,18 +160,27 @@ def wgrad_input_order(a_k_major: bool, b_k_major: bool) -> str:
     return "tensor2d" if (a_k_major or b_k_major) else "tensor_ragged"
 
 
-def _gemm(name: str, m: int, n: int, *, a_k_major: bool, b_k_major: bool) -> Mxfp8WgradGemm:
-    selected = select_wgrad_tile(m, n)
+def _gemm(
+    name: str,
+    m: int,
+    n: int,
+    *,
+    a_k_major: bool,
+    b_k_major: bool,
+    architecture: tuple[int, int] = (10, 7),
+) -> Mxfp8WgradGemm:
+    selected = select_wgrad_tile(m, n, architecture=architecture)
     if selected is None:
-        raise ValueError(f"no Rubin WGrad tile divides the {name} GEMM ({m} x {n})")
+        raise ValueError(f"no WGrad tile divides the {name} GEMM ({m} x {n})")
     tile, cluster = selected
+    input_order = "tensor2d" if _is_blackwell_arch(architecture) else wgrad_input_order(a_k_major, b_k_major)
     return Mxfp8WgradGemm(
         name=name,
         m=m,
         n=n,
         a_k_major=a_k_major,
         b_k_major=b_k_major,
-        input_order=wgrad_input_order(a_k_major, b_k_major),
+        input_order=input_order,
         mma_tiler_mnk=tile,
         cluster_shape_mn=cluster,
     )
@@ -219,8 +248,72 @@ def wgrad_unavailable_reason(architecture: tuple[int, int] | MegaMoeArchitecture
 
     kernel_architecture = architecture if isinstance(architecture, MegaMoeArchitecture) else architecture_for(architecture)
     if not kernel_architecture.supports_training_wgrad:
-        return f"MoeEp training WGrad is not supported on {kernel_architecture.name}; " "only the Rubin SM107 WGrad kernel is vendored"
+        return f"MoeEp training WGrad is not supported on {kernel_architecture.name}"
+    if _is_blackwell_arch(kernel_architecture.compute_capability):
+        try:
+            require_megamoe_cutedsl()
+        except RuntimeError as exc:
+            return str(exc)
+        if not _cutlass_installed():
+            return f"MoeEp training WGrad requires nvidia-cutlass-dsl>={'.'.join(map(str, MEGAMOE_CUTEDSL_MIN_VERSION))}; " "no CUTLASS DSL is installed"
+        return None
     return rubin_wgrad_cutedsl_error()
+
+
+def _build_blackwell_wgrad_api(
+    prepared: PreparedMxfp8Wgrad,
+    gemm: Mxfp8WgradGemm,
+    variant: Mxfp8WgradVariant,
+):
+    from ....gemm.cutedsl.grouped.wgrad.api import GroupedGemmWgradSm100
+
+    device = prepared.device
+    pool_rows = prepared.pool_rows
+    experts = prepared.experts
+    m = gemm.m
+    n = gemm.n
+    m_sf = (m + 127) // 128 * 128
+    n_sf = (n + 127) // 128 * 128
+    k_sf = pool_rows // _SF_VEC_SIZE
+
+    a_stride = (pool_rows, 1) if gemm.a_k_major else (1, m)
+    b_stride = (1, pool_rows) if gemm.b_k_major else (n, 1)
+    sample_a = torch.empty_strided((m, pool_rows), a_stride, dtype=torch.float8_e4m3fn, device=device)
+    sample_b = torch.empty_strided((pool_rows, n), b_stride, dtype=torch.float8_e4m3fn, device=device)
+    sample_sfa = torch.empty((m_sf, k_sf), dtype=torch.float8_e8m0fnu, device=device)
+    sample_sfb = torch.empty((n_sf, k_sf), dtype=torch.float8_e8m0fnu, device=device)
+    sample_offsets = torch.zeros((experts,), dtype=torch.int32, device=device)
+
+    common = dict(
+        sample_a=sample_a,
+        sample_b=sample_b,
+        sample_sfa=sample_sfa,
+        sample_sfb=sample_sfb,
+        sample_offsets=sample_offsets,
+        sf_vec_size=_SF_VEC_SIZE,
+        mma_tiler_mn=gemm.mma_tiler_mnk[:2],
+        cluster_shape_mn=gemm.cluster_shape_mn,
+        accumulate_on_output=variant.accumulate,
+        input_order=gemm.input_order,
+    )
+    if variant.storage == "dense":
+        out_stride = (m * n, n, 1) if variant.n_major else (m * n, 1, m)
+        sample_wgrad = torch.empty_strided((experts, m, n), out_stride, dtype=variant.output_dtype, device=device)
+        api = GroupedGemmWgradSm100(**common, sample_wgrad=sample_wgrad)
+    else:
+        expert_stride = (n, 1) if variant.n_major else (1, m)
+        sample_expert = torch.empty_strided((m, n), expert_stride, dtype=variant.output_dtype, device=device)
+        api = GroupedGemmWgradSm100(
+            **common,
+            sample_wgrad_expert=sample_expert,
+            num_experts=experts,
+            wgrad_shape=(m, n),
+            wgrad_dtype=variant.output_dtype,
+        )
+    if not api.check_support():
+        raise RuntimeError(f"Blackwell GroupedGemmWgradSm100 rejected {gemm.name} variant {variant}")
+    api.compile()
+    return api
 
 
 def prepare_wgrad(
@@ -240,32 +333,45 @@ def prepare_wgrad(
         raise ValueError(f"MoeEp WGrad requires token and SF padding {WGRAD_TILE_K}, " f"got {token_padding} and {sf_padding}")
     if pool_rows % token_padding:
         raise ValueError(f"WGrad pool rows {pool_rows} are not a multiple of the token padding {token_padding}")
-    require_rubin_wgrad_cutedsl()
+    blackwell = _is_blackwell_arch(architecture)
+    if blackwell:
+        require_megamoe_cutedsl()
+    else:
+        require_rubin_wgrad_cutedsl()
     model = resolved_config.public_config.model
     hidden = int(model.hidden_size)
     intermediate = int(model.intermediate_size)
     experts = int(resolved_config.topology.experts_per_rank)
     # dW1 = fc1_a^T @ fc1_b: A = (H, P) stride (1, H), B = (P, 2I) stride (2I, 1).
-    fc1 = _gemm("fc1", hidden, 2 * intermediate, a_k_major=False, b_k_major=False)
+    fc1 = _gemm("fc1", hidden, 2 * intermediate, a_k_major=False, b_k_major=False, architecture=architecture)
     # dW2 = fc2_a^T @ fc2_b: A = (I, P) stride (1, I), B = (P, H) stride (1, P).
-    fc2 = _gemm("fc2", intermediate, hidden, a_k_major=False, b_k_major=True)
+    fc2 = _gemm("fc2", intermediate, hidden, a_k_major=False, b_k_major=True, architecture=architecture)
     workspace_bytes = 0
     zero_bytes = 0
-    default_variant = Mxfp8WgradVariant(
-        output_dtype=torch.bfloat16,
-        n_major=True,
-        storage="dense",
-        accumulate=False,
-    )
-    for gemm in (fc1, fc2):
-        kernel = _build_kernel(
-            gemm,
-            experts=experts,
-            token_padding=token_padding,
-            variant=default_variant,
+    if blackwell:
+        from ....gemm.cutedsl.grouped.wgrad.api import get_grouped_gemm_wgrad_workspace_size_sm100
+
+        for mode in ("dense", "discrete"):
+            workspace_bytes = max(
+                workspace_bytes,
+                int(get_grouped_gemm_wgrad_workspace_size_sm100(experts, output_mode=mode, input_order="tensor2d")),
+            )
+    else:
+        default_variant = Mxfp8WgradVariant(
+            output_dtype=torch.bfloat16,
+            n_major=True,
+            storage="dense",
+            accumulate=False,
         )
-        workspace_bytes = max(workspace_bytes, int(kernel.get_workspace_size()))
-        zero_bytes = max(zero_bytes, int(kernel.require_zero_workspace_leading_bytes))
+        for gemm in (fc1, fc2):
+            kernel = _build_kernel(
+                gemm,
+                experts=experts,
+                token_padding=token_padding,
+                variant=default_variant,
+            )
+            workspace_bytes = max(workspace_bytes, int(kernel.get_workspace_size()))
+            zero_bytes = max(zero_bytes, int(kernel.require_zero_workspace_leading_bytes))
     return PreparedMxfp8Wgrad(
         device=torch.device(device),
         architecture=architecture,
@@ -300,18 +406,32 @@ def compile_wgrad_or_get(
             return cached
         if torch.cuda.is_current_stream_capturing():
             raise RuntimeError("MoeEp WGrad kernel must be compiled before CUDA graph capture; " "run training_wgrad eagerly once with the same outputs first")
-        require_rubin_wgrad_cutedsl()
-        kernel = _build_kernel(
-            gemm,
-            experts=prepared.experts,
-            token_padding=prepared.token_padding,
-            variant=variant,
-        )
-        if int(kernel.get_workspace_size()) > prepared.local_workspace_bytes:
-            raise RuntimeError("Rubin WGrad workspace grew past the prepared region: " f"{kernel.get_workspace_size()} > {prepared.local_workspace_bytes}")
-        # Dynamic token extent divisible by the token padding; every other
-        # extent is static, so one artifact serves every routing distribution.
-        compiled = CompiledMxfp8Wgrad(key=key, callable=kernel.aot_compile())
+        if _is_blackwell_arch(prepared.architecture):
+            from ....gemm.cutedsl.grouped.wgrad.api import get_grouped_gemm_wgrad_workspace_size_sm100
+
+            require_megamoe_cutedsl()
+            api = _build_blackwell_wgrad_api(prepared, gemm, variant)
+            ws_bytes = int(
+                get_grouped_gemm_wgrad_workspace_size_sm100(
+                    prepared.experts,
+                    output_mode=variant.storage,
+                    input_order=gemm.input_order,
+                )
+            )
+            compiled = CompiledMxfp8Wgrad(key=key, callable=api, backend="blackwell", workspace_bytes=ws_bytes)
+        else:
+            require_rubin_wgrad_cutedsl()
+            kernel = _build_kernel(
+                gemm,
+                experts=prepared.experts,
+                token_padding=prepared.token_padding,
+                variant=variant,
+            )
+            if int(kernel.get_workspace_size()) > prepared.local_workspace_bytes:
+                raise RuntimeError("Rubin WGrad workspace grew past the prepared region: " f"{kernel.get_workspace_size()} > {prepared.local_workspace_bytes}")
+            # Dynamic token extent divisible by the token padding; every other
+            # extent is static, so one artifact serves every routing distribution.
+            compiled = CompiledMxfp8Wgrad(key=key, callable=kernel.aot_compile(), backend="rubin")
         _COMPILE_CACHE[key] = compiled
         return compiled
 
@@ -352,12 +472,39 @@ def launch_wgrad(
     expert_offsets: torch.Tensor,
     workspace: torch.Tensor,
     stream: torch.cuda.Stream,
+    discrete_pointers: torch.Tensor | None = None,
 ) -> None:
     import cuda.bindings.driver as cuda
 
     address = int(workspace.data_ptr())
     if address % _WORKSPACE_ALIGNMENT:
         raise ValueError(f"WGrad workspace address {address:#x} is not {_WORKSPACE_ALIGNMENT}-byte aligned")
+    cu_stream = cuda.CUstream(stream.cuda_stream)
+    if compiled.backend == "blackwell":
+        ws_view = workspace.narrow(0, 0, compiled.workspace_bytes) if compiled.workspace_bytes > 0 else workspace
+        if discrete_pointers is not None:
+            compiled.callable.execute(
+                mat_a,
+                mat_b,
+                scale_a,
+                scale_b,
+                expert_offsets,
+                wgrad_ptrs=discrete_pointers,
+                current_stream=cu_stream,
+                descriptor_workspace=ws_view,
+            )
+        else:
+            compiled.callable.execute(
+                mat_a,
+                mat_b,
+                scale_a,
+                scale_b,
+                expert_offsets,
+                wgrad_tensor=output,
+                current_stream=cu_stream,
+                descriptor_workspace=ws_view,
+            )
+        return
     compiled.callable(
         mat_a,
         mat_b,
@@ -366,7 +513,7 @@ def launch_wgrad(
         output,
         expert_offsets,
         address,
-        cuda.CUstream(stream.cuda_stream),
+        cu_stream,
         None,
         None,
     )

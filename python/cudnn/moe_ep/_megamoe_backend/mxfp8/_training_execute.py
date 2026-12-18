@@ -438,6 +438,7 @@ def launch_training_wgrad(
         else:
             assert dense_layouts is not None
             dtype, layout = dense_layouts[name]
+            pointers = None
             output = out.fc1 if name == "fc1" else out.fc2
         variant = Mxfp8WgradVariant(
             output_dtype=dtype,
@@ -458,6 +459,7 @@ def launch_training_wgrad(
             expert_offsets=operands.expert_offsets,
             workspace=workspace,
             stream=stream,
+            discrete_pointers=pointers,
         )
     _runtime_debug("training-wgrad.end")
     return out

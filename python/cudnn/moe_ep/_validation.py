@@ -211,10 +211,17 @@ def validate_forward(
         ),
     )
     for name, tensor in (("activation", activation), ("fc1_weight", fc1_weight), ("fc2_weight", fc2_weight)):
-        if isinstance(tensor, BlockScaledTensor) and tensor.format._is_mxfp8:
-            _validate_operand_format(name, tensor.format, config.public_config.data_path.operand_format)
-    if layout is MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32 and (not isinstance(fc1_weight, BlockScaledTensor) or not fc1_weight.format._is_mxfp8):
-        raise ValueError("fc1_weight_layout=GATE_UP_INTERLEAVED_32 requires an MXFP8 " "BlockScaledTensor for fc1_weight")
+        if isinstance(tensor, BlockScaledTensor) and (tensor.format._is_mxfp8 or tensor.format._is_mxfp4):
+            expected_fmt = (
+                config.public_config.data_path.operand_format._activation_format
+                if name == "activation"
+                else config.public_config.data_path.operand_format._weight_format
+            )
+            _validate_operand_format(name, tensor.format, expected_fmt)
+    if layout is MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32 and (
+        not isinstance(fc1_weight, BlockScaledTensor) or not (fc1_weight.format._is_mxfp8 or fc1_weight.format._is_mxfp4)
+    ):
+        raise ValueError("fc1_weight_layout=GATE_UP_INTERLEAVED_32 requires an MXFP8 or MXFP4 " "BlockScaledTensor for fc1_weight")
     _validate_routes(
         config,
         token_count,
@@ -257,11 +264,12 @@ def _validate_source_weight(
     operand_format: MoeFormat,
 ) -> None:
     _validate_tensor_representation(name, tensor, shape)
+    expected_weight_format = operand_format._weight_format
     if not isinstance(tensor, BlockScaledTensor):
-        raise TypeError(f"{name} must be an MXFP8 BlockScaledTensor")
-    if not tensor.format._is_mxfp8:
-        raise NotImplementedError(f"{name} must use MXFP8 block scaling, got {tensor.format.value!r}")
-    _validate_operand_format(name, tensor.format, operand_format)
+        raise TypeError(f"{name} must be an {expected_weight_format.value.upper()} BlockScaledTensor")
+    if not (tensor.format._is_mxfp8 or tensor.format._is_mxfp4):
+        raise NotImplementedError(f"{name} must use MXFP8 or MXFP4 block scaling, got {tensor.format.value!r}")
+    _validate_operand_format(name, tensor.format, expected_weight_format)
     if not tensor.data.is_contiguous() or not tensor.scale.is_contiguous():
         raise ValueError(f"{name} data and scale must be contiguous")
 
@@ -397,27 +405,48 @@ def validate_native_forward_weights(
     hidden = config.public_config.model.hidden_size
     intermediate = config.public_config.model.intermediate_size
     sf_dtype = _require_torch_dtype("float8_e8m0fnu")
-    expected = (
-        (
-            "weights.fc1",
-            weights.fc1,
-            MoeEpNativeWeightLayout.FORWARD_FC1_GATE_UP_INTERLEAVED_32_V1,
-            (experts, hidden, 2 * intermediate),
-            (hidden * 2 * intermediate, 1, hidden),
-            _blocked_scale_elements(2 * intermediate, hidden // 32),
-        ),
-        (
-            "weights.fc2",
-            weights.fc2,
-            MoeEpNativeWeightLayout.FORWARD_FC2_K_MAJOR_V1,
-            (experts, intermediate, hidden),
-            (intermediate * hidden, 1, intermediate),
-            _blocked_scale_elements(hidden, intermediate // 32),
-        ),
-    )
+    operand_format = config.public_config.data_path.operand_format
+    if operand_format._is_w4a8:
+        expected = (
+            (
+                "weights.fc1",
+                weights.fc1,
+                MoeEpNativeWeightLayout.FORWARD_FC1_W4A8_GATE_UP_INTERLEAVED_32_V1,
+                (experts, 2 * intermediate, hidden // 2),
+                (2 * intermediate * (hidden // 2), hidden // 2, 1),
+                _blocked_scale_elements(2 * intermediate, hidden // 32),
+            ),
+            (
+                "weights.fc2",
+                weights.fc2,
+                MoeEpNativeWeightLayout.FORWARD_FC2_W4A8_K_MAJOR_V1,
+                (experts, hidden, intermediate // 2),
+                (hidden * (intermediate // 2), intermediate // 2, 1),
+                _blocked_scale_elements(hidden, intermediate // 32),
+            ),
+        )
+    else:
+        expected = (
+            (
+                "weights.fc1",
+                weights.fc1,
+                MoeEpNativeWeightLayout.FORWARD_FC1_GATE_UP_INTERLEAVED_32_V1,
+                (experts, hidden, 2 * intermediate),
+                (hidden * 2 * intermediate, 1, hidden),
+                _blocked_scale_elements(2 * intermediate, hidden // 32),
+            ),
+            (
+                "weights.fc2",
+                weights.fc2,
+                MoeEpNativeWeightLayout.FORWARD_FC2_K_MAJOR_V1,
+                (experts, intermediate, hidden),
+                (intermediate * hidden, 1, intermediate),
+                _blocked_scale_elements(hidden, intermediate // 32),
+            ),
+        )
     return _validate_native_weight_pair(
         expected,
-        payload_dtype=config.public_config.data_path.operand_format._mxfp8_dtype,
+        payload_dtype=operand_format._weight_payload_dtype,
         scale_dtype=sf_dtype,
         device=device,
     )
@@ -437,27 +466,48 @@ def validate_native_backward_weights(
     hidden = config.public_config.model.hidden_size
     intermediate = config.public_config.model.intermediate_size
     sf_dtype = _require_torch_dtype("float8_e8m0fnu")
-    expected = (
-        (
-            "weights.w2_transpose",
-            weights.w2_transpose,
-            MoeEpNativeWeightLayout.BACKWARD_W2_TRANSPOSE_V1,
-            (experts, hidden, intermediate),
-            (hidden * intermediate, intermediate, 1),
-            _blocked_scale_elements(intermediate, hidden // 32),
-        ),
-        (
-            "weights.w1_transpose",
-            weights.w1_transpose,
-            MoeEpNativeWeightLayout.BACKWARD_W1_TRANSPOSE_GATE_UP_INTERLEAVED_32_V1,
-            (experts, 2 * intermediate, hidden),
-            (2 * intermediate * hidden, hidden, 1),
-            _blocked_scale_elements(hidden, 2 * intermediate // 32),
-        ),
-    )
+    operand_format = config.public_config.data_path.operand_format
+    if operand_format._is_w4a8:
+        expected = (
+            (
+                "weights.w2_transpose",
+                weights.w2_transpose,
+                MoeEpNativeWeightLayout.BACKWARD_W2_W4A8_DGRAD_NK_ROW_MAJOR_V1,
+                (experts, intermediate, hidden // 2),
+                (intermediate * (hidden // 2), hidden // 2, 1),
+                _blocked_scale_elements(intermediate, hidden // 32),
+            ),
+            (
+                "weights.w1_transpose",
+                weights.w1_transpose,
+                MoeEpNativeWeightLayout.BACKWARD_W1_W4A8_DGRAD_GATE_UP_INTERLEAVED_32_NK_ROW_MAJOR_V1,
+                (experts, hidden, intermediate),
+                (hidden * intermediate, intermediate, 1),
+                _blocked_scale_elements(hidden, 2 * intermediate // 32),
+            ),
+        )
+    else:
+        expected = (
+            (
+                "weights.w2_transpose",
+                weights.w2_transpose,
+                MoeEpNativeWeightLayout.BACKWARD_W2_TRANSPOSE_V1,
+                (experts, hidden, intermediate),
+                (hidden * intermediate, intermediate, 1),
+                _blocked_scale_elements(intermediate, hidden // 32),
+            ),
+            (
+                "weights.w1_transpose",
+                weights.w1_transpose,
+                MoeEpNativeWeightLayout.BACKWARD_W1_TRANSPOSE_GATE_UP_INTERLEAVED_32_V1,
+                (experts, 2 * intermediate, hidden),
+                (2 * intermediate * hidden, hidden, 1),
+                _blocked_scale_elements(hidden, 2 * intermediate // 32),
+            ),
+        )
     return _validate_native_weight_pair(
         expected,
-        payload_dtype=config.public_config.data_path.operand_format._mxfp8_dtype,
+        payload_dtype=operand_format._weight_payload_dtype,
         scale_dtype=sf_dtype,
         device=device,
     )
@@ -518,21 +568,28 @@ def validate_native_discrete_forward_weights(
         raise TypeError("weights must be a MoeEpNativeDiscreteForwardWeights, " f"got {type(weights).__name__}")
     if config.public_config.data_path.fc1_weight_layout is not MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32:
         raise ValueError("native training weights require " "fc1_weight_layout=GATE_UP_INTERLEAVED_32")
+    operand_format = config.public_config.data_path.operand_format
+    fc1_layout = (
+        MoeEpNativeWeightLayout.FORWARD_FC1_W4A8_GATE_UP_INTERLEAVED_32_V1
+        if operand_format._is_w4a8
+        else MoeEpNativeWeightLayout.FORWARD_FC1_GATE_UP_INTERLEAVED_32_V1
+    )
+    fc2_layout = MoeEpNativeWeightLayout.FORWARD_FC2_W4A8_K_MAJOR_V1 if operand_format._is_w4a8 else MoeEpNativeWeightLayout.FORWARD_FC2_K_MAJOR_V1
     resolved = _validate_discrete_weight(
         "weights.fc1",
         weights.fc1,
-        layout_id=MoeEpNativeWeightLayout.FORWARD_FC1_GATE_UP_INTERLEAVED_32_V1,
+        layout_id=fc1_layout,
         experts=config.topology.experts_per_rank,
-        operand_format=config.public_config.data_path.operand_format,
+        operand_format=operand_format,
         device=device,
         validate_pointees=validate_pointees,
     )
     return _validate_discrete_weight(
         "weights.fc2",
         weights.fc2,
-        layout_id=MoeEpNativeWeightLayout.FORWARD_FC2_K_MAJOR_V1,
+        layout_id=fc2_layout,
         experts=config.topology.experts_per_rank,
-        operand_format=config.public_config.data_path.operand_format,
+        operand_format=operand_format,
         device=resolved,
         validate_pointees=validate_pointees,
     )
@@ -551,21 +608,30 @@ def validate_native_discrete_backward_weights(
         raise TypeError("weights must be a MoeEpNativeDiscreteBackwardWeights, " f"got {type(weights).__name__}")
     if config.public_config.data_path.fc1_weight_layout is not MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32:
         raise ValueError("native training weights require " "fc1_weight_layout=GATE_UP_INTERLEAVED_32")
+    operand_format = config.public_config.data_path.operand_format
+    w2_layout = (
+        MoeEpNativeWeightLayout.BACKWARD_W2_W4A8_DGRAD_NK_ROW_MAJOR_V1 if operand_format._is_w4a8 else MoeEpNativeWeightLayout.BACKWARD_W2_DGRAD_NK_ROW_MAJOR_V1
+    )
+    w1_layout = (
+        MoeEpNativeWeightLayout.BACKWARD_W1_W4A8_DGRAD_GATE_UP_INTERLEAVED_32_NK_ROW_MAJOR_V1
+        if operand_format._is_w4a8
+        else MoeEpNativeWeightLayout.BACKWARD_W1_DGRAD_GATE_UP_INTERLEAVED_32_NK_ROW_MAJOR_V1
+    )
     resolved = _validate_discrete_weight(
         "weights.w2_transpose",
         weights.w2_transpose,
-        layout_id=MoeEpNativeWeightLayout.BACKWARD_W2_DGRAD_NK_ROW_MAJOR_V1,
+        layout_id=w2_layout,
         experts=config.topology.experts_per_rank,
-        operand_format=config.public_config.data_path.operand_format,
+        operand_format=operand_format,
         device=device,
         validate_pointees=validate_pointees,
     )
     return _validate_discrete_weight(
         "weights.w1_transpose",
         weights.w1_transpose,
-        layout_id=(MoeEpNativeWeightLayout.BACKWARD_W1_DGRAD_GATE_UP_INTERLEAVED_32_NK_ROW_MAJOR_V1),
+        layout_id=w1_layout,
         experts=config.topology.experts_per_rank,
-        operand_format=config.public_config.data_path.operand_format,
+        operand_format=operand_format,
         device=resolved,
         validate_pointees=validate_pointees,
     )
@@ -589,7 +655,7 @@ def validate_training_input(
     if isinstance(value, BlockScaledTensor):
         if not value.format._is_mxfp8:
             raise NotImplementedError(f"{name} only supports MXFP8 block scaling")
-        _validate_operand_format(name, value.format, config.public_config.data_path.operand_format)
+        _validate_operand_format(name, value.format, config.public_config.data_path.operand_format._activation_format)
         if not value.data.is_contiguous():
             raise ValueError(f"{name} MXFP8 data must be contiguous")
         if not _is_training_mxfp8_scale_layout(value.scale):

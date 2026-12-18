@@ -105,10 +105,12 @@ class MoeEpDataPathConfig:
             value = getattr(self, name)
             if not isinstance(value, MoeFormat):
                 raise TypeError(f"{name} must be a MoeFormat, got {type(value).__name__}")
-        if not self.operand_format._is_mxfp8:
-            raise ValueError("operand_format must be MXFP8 or MXFP8_E5M2")
+        if not self.operand_format._is_megamoe_operand:
+            raise ValueError("operand_format must be MXFP8, MXFP8_E5M2, or MXFP4_MXFP8")
         if MoeFormat.MXFP8_E5M2 in (self.combine_format, self.output_format):
             raise ValueError("MXFP8_E5M2 is supported only as an operand_format")
+        if any(fmt in (MoeFormat.MXFP4, MoeFormat.MXFP4_MXFP8) for fmt in (self.combine_format, self.output_format)):
+            raise ValueError("MXFP4 and MXFP4_MXFP8 are not supported as combine_format or output_format")
         if not isinstance(self.apply_topk_in_fc1, bool):
             raise ValueError("apply_topk_in_fc1 must be a bool")
         if not isinstance(self.fc1_weight_layout, MoeEpFc1WeightLayout):
@@ -168,6 +170,8 @@ class MoeEpConfig:
             raise ValueError("batch_invariant must be a bool")
         model = self.model
         data_path = self.data_path
+        if data_path.operand_format is MoeFormat.MXFP4_MXFP8 and self.batch_invariant:
+            raise ValueError("operand_format=MXFP4_MXFP8 does not support batch_invariant=True")
         if data_path.operand_format is MoeFormat.MXFP8_E5M2:
             if not self.batch_invariant:
                 raise ValueError("operand_format=MXFP8_E5M2 requires batch_invariant=True")

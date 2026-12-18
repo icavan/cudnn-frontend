@@ -163,9 +163,11 @@ def prepare_kernel(
     """Instantiate the kernel and derive exact allocation requirements."""
 
     from ..cutedsl_src.quant_def import CombineFormat
-    from ._formats import operand_dtype
+    from ._formats import operand_dtype, weight_operand_dtype
 
     kernel_architecture = architecture_for(architecture, batch_invariant=config.batch_invariant)
+    if config.operand_format._is_w4a8 and not kernel_architecture.supports_w4a8:
+        raise NotImplementedError(f"MoeEp MegaMoE operand_format='mxfp4_mxfp8' is not supported on {kernel_architecture.name}")
     kernel_class = kernel_architecture.forward_kernel_class()
 
     kernel_kwargs = dict(
@@ -210,6 +212,7 @@ def prepare_kernel(
         fc2_tma_stages=config.fc2_tma_stages,
         enable_col_quant=config.enable_col_quant,
         weight_storage_mode=config.weight_storage_mode,
+        **({"weight_dtype": weight_operand_dtype(config.operand_format)} if kernel_architecture.supports_w4a8 else {}),
     )
     schedule_kwargs = dict(
         schedule_mode=config.schedule_mode,

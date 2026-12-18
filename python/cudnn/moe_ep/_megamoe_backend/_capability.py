@@ -153,12 +153,15 @@ def validate_request(
 ) -> None:
     """Reject valid requests outside the current MegaMoE input/device family."""
 
+    operand_format = config.public_config.data_path.operand_format
+    if operand_format._is_w4a8:
+        raise NotImplementedError("MoeEp MegaMoE inference does not support operand_format='mxfp4_mxfp8'; use training APIs")
     for name, tensor in (
         ("activation", request.activation),
         ("fc1_weight", request.fc1_weight),
         ("fc2_weight", request.fc2_weight),
     ):
-        _validate_operand(name, tensor, config.public_config.data_path.operand_format)
+        _validate_operand(name, tensor, operand_format)
 
     _validate_inference_device(request.device, batch_invariant=config.public_config.batch_invariant)
 

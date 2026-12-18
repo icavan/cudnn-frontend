@@ -1,0 +1,622 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+"""Unit and end-to-end GPU tests for W4A8 (MXFP4 x MXFP8) MegaMoE training."""
+
+from __future__ import annotations
+
+import pytest
+import torch
+import torch.nn.functional as F
+
+from cudnn import (
+    BlockScaledTensor,
+    MoeEp,
+    MoeEpBackwardWeightStaging,
+    MoeEpBackwardWeights,
+    MoeEpConfig,
+    MoeEpDataPathConfig,
+    MoeEpFc1WeightLayout,
+    MoeEpForwardWeightStaging,
+    MoeEpForwardWeights,
+    MoeEpModelConfig,
+    MoeEpNativeDiscreteBackwardWeights,
+    MoeEpNativeDiscreteForwardWeights,
+    MoeEpNativeDiscreteWeight,
+    MoeEpNativeWeightLayout,
+    MoeEpNativeWeightStorageMode,
+    MoeEpParallelConfig,
+    MoeEpTrainingBackwardOutputs,
+    MoeEpTrainingDiscreteWgradOutputs,
+    MoeEpTrainingForwardOutputs,
+    MoeEpTrainingWgradOutputs,
+    MoeEpTuningConfig,
+    MoeEpWgradLayout,
+    MoeFormat,
+    pack_backward_weights,
+    pack_forward_weights,
+)
+
+_FP4_LEVELS = (0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0)
+
+
+def _round_up(value: int, multiple: int) -> int:
+    return (value + multiple - 1) // multiple * multiple
+
+
+def _is_blackwell_cuda() -> bool:
+    if not torch.cuda.is_available():
+        return False
+    major, minor = torch.cuda.get_device_capability(0)
+    return (major, minor) in ((10, 0), (10, 3))
+
+
+def _require_blackwell() -> torch.device:
+    if not _is_blackwell_cuda():
+        pytest.skip("W4A8 MegaMoE kernels require Blackwell SM100 or SM103")
+    return torch.device("cuda", 0)
+
+
+def _quantize_mxfp4_axis1(tensor: torch.Tensor) -> BlockScaledTensor:
+    """Reference MXFP4 (E2M1 + UE8M0, block 32) quantization along axis=1."""
+
+    assert tensor.ndim == 3
+    e, k, n = tensor.shape
+    assert k % 32 == 0
+    x = tensor.float().permute(0, 2, 1).contiguous()  # (E, N, K)
+    blocks = x.view(e, n, k // 32, 32)
+    amax = blocks.abs().amax(dim=-1)
+    # UE8M0 power-of-two scale s = 2^(exp - 127) covering [-6, 6]
+    safe = torch.where(amax > 0, amax / 6.0, torch.ones_like(amax))
+    exp = torch.ceil(torch.log2(safe)).clamp(-127, 127).to(torch.int32)
+    scale_u8 = torch.where(amax > 0, (exp + 127).to(torch.uint8), torch.full_like(exp, 127, dtype=torch.uint8))
+    scale_f32 = torch.pow(2.0, scale_u8.to(torch.float32) - 127.0)
+    scaled = blocks / scale_f32.unsqueeze(-1)
+    sign = (scaled < 0).to(torch.uint8)
+    mag = scaled.abs().clamp(max=6.0)
+    levels = torch.tensor(_FP4_LEVELS, device=tensor.device, dtype=torch.float32)
+    idx = (mag.unsqueeze(-1) - levels).abs().argmin(dim=-1).to(torch.uint8)
+    codes = (sign << 3) | idx  # (E, N, K//32, 32)
+    codes_flat = codes.reshape(e, n, k)
+    packed = (codes_flat[..., 0::2] & 0x0F) | ((codes_flat[..., 1::2] & 0x0F) << 4)  # (E, N, K//2)
+    data = packed.permute(0, 2, 1).contiguous()  # (E, K//2, N)
+    scale = scale_u8.permute(0, 2, 1).contiguous().view(torch.float8_e8m0fnu)  # (E, K//32, N)
+    return BlockScaledTensor(data=data, scale=scale, format=MoeFormat.MXFP4, logical_shape=(e, k, n), axis=1)
+
+
+def _quantize_mxfp8_axis1(tensor: torch.Tensor) -> BlockScaledTensor:
+    """Reference MXFP8 (E4M3FN + UE8M0, block 32) quantization along axis=1."""
+
+    assert tensor.ndim == 2
+    t, h = tensor.shape
+    assert h % 32 == 0
+    blocks = tensor.float().view(t, h // 32, 32)
+    amax = blocks.abs().amax(dim=-1)
+    safe = torch.where(amax > 0, amax / 448.0, torch.ones_like(amax))
+    exp = torch.ceil(torch.log2(safe)).clamp(-127, 127).to(torch.int32)
+    scale_u8 = torch.where(amax > 0, (exp + 127).to(torch.uint8), torch.full_like(exp, 127, dtype=torch.uint8))
+    scale_f32 = torch.pow(2.0, scale_u8.to(torch.float32) - 127.0)
+    data = (blocks / scale_f32.unsqueeze(-1)).reshape(t, h).to(torch.float8_e4m3fn).contiguous()
+    scale = scale_u8.contiguous().view(torch.float8_e8m0fnu)
+    return BlockScaledTensor(data=data, scale=scale, format=MoeFormat.MXFP8, logical_shape=(t, h), axis=1)
+
+
+def _reference_moe_fwd_bwd(
+    x: torch.Tensor,
+    dy: torch.Tensor,
+    w1_fwd: torch.Tensor,
+    w2_fwd: torch.Tensor,
+    w1_bwd_t: torch.Tensor,
+    w2_bwd_t: torch.Tensor,
+    topk_idx: torch.Tensor,
+    topk_weights: torch.Tensor,
+    gate_up_clamp: float | None = None,
+):
+    """Exact FP32 SwiGLU MoE reference over dequantized forward/backward weights."""
+
+    t, h = x.shape
+    e, _, two_i = w1_fwd.shape
+    i = two_i // 2
+    k = topk_idx.shape[1]
+
+    y = torch.zeros((t, h), device=x.device, dtype=torch.float32)
+    dx = torch.zeros((t, h), device=x.device, dtype=torch.float32)
+    dprob = torch.zeros((t, k), device=x.device, dtype=torch.float32)
+    dw1 = torch.zeros((e, h, 2 * i), device=x.device, dtype=torch.float32)
+    dw2 = torch.zeros((e, i, h), device=x.device, dtype=torch.float32)
+
+    x_f = x.float()
+    dy_f = dy.float()
+    w1_f = w1_fwd.float()
+    w2_f = w2_fwd.float()
+    w1_bt = w1_bwd_t.float()
+    w2_bt = w2_bwd_t.float()
+
+    for expert in range(e):
+        mask = topk_idx == expert
+        tok_ids, slot_ids = torch.nonzero(mask, as_tuple=True)
+        if tok_ids.numel() == 0:
+            continue
+        xe = x_f[tok_ids]
+        dye = dy_f[tok_ids]
+        pe = topk_weights[tok_ids, slot_ids].float().unsqueeze(-1)
+
+        pre = xe @ w1_f[expert]  # (M, 2I)
+        gate_raw = pre[:, :i]
+        up_raw = pre[:, i:]
+        if gate_up_clamp is not None:
+            gate = gate_raw.clamp(max=gate_up_clamp)
+            up = up_raw.clamp(min=-gate_up_clamp, max=gate_up_clamp)
+            dgate_mask = (gate_raw <= gate_up_clamp).float()
+            dup_mask = ((up_raw >= -gate_up_clamp) & (up_raw <= gate_up_clamp)).float()
+        else:
+            gate = gate_raw
+            up = up_raw
+            dgate_mask = torch.ones_like(gate_raw)
+            dup_mask = torch.ones_like(up_raw)
+
+        sig = torch.sigmoid(gate)
+        silu_gate = gate * sig
+        act = silu_gate * up  # (M, I)
+        h_mid = act * pe
+        ye = h_mid @ w2_f[expert]  # (M, H)
+        y.index_add_(0, tok_ids, ye)
+
+        # Backward through W2^T
+        d_h_mid = dye @ w2_bt[expert]  # (M, I)
+        dprob[tok_ids, slot_ids] = (d_h_mid * act).sum(dim=-1)
+        d_act = d_h_mid * pe
+        d_up = d_act * silu_gate * dup_mask
+        d_silu = d_act * up
+        d_gate = d_silu * (sig * (1.0 + gate * (1.0 - sig))) * dgate_mask
+        d_pre = torch.cat([d_gate, d_up], dim=-1)  # (M, 2I)
+
+        dxe = d_pre @ w1_bt[expert]
+        dx.index_add_(0, tok_ids, dxe)
+
+        # WGrad with 32-column gate/up interleaving on dW1 to match MoeEp ABI
+        d_pre_interleaved = torch.stack(
+            [d_gate.view(-1, i // 32, 32), d_up.view(-1, i // 32, 32)],
+            dim=2,
+        ).reshape(-1, 2 * i)
+        dw1[expert] = xe.t() @ d_pre_interleaved
+        dw2[expert] = h_mid.t() @ dye
+
+    return y, dx, dprob, dw1, dw2
+
+
+def _cos_and_rel(actual: torch.Tensor, expected: torch.Tensor) -> tuple[float, float]:
+    a = actual.float().reshape(-1)
+    b = expected.float().reshape(-1)
+    cos = F.cosine_similarity(a.unsqueeze(0), b.unsqueeze(0)).item()
+    rel = (a - b).norm().item() / max(b.norm().item(), 1e-8)
+    return cos, rel
+
+
+def _alloc_req_buffers(reqs, names, device, sym_bufs):
+    out = {}
+    for name in names:
+        if name in sym_bufs:
+            out[name] = sym_bufs[name]
+            continue
+        shape, stride, dtype, _align = reqs[name]
+        out[name] = torch.empty_strided(shape, stride, dtype=dtype, device=device)
+    return out
+
+
+def _make_w4a8_weight_staging(e_local: int, hidden: int, intermediate: int, device: torch.device):
+    fwd_staging = MoeEpForwardWeightStaging(
+        fc1_payload=torch.empty((e_local, 2 * intermediate, hidden // 2), dtype=torch.uint8, device=device),
+        fc1_scale=torch.empty((e_local, _round_up(2 * intermediate, 128) * _round_up(hidden // 32, 4)), dtype=torch.float8_e8m0fnu, device=device),
+        fc2_payload=torch.empty((e_local, hidden, intermediate // 2), dtype=torch.uint8, device=device),
+        fc2_scale=torch.empty((e_local, _round_up(hidden, 128) * _round_up(intermediate // 32, 4)), dtype=torch.float8_e8m0fnu, device=device),
+    )
+    bwd_staging = MoeEpBackwardWeightStaging(
+        w2_transpose_payload=torch.empty((e_local, intermediate, hidden // 2), dtype=torch.uint8, device=device),
+        w2_transpose_scale=torch.empty((e_local, _round_up(intermediate, 128) * _round_up(hidden // 32, 4)), dtype=torch.float8_e8m0fnu, device=device),
+        w1_transpose_payload=torch.empty((e_local, hidden, intermediate), dtype=torch.uint8, device=device),
+        w1_transpose_scale=torch.empty((e_local, _round_up(hidden, 128) * _round_up((2 * intermediate) // 32, 4)), dtype=torch.float8_e8m0fnu, device=device),
+    )
+    return fwd_staging, bwd_staging
+
+
+@pytest.mark.L0
+def test_mxfp4_block_scaled_tensor_and_pack_weights_cpu():
+    torch.manual_seed(0)
+    e, h, i = 4, 256, 256
+    w1_ref = torch.randn((e, h, 2 * i)) * 0.5
+    w2_ref = torch.randn((e, i, h)) * 0.5
+    q_fc1 = _quantize_mxfp4_axis1(w1_ref)
+    q_fc2 = _quantize_mxfp4_axis1(w2_ref)
+    assert q_fc1.block_size == 32
+    assert q_fc1.data.shape == (e, h // 2, 2 * i)
+    assert q_fc1.scale.shape == (e, h // 32, 2 * i)
+    dq1 = q_fc1.dequantize()
+    assert dq1.shape == (e, h, 2 * i)
+    cos, _ = _cos_and_rel(dq1, w1_ref)
+    assert cos > 0.96
+
+    q_w2t = _quantize_mxfp4_axis1(w2_ref.transpose(1, 2).contiguous())
+    q_w1t = _quantize_mxfp4_axis1(w1_ref.transpose(1, 2).contiguous())
+
+    fwd_staging, bwd_staging = _make_w4a8_weight_staging(e, h, i, torch.device("cpu"))
+    native_fwd = pack_forward_weights(MoeEpForwardWeights(fc1=q_fc1, fc2=q_fc2), out=fwd_staging)
+    native_bwd = pack_backward_weights(MoeEpBackwardWeights(w2_transpose=q_w2t, w1_transpose=q_w1t), out=bwd_staging)
+
+    assert native_fwd.fc1.layout_id is MoeEpNativeWeightLayout.FORWARD_FC1_W4A8_GATE_UP_INTERLEAVED_32_V1
+    assert native_fwd.fc2.layout_id is MoeEpNativeWeightLayout.FORWARD_FC2_W4A8_K_MAJOR_V1
+    assert native_bwd.w2_transpose.layout_id is MoeEpNativeWeightLayout.BACKWARD_W2_W4A8_DGRAD_NK_ROW_MAJOR_V1
+    assert native_bwd.w1_transpose.layout_id is MoeEpNativeWeightLayout.BACKWARD_W1_W4A8_DGRAD_GATE_UP_INTERLEAVED_32_NK_ROW_MAJOR_V1
+
+    # Verify W2^T packing is exact transpose without altering nibble order
+    torch.testing.assert_close(native_bwd.w2_transpose.payload, q_w2t.data.transpose(1, 2).contiguous())
+    # Verify W1^T packing interleaves 16-byte (32 FP4 element) gate/up strips along K
+    expected_w1t = q_w1t.data.view(e, 2, i // 32, 16, h).permute(0, 4, 2, 1, 3).reshape(e, h, i)
+    torch.testing.assert_close(native_bwd.w1_transpose.payload, expected_w1t)
+
+
+@pytest.mark.L0
+def test_w4a8_config_and_architecture_validation():
+    cfg = MoeEpConfig(
+        model=MoeEpModelConfig(num_experts=8, hidden_size=512, intermediate_size=512, top_k=2),
+        parallel=MoeEpParallelConfig(max_tokens_per_rank=128),
+        data_path=MoeEpDataPathConfig(
+            operand_format=MoeFormat.MXFP4_MXFP8,
+            combine_format=MoeFormat.MXFP8,
+            fc1_weight_layout=MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32,
+        ),
+        training_backward_tuning=MoeEpTuningConfig(dgrad_optimization="ds3_ep4_pattern"),
+    )
+    assert cfg.data_path.operand_format is MoeFormat.MXFP4_MXFP8
+
+    with pytest.raises(ValueError, match="combine_format or output_format"):
+        MoeEpDataPathConfig(combine_format=MoeFormat.MXFP4)
+    with pytest.raises(ValueError, match="combine_format or output_format"):
+        MoeEpDataPathConfig(output_format=MoeFormat.MXFP4_MXFP8)
+    with pytest.raises(ValueError, match="batch_invariant"):
+        MoeEpConfig(
+            model=MoeEpModelConfig(num_experts=8, hidden_size=512, intermediate_size=512, top_k=2),
+            parallel=MoeEpParallelConfig(max_tokens_per_rank=128),
+            data_path=MoeEpDataPathConfig(operand_format=MoeFormat.MXFP4_MXFP8),
+            batch_invariant=True,
+        )
+
+    from cudnn.moe_ep._megamoe_backend.mxfp8._arch import BLACKWELL_SM100, BLACKWELL_SM103, RUBIN_SM107, architecture_for
+
+    assert architecture_for((10, 0)) is BLACKWELL_SM100
+    assert architecture_for((10, 3)) is BLACKWELL_SM103
+    assert BLACKWELL_SM100.supports_w4a8 and BLACKWELL_SM103.supports_w4a8
+    assert not RUBIN_SM107.supports_w4a8
+
+
+@pytest.mark.L0
+@pytest.mark.parametrize("combine_format", [MoeFormat.BF16, MoeFormat.MXFP8])
+@pytest.mark.parametrize("dgrad_optimization", ["baseline", "ds3_ep4_pattern"])
+@pytest.mark.parametrize("gate_up_clamp", [None, 2.5])
+def test_w4a8_moe_ep_training_end_to_end_ep1(combine_format, dgrad_optimization, gate_up_clamp):
+    device = _require_blackwell()
+    torch.manual_seed(2026)
+
+    e, h, i, k = 8, 512, 512, 2
+    max_t = 256
+    t_actual = 137  # odd token count + partial capacity
+
+    config = MoeEpConfig(
+        model=MoeEpModelConfig(num_experts=e, hidden_size=h, intermediate_size=i, top_k=k),
+        parallel=MoeEpParallelConfig(max_tokens_per_rank=max_t),
+        data_path=MoeEpDataPathConfig(
+            operand_format=MoeFormat.MXFP4_MXFP8,
+            combine_format=combine_format,
+            fc1_weight_layout=MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32,
+            gate_up_clamp=gate_up_clamp,
+        ),
+        training_backward_tuning=MoeEpTuningConfig(dgrad_optimization=dgrad_optimization),
+        validation_mode="trusted",
+    )
+
+    with MoeEp(config) as op:
+        reqs = op.prepare_training(device=device)
+        sym = op.training_symmetric_buffers()
+
+        # Construct MXFP4 weights and pack allocation-free into native W4A8 storage
+        w1_fp = torch.randn((e, h, 2 * i), device=device, dtype=torch.float32) * 0.25
+        w2_fp = torch.randn((e, i, h), device=device, dtype=torch.float32) * 0.25
+        q_fc1 = _quantize_mxfp4_axis1(w1_fp)
+        q_fc2 = _quantize_mxfp4_axis1(w2_fp)
+        q_w2t = _quantize_mxfp4_axis1(w2_fp.transpose(1, 2).contiguous())
+        q_w1t = _quantize_mxfp4_axis1(w1_fp.transpose(1, 2).contiguous())
+        fwd_staging, bwd_staging = _make_w4a8_weight_staging(e, h, i, device)
+        native_fwd = op.pack_forward_weights(MoeEpForwardWeights(fc1=q_fc1, fc2=q_fc2), out=fwd_staging)
+        native_bwd = op.pack_backward_weights(MoeEpBackwardWeights(w2_transpose=q_w2t, w1_transpose=q_w1t), out=bwd_staging)
+
+        # Ragged routing leaving expert 7 completely empty
+        perm = torch.argsort(torch.rand((t_actual, e - 1), device=device), dim=-1)
+        topk_idx = perm[:, :k].to(torch.int32).contiguous()
+        topk_weights = F.softmax(torch.randn((t_actual, k), device=device, dtype=torch.float32), dim=-1).contiguous()
+
+        x_q = _quantize_mxfp8_axis1(torch.randn((t_actual, h), device=device, dtype=torch.float32) * 0.5)
+        dy_q = _quantize_mxfp8_axis1(torch.randn((t_actual, h), device=device, dtype=torch.float32) * 0.5)
+
+        fwd_bufs = _alloc_req_buffers(reqs, ("output", "fc1_preact", "fc1_a", "fc1_sfa", "valid_route_counts", "expert_offsets"), device, sym)
+        bwd_bufs = _alloc_req_buffers(reqs, ("grad_activation", "dprob", "fc1_b", "fc1_sfb", "fc2_a", "fc2_sfa", "fc2_b", "fc2_sfb"), device, sym)
+        fwd_out = MoeEpTrainingForwardOutputs(**fwd_bufs)
+        bwd_out = MoeEpTrainingBackwardOutputs(**bwd_bufs)
+        dw1 = torch.empty((e, h, 2 * i), dtype=torch.bfloat16, device=device)
+        dw2 = torch.empty((e, i, h), dtype=torch.bfloat16, device=device)
+        wgrad_out = MoeEpTrainingWgradOutputs(fc1=dw1, fc2=dw2)
+
+        # Warmup (compiles kernels)
+        y = op.training_forward(x_q, topk_idx, topk_weights, weights=native_fwd, out=fwd_out)
+        dx, dprob, wgrad_ops = op.training_backward(
+            dy_q,
+            topk_idx,
+            topk_weights,
+            weights=native_bwd,
+            fc1_preact=fwd_out.fc1_preact,
+            fc1_a=fwd_out.fc1_a,
+            fc1_sfa=fwd_out.fc1_sfa,
+            valid_route_counts=fwd_out.valid_route_counts,
+            expert_offsets=fwd_out.expert_offsets,
+            out=bwd_out,
+        )
+        op.training_wgrad(wgrad_ops, out=wgrad_out, accumulate=False)
+        torch.cuda.synchronize(device)
+
+        # Steady-state sync-free execution check (Hard Rule 1 / zero D2H syncs)
+        prev_mode = torch.cuda.get_sync_debug_mode()
+        try:
+            torch.cuda.set_sync_debug_mode("error")
+            y = op.training_forward(x_q, topk_idx, topk_weights, weights=native_fwd, out=fwd_out)
+            dx, dprob, wgrad_ops = op.training_backward(
+                dy_q,
+                topk_idx,
+                topk_weights,
+                weights=native_bwd,
+                fc1_preact=fwd_out.fc1_preact,
+                fc1_a=fwd_out.fc1_a,
+                fc1_sfa=fwd_out.fc1_sfa,
+                valid_route_counts=fwd_out.valid_route_counts,
+                expert_offsets=fwd_out.expert_offsets,
+                out=bwd_out,
+            )
+            op.training_wgrad(wgrad_ops, out=wgrad_out, accumulate=False)
+        finally:
+            torch.cuda.set_sync_debug_mode(prev_mode)
+        torch.cuda.synchronize(device)
+
+        ref_y, ref_dx, ref_dprob, ref_dw1, ref_dw2 = _reference_moe_fwd_bwd(
+            x_q.dequantize(),
+            dy_q.dequantize(),
+            q_fc1.dequantize(),
+            q_fc2.dequantize(),
+            q_w1t.dequantize(),
+            q_w2t.dequantize(),
+            topk_idx,
+            topk_weights,
+            gate_up_clamp=gate_up_clamp,
+        )
+
+        # Forward + backward + WGrad numerical parity vs exact dequantized FP32 reference
+        y_cos, y_rel = _cos_and_rel(y, ref_y)
+        dx_cos, dx_rel = _cos_and_rel(dx, ref_dx)
+        dp_cos, dp_rel = _cos_and_rel(dprob, ref_dprob)
+        dw1_cos, dw1_rel = _cos_and_rel(dw1, ref_dw1)
+        dw2_cos, dw2_rel = _cos_and_rel(dw2, ref_dw2)
+
+        assert y_cos > 0.995, f"Y cos={y_cos:.6f} rel={y_rel:.5f}"
+        assert dx_cos > 0.995, f"dX cos={dx_cos:.6f} rel={dx_rel:.5f}"
+        assert dp_cos > 0.999, f"dProb cos={dp_cos:.6f} rel={dp_rel:.5f}"
+        assert dw1_cos > 0.990, f"dW1 cos={dw1_cos:.6f} rel={dw1_rel:.5f}"
+        assert dw2_cos > 0.990, f"dW2 cos={dw2_cos:.6f} rel={dw2_rel:.5f}"
+        # Empty expert 7 must produce exact zero weight gradients
+        assert dw1[7].abs().max().item() == 0.0
+        assert dw2[7].abs().max().item() == 0.0
+
+
+@pytest.mark.L0
+def test_w4a8_cuda_graph_capture_replay_discrete_weights_and_compile_cache():
+    device = _require_blackwell()
+    torch.manual_seed(99)
+
+    e, h, i, k = 8, 512, 512, 2
+    max_t = 256
+    t_run = 192
+
+    config = MoeEpConfig(
+        model=MoeEpModelConfig(num_experts=e, hidden_size=h, intermediate_size=i, top_k=k),
+        parallel=MoeEpParallelConfig(max_tokens_per_rank=max_t),
+        data_path=MoeEpDataPathConfig(
+            operand_format=MoeFormat.MXFP4_MXFP8,
+            combine_format=MoeFormat.MXFP8,
+            fc1_weight_layout=MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32,
+        ),
+        training_backward_tuning=MoeEpTuningConfig(dgrad_optimization="ds3_ep4_pattern"),
+        training_weight_storage_mode=MoeEpNativeWeightStorageMode.DISCRETE,
+    )
+
+    with MoeEp(config) as op:
+        reqs = op.prepare_training(device=device)
+        sym = op.training_symmetric_buffers()
+
+        w1_fp = torch.randn((e, h, 2 * i), device=device, dtype=torch.float32) * 0.25
+        w2_fp = torch.randn((e, i, h), device=device, dtype=torch.float32) * 0.25
+        q_fc1 = _quantize_mxfp4_axis1(w1_fp)
+        q_fc2 = _quantize_mxfp4_axis1(w2_fp)
+        q_w2t = _quantize_mxfp4_axis1(w2_fp.transpose(1, 2).contiguous())
+        q_w1t = _quantize_mxfp4_axis1(w1_fp.transpose(1, 2).contiguous())
+        fwd_staging, bwd_staging = _make_w4a8_weight_staging(e, h, i, device)
+        native_fwd = pack_forward_weights(MoeEpForwardWeights(fc1=q_fc1, fc2=q_fc2), out=fwd_staging)
+        native_bwd = pack_backward_weights(MoeEpBackwardWeights(w2_transpose=q_w2t, w1_transpose=q_w1t), out=bwd_staging)
+
+        # Materialize per-expert discrete 256B-aligned allocations
+        fc1_p_list = [native_fwd.fc1.payload[idx].clone() for idx in range(e)]
+        fc1_s_list = [native_fwd.fc1.scale[idx].clone() for idx in range(e)]
+        fc2_p_list = [native_fwd.fc2.payload[idx].clone() for idx in range(e)]
+        fc2_s_list = [native_fwd.fc2.scale[idx].clone() for idx in range(e)]
+        w2t_p_list = [native_bwd.w2_transpose.payload[idx].clone() for idx in range(e)]
+        w2t_s_list = [native_bwd.w2_transpose.scale[idx].clone() for idx in range(e)]
+        w1t_p_list = [native_bwd.w1_transpose.payload[idx].clone() for idx in range(e)]
+        w1t_s_list = [native_bwd.w1_transpose.scale[idx].clone() for idx in range(e)]
+
+        def ptr_table(tensors):
+            return torch.tensor([t.data_ptr() for t in tensors], dtype=torch.int64, device=device)
+
+        disc_fwd = MoeEpNativeDiscreteForwardWeights(
+            fc1=MoeEpNativeDiscreteWeight(
+                ptr_table(fc1_p_list), ptr_table(fc1_s_list), MoeEpNativeWeightLayout.FORWARD_FC1_W4A8_GATE_UP_INTERLEAVED_32_V1, MoeFormat.MXFP4_MXFP8
+            ),
+            fc2=MoeEpNativeDiscreteWeight(
+                ptr_table(fc2_p_list), ptr_table(fc2_s_list), MoeEpNativeWeightLayout.FORWARD_FC2_W4A8_K_MAJOR_V1, MoeFormat.MXFP4_MXFP8
+            ),
+        )
+        disc_bwd = MoeEpNativeDiscreteBackwardWeights(
+            w2_transpose=MoeEpNativeDiscreteWeight(
+                ptr_table(w2t_p_list), ptr_table(w2t_s_list), MoeEpNativeWeightLayout.BACKWARD_W2_W4A8_DGRAD_NK_ROW_MAJOR_V1, MoeFormat.MXFP4_MXFP8
+            ),
+            w1_transpose=MoeEpNativeDiscreteWeight(
+                ptr_table(w1t_p_list),
+                ptr_table(w1t_s_list),
+                MoeEpNativeWeightLayout.BACKWARD_W1_W4A8_DGRAD_GATE_UP_INTERLEAVED_32_NK_ROW_MAJOR_V1,
+                MoeFormat.MXFP4_MXFP8,
+            ),
+        )
+
+        x_in = torch.randn((t_run, h), device=device, dtype=torch.bfloat16) * 0.5
+        dy_in = torch.randn((t_run, h), device=device, dtype=torch.bfloat16) * 0.5
+        topk_idx = torch.argsort(torch.rand((t_run, e), device=device), dim=-1)[:, :k].to(torch.int32).contiguous()
+        topk_weights = F.softmax(torch.randn((t_run, k), device=device, dtype=torch.float32), dim=-1).contiguous()
+
+        fwd_bufs = _alloc_req_buffers(reqs, ("output", "fc1_preact", "fc1_a", "fc1_sfa", "valid_route_counts", "expert_offsets"), device, sym)
+        bwd_bufs = _alloc_req_buffers(reqs, ("grad_activation", "dprob", "fc1_b", "fc1_sfb", "fc2_a", "fc2_sfa", "fc2_b", "fc2_sfb"), device, sym)
+        fwd_out = MoeEpTrainingForwardOutputs(**fwd_bufs)
+        bwd_out = MoeEpTrainingBackwardOutputs(**bwd_bufs)
+        # Test WEIGHT_ROW_MAJOR transposed gradient layout + float32 accumulation
+        dw1_backing = torch.zeros((e, 2 * i, h), dtype=torch.float32, device=device)
+        dw2_backing = torch.zeros((e, h, i), dtype=torch.float32, device=device)
+        wgrad_out = MoeEpTrainingWgradOutputs(fc1=dw1_backing.transpose(1, 2), fc2=dw2_backing.transpose(1, 2))
+
+        # Eager warmup
+        op.training_forward(x_in, topk_idx, topk_weights, weights=disc_fwd, out=fwd_out)
+        dx_e, dp_e, wops_e = op.training_backward(
+            dy_in,
+            topk_idx,
+            topk_weights,
+            weights=disc_bwd,
+            fc1_preact=fwd_out.fc1_preact,
+            fc1_a=fwd_out.fc1_a,
+            fc1_sfa=fwd_out.fc1_sfa,
+            valid_route_counts=fwd_out.valid_route_counts,
+            expert_offsets=fwd_out.expert_offsets,
+            out=bwd_out,
+        )
+        op.training_wgrad(wops_e, out=wgrad_out, accumulate=False)
+        torch.cuda.synchronize(device)
+
+        # Verify compile cache stability across varying routing & token counts (Rule 4)
+        from cudnn.moe_ep._megamoe_backend.mxfp8 import _backward_compile, _compile, _wgrad_compile
+
+        cache_before = (len(_compile._COMPILE_CACHE), len(_backward_compile._COMPILE_CACHE), len(_wgrad_compile._COMPILE_CACHE))
+        alt_idx = torch.argsort(torch.rand((t_run - 17, e), device=device), dim=-1)[:, :k].to(torch.int32).contiguous()
+        alt_w = F.softmax(torch.randn((t_run - 17, k), device=device, dtype=torch.float32), dim=-1).contiguous()
+        op.training_forward(x_in[: t_run - 17].contiguous(), alt_idx, alt_w, weights=disc_fwd, out=fwd_out)
+        _, _, wops_alt = op.training_backward(
+            dy_in[: t_run - 17].contiguous(),
+            alt_idx,
+            alt_w,
+            weights=disc_bwd,
+            fc1_preact=fwd_out.fc1_preact,
+            fc1_a=fwd_out.fc1_a,
+            fc1_sfa=fwd_out.fc1_sfa,
+            valid_route_counts=fwd_out.valid_route_counts,
+            expert_offsets=fwd_out.expert_offsets,
+            out=bwd_out,
+        )
+        op.training_wgrad(wops_alt, out=wgrad_out, accumulate=False)
+        torch.cuda.synchronize(device)
+        cache_after = (len(_compile._COMPILE_CACHE), len(_backward_compile._COMPILE_CACHE), len(_wgrad_compile._COMPILE_CACHE))
+        assert cache_after == cache_before, f"Unexpected recompile: {cache_before} -> {cache_after}"
+
+        # CUDA Graph capture + replay with poisoned outputs and mutated inputs
+        cap_stream = torch.cuda.Stream(device=device)
+        cap_stream.wait_stream(torch.cuda.current_stream(device))
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph, stream=cap_stream):
+            op.training_forward(x_in, topk_idx, topk_weights, weights=disc_fwd, out=fwd_out)
+            _, _, wops_g = op.training_backward(
+                dy_in,
+                topk_idx,
+                topk_weights,
+                weights=disc_bwd,
+                fc1_preact=fwd_out.fc1_preact,
+                fc1_a=fwd_out.fc1_a,
+                fc1_sfa=fwd_out.fc1_sfa,
+                valid_route_counts=fwd_out.valid_route_counts,
+                expert_offsets=fwd_out.expert_offsets,
+                out=bwd_out,
+            )
+            op.training_wgrad(wops_g, out=wgrad_out, accumulate=False)
+        cap_stream.synchronize()
+
+        # Mutate inputs and poison all outputs before replay; order cap_stream behind default stream.
+        x_in.copy_(torch.randn_like(x_in) * 0.5)
+        dy_in.copy_(torch.randn_like(dy_in) * 0.5)
+        bwd_out.grad_activation.zero_()
+        bwd_out.dprob.zero_()
+        dw1_backing.zero_()
+        dw2_backing.zero_()
+
+        cap_stream.wait_stream(torch.cuda.current_stream(device))
+        with torch.cuda.stream(cap_stream):
+            graph.replay()
+        cap_stream.synchronize()
+
+        dx_graph = bwd_out.grad_activation[:t_run].clone()
+        dp_graph = bwd_out.dprob[:t_run].clone()
+        dw1_graph = dw1_backing.clone()
+        dw2_graph = dw2_backing.clone()
+
+        # Compare replayed outputs against eager run on the exact mutated inputs
+        op.training_forward(x_in, topk_idx, topk_weights, weights=disc_fwd, out=fwd_out)
+        dx_ref, dp_ref, wops_ref = op.training_backward(
+            dy_in,
+            topk_idx,
+            topk_weights,
+            weights=disc_bwd,
+            fc1_preact=fwd_out.fc1_preact,
+            fc1_a=fwd_out.fc1_a,
+            fc1_sfa=fwd_out.fc1_sfa,
+            valid_route_counts=fwd_out.valid_route_counts,
+            expert_offsets=fwd_out.expert_offsets,
+            out=bwd_out,
+        )
+        op.training_wgrad(wops_ref, out=wgrad_out, accumulate=False)
+        torch.cuda.synchronize(device)
+
+        assert dx_graph.float().abs().max().item() > 0
+        assert dp_graph.float().abs().max().item() > 0
+        assert dw1_graph.abs().max().item() > 0
+        assert dw2_graph.abs().max().item() > 0
+        torch.testing.assert_close(dx_graph, dx_ref, rtol=0, atol=0)
+        torch.testing.assert_close(dp_graph, dp_ref, rtol=0, atol=0)
+        torch.testing.assert_close(dw1_graph, dw1_backing, rtol=1e-4, atol=1e-4)
+        torch.testing.assert_close(dw2_graph, dw2_backing, rtol=1e-4, atol=1e-4)
+
+        # Verify Blackwell WGrad accumulate=True (2x single step) and discrete WGrad outputs
+        op.training_wgrad(wops_ref, out=wgrad_out, accumulate=True)
+        torch.cuda.synchronize(device)
+        torch.testing.assert_close(dw1_backing, 2.0 * dw1_graph, rtol=1e-3, atol=1e-3)
+        torch.testing.assert_close(dw2_backing, 2.0 * dw2_graph, rtol=1e-3, atol=1e-3)
+
+        disc_dw1_list = [torch.zeros((h, 2 * i), dtype=torch.float32, device=device) for _ in range(e)]
+        disc_dw2_list = [torch.zeros((i, h), dtype=torch.float32, device=device) for _ in range(e)]
+        disc_wgrad_out = MoeEpTrainingDiscreteWgradOutputs(
+            fc1_ptrs=ptr_table(disc_dw1_list),
+            fc2_ptrs=ptr_table(disc_dw2_list),
+            dtype=torch.float32,
+            layout=MoeEpWgradLayout.GEMM_ROW_MAJOR,
+        )
+        op.training_wgrad(wops_ref, out=disc_wgrad_out, accumulate=False)
+        torch.cuda.synchronize(device)
+        for expert_idx in range(e):
+            torch.testing.assert_close(disc_dw1_list[expert_idx], dw1_graph[expert_idx].transpose(0, 1), rtol=1e-4, atol=1e-4)
+            torch.testing.assert_close(disc_dw2_list[expert_idx], dw2_graph[expert_idx].transpose(0, 1), rtol=1e-4, atol=1e-4)
