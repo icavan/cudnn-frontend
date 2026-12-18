@@ -1,0 +1,18 @@
+python/cudnn/linear_attention/api.py
+  h_4fcb07cc3ccaae 6,16,58
+python/cudnn/linear_attention/kimi_cp.py
+  h_4fcb07cc3ccaae 15-16,154
+test/python/linear_attention/test_kimi_cp_exchange.py
+  h_4fcb07cc3ccaae 436,445,1139-1151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "ce2c5c530e89266e9c69a3988244c92dbf7eb6d6",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
