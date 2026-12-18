@@ -1,0 +1,28 @@
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_epilogue.py
+  s_4555da39a615fa::t_9c07e7ce76e67f 210,217
+python/cudnn/quantize/nvfp4_training/kernels.py
+  s_4555da39a615fa::t_9c07e7ce76e67f 62,88
+python/cudnn/moe_ep/_nvfp4_fused.py
+  s_4555da39a615fa::t_9c07e7ce76e67f 127
+python/cudnn/AGENTS.md
+  s_4555da39a615fa::t_465774994fd236 112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "9fb66525e7211b5cc80769663dd3175940996746",
+  "prompts": {},
+  "sessions": {
+    "s_4555da39a615fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28514-b2ed-79b1-8d49-1d3e628e2ea4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_9c07e7ce76e67f": 10
+  }
+}
