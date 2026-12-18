@@ -1,0 +1,31 @@
+test/python/determinism_goldens/2a1ca72e75bdacdf/dsa-indexer-top-k-fp32-coarse-bin-refinement.json
+  s_dd341e1e27d7d7::t_a0a762e72c45e6 49
+test/python/determinism_goldens/2a1ca72e75bdacdf/dsa-indexer-top-k-starts-bfloat16.json
+  s_dd341e1e27d7d7::t_5717ff3fa5b91f 49
+test/python/determinism_goldens/2a1ca72e75bdacdf/dsa-indexer-top-k-starts-float16.json
+  s_dd341e1e27d7d7::t_c17301c86ca264 49
+test/python/determinism_goldens/2a1ca72e75bdacdf/dsa-indexer-top-k-starts-float32.json
+  s_dd341e1e27d7d7::t_c28a9f25173d11 49
+test/python/determinism_goldens/2a1ca72e75bdacdf/dsa-indexer-top-k-zero-scratch-bfloat16.json
+  s_dd341e1e27d7d7::t_d7231c0fd8fa63 49
+test/python/determinism_goldens/2a1ca72e75bdacdf/dsa-indexer-top-k-zero-scratch-float16.json
+  s_dd341e1e27d7d7::t_cd97bfe6fdc710 49
+test/python/determinism_goldens/2a1ca72e75bdacdf/dsa-indexer-top-k-zero-scratch-float32.json
+  s_dd341e1e27d7d7::t_756ab1ea571ad0 49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4baded6282d5fcc346c18542e6972048f50b10dc",
+  "prompts": {},
+  "sessions": {
+    "s_dd341e1e27d7d7": {
+      "agent_id": {
+        "tool": "antcc",
+        "id": "7bc48671-2aed-47b7-976d-144ef87f18ff",
+        "model": "antchat/DeepSeek-V4.1-Flash-1214"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  }
+}

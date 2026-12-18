@@ -1,0 +1,14 @@
+python/cudnn/quantize/nvfp4_training/kernels.py
+  h_4fcb07cc3ccaae 62,88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "32b638c840a1befccedf5e5be4c1bec7d899bcb1",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
