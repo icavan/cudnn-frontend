@@ -1,11 +1,17 @@
 docs/operations/determinism.md
   s_1daec1df882027::t_090c13020db5c9 1190-1192
+  s_1daec1df882027::t_41f9303e706424 1190-1192
 python/cudnn/deepseek_sparse_attention/indexer_backward/indexer_backward_sm90.py
   s_1daec1df882027::t_1de017d0b7bfc7 45,205-206,1581-1582
+  s_1daec1df882027::t_2cc4aab4af117a 45,205-206,1581-1582
 test/python/deepseek_sparse_attention/cutedsl/test_DSA_dense_indexer_backward.py
   s_1daec1df882027::t_d60f1b1cd4fec8 12,453-534
+  s_1daec1df882027::t_2cc4aab4af117a 12,453-491,500-529
+  s_1daec1df882027::t_e5dc4baa77eb64 492-499,530-532
+  s_1daec1df882027::t_8c9b4bf9c3d2e1 533-534
 test/python/determinism_goldens/README.md
   s_1daec1df882027::t_be7a8026cfe0bc 9480-9491
+  s_1daec1df882027::t_41f9303e706424 9480-9491
 ---
 {
   "schema_version": "authorship/3.0.0",
