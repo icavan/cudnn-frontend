@@ -1,0 +1,24 @@
+test/python/determinism_goldens/README.md
+  s_485db2a77ee018::t_40147bea66ca61 32-40,45
+docs/operations/determinism.md
+  s_485db2a77ee018::t_40147bea66ca61 91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "a202df8cbf623562efdddd6ae5ffc11a54d45487",
+  "prompts": {},
+  "sessions": {
+    "s_485db2a77ee018": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28931-eb74-7783-91b4-3e06e93b7bc4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_40147bea66ca61": 2
+  }
+}
