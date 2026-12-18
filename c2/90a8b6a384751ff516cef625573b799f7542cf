@@ -1,0 +1,25 @@
+docs/operations/determinism.md
+  s_1daec1df882027::t_090c13020db5c9 1190-1192
+python/cudnn/deepseek_sparse_attention/indexer_backward/indexer_backward_sm90.py
+  s_1daec1df882027::t_1de017d0b7bfc7 45,205-206,1581-1582
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_dense_indexer_backward.py
+  s_1daec1df882027::t_d60f1b1cd4fec8 12,453-534
+test/python/determinism_goldens/README.md
+  s_1daec1df882027::t_be7a8026cfe0bc 9480-9491
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c290a8b6a384751ff516cef625573b799f7542cf",
+  "prompts": {},
+  "sessions": {
+    "s_1daec1df882027": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a286e8-d958-7420-8fcf-6c55eab9fed9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  }
+}
