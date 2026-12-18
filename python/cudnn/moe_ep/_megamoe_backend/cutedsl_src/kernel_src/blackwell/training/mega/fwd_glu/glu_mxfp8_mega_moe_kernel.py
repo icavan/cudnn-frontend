@@ -103,6 +103,15 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
             "enable_col_quant": OptionalRequirement(bool),
             "col_quant_num_ctas": OptionalRequirement(int),
             "weight_storage_mode": OptionalRequirement(str),
+            "schedule_mode": OptionalRequirement(str),
+            "phase_interleave_prologue_tiles": OptionalRequirement(Optional[int]),
+            "phase_interleave_defer_consumers_until_full": OptionalRequirement(bool),
+            "phase_interleave_fuse_ready_probe_and_producer_claim": OptionalRequirement(bool),
+            "fc2_m_group": OptionalRequirement(int),
+            "input_dedup_mode": OptionalRequirement(str),
+            "token_in_async_flags": OptionalRequirement(bool),
+            "epi_reg_cnt": OptionalRequirement(Optional[int]),
+            "task_reg_cnt": OptionalRequirement(int),
         }
 
     def name(self) -> str:
@@ -127,6 +136,18 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
             + ("_skiptopk" if self.skip_topk_reduce else "")
             + ("_clearcoltail1" if self.enable_col_quant else "")
             + (f"_lb{self.load_balance_mode}" if self.load_balance_mode != "static" else "")
+            + (
+                f"_sched{self.schedule_mode}"
+                f"_pro{self.phase_interleave_prologue_tiles}"
+                f"_defer{int(self.phase_interleave_defer_consumers_until_full)}"
+                f"_fuse{int(self.phase_interleave_fuse_ready_probe_and_producer_claim)}"
+                f"_mgrp{self.fc2_m_group}"
+                if self.schedule_mode != "grouped"
+                else ""
+            )
+            + ("_inputdedup_rank" if self.input_dedup_mode != "off" else "")
+            + ("_asyncflag" if self.token_in_async_flags else "")
+            + (f"_reg{self.epi_reg_cnt}x{self.task_reg_cnt}" if self.epi_reg_cnt is not None else "")
         )
 
     def aot_compile(self, out_path: Optional[str] = None, **_compile_kwargs):
@@ -327,6 +348,15 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
         batch_invariant: bool = False,
         is_inference: bool = False,
         weight_dtype: Optional[Type[cutlass.Numeric]] = None,
+        schedule_mode: Literal["grouped", "phase_interleave"] = "grouped",
+        phase_interleave_prologue_tiles: Optional[int] = None,
+        phase_interleave_defer_consumers_until_full: bool = False,
+        phase_interleave_fuse_ready_probe_and_producer_claim: bool = False,
+        fc2_m_group: int = 1,
+        input_dedup_mode: Literal["off", "rank"] = "off",
+        token_in_async_flags: bool = False,
+        epi_reg_cnt: Optional[int] = None,
+        task_reg_cnt: int = 72,
     ) -> "Sm100MegaMoEMxfp8GluKernel":
         """Build the ``(ProblemDesc, ImplDesc)`` pair from the legacy flat signature.
 
@@ -412,6 +442,26 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
                     if enable_col_quant
                     else {}
                 ),
+                **({"schedule_mode": schedule_mode} if schedule_mode != "grouped" else {}),
+                **(
+                    {"phase_interleave_prologue_tiles": phase_interleave_prologue_tiles}
+                    if phase_interleave_prologue_tiles is not None
+                    else {}
+                ),
+                **(
+                    {"phase_interleave_defer_consumers_until_full": True}
+                    if phase_interleave_defer_consumers_until_full
+                    else {}
+                ),
+                **(
+                    {"phase_interleave_fuse_ready_probe_and_producer_claim": True}
+                    if phase_interleave_fuse_ready_probe_and_producer_claim
+                    else {}
+                ),
+                **({"fc2_m_group": fc2_m_group} if fc2_m_group != 1 else {}),
+                **({"input_dedup_mode": input_dedup_mode} if input_dedup_mode != "off" else {}),
+                **({"token_in_async_flags": True} if token_in_async_flags else {}),
+                **({"epi_reg_cnt": epi_reg_cnt, "task_reg_cnt": task_reg_cnt} if epi_reg_cnt is not None else {}),
             }
         )
         return cls(problem_desc, impl_desc)
@@ -473,12 +523,33 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
         skip_topk_reduce = bool(impl_desc.get("skip_topk_reduce") or False)
         self.enable_col_quant = bool(impl_desc.get("enable_col_quant") or False)
         self._col_quant_num_ctas = int(impl_desc.get("col_quant_num_ctas") or -1)
+        schedule_mode = impl_desc.get("schedule_mode") or "grouped"
+        phase_interleave_prologue_tiles = impl_desc.get("phase_interleave_prologue_tiles")
+        phase_interleave_defer_consumers_until_full = bool(
+            impl_desc.get("phase_interleave_defer_consumers_until_full") or False
+        )
+        phase_interleave_fuse_ready_probe_and_producer_claim = bool(
+            impl_desc.get("phase_interleave_fuse_ready_probe_and_producer_claim") or False
+        )
+        fc2_m_group = int(impl_desc.get("fc2_m_group") or 1)
+        input_dedup_mode = impl_desc.get("input_dedup_mode") or "off"
+        token_in_async_flags = bool(impl_desc.get("token_in_async_flags") or False)
+        epi_reg_cnt = impl_desc.get("epi_reg_cnt")
+        task_reg_cnt = 72 if impl_desc.get("task_reg_cnt") is None else int(impl_desc["task_reg_cnt"])
 
         if static_expert_shape is None:
             raise NotImplementedError("Sm100MegaMoEMxfp8GluKernel requires a static_expert_shape.")
         if hidden != static_expert_shape[2]:
             raise ValueError(f"hidden ({hidden}) must equal static_expert_shape[2] ({static_expert_shape[2]}).")
         token_back_by_dispatch = token_back_mode != "epi_warps"
+        if schedule_mode == "phase_interleave" and token_back_mode != "epi_warps":
+            raise ValueError("MegaMoE phase_interleave is validated only with token_back_mode='epi_warps'.")
+        if input_dedup_mode not in ("off", "rank"):
+            raise ValueError(f"input_dedup_mode must be 'off' or 'rank', got {input_dedup_mode!r}.")
+        if token_in_async_flags and flag_batch != 1:
+            raise ValueError("asynchronous token-in flags require flag_batch=1.")
+        self.input_dedup_mode = input_dedup_mode
+        self.token_in_async_flags = token_in_async_flags
 
         combine_format = CombineFormat.parse("bf16" if combine_format is None else str(combine_format))
         if fc2_in_kernel_topk_reduce and (token_back_by_dispatch or combine_format.is_quantized):
@@ -524,6 +595,13 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
             fc2_tma_stages=fc2_tma_stages,
             weight_storage_mode=weight_storage_mode,
             weight_dtype=weight_dtype,
+            schedule_mode=schedule_mode,
+            phase_interleave_prologue_tiles=phase_interleave_prologue_tiles,
+            phase_interleave_defer_consumers_until_full=phase_interleave_defer_consumers_until_full,
+            phase_interleave_fuse_ready_probe_and_producer_claim=phase_interleave_fuse_ready_probe_and_producer_claim,
+            fc2_m_group=fc2_m_group,
+            epi_reg_cnt=epi_reg_cnt,
+            task_reg_cnt=task_reg_cnt,
         )
 
         # --- Warp topology: expand to 12 warps (or 16 for standalone token-back). ---
@@ -589,6 +667,8 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
                 "promised_launchable_sm_count": promised_launchable_sm_count,
                 "drop_on_overflow": drop_on_overflow,
                 "token_in_flag_batch": flag_batch,
+                "token_in_async_flags": self.token_in_async_flags,
+                "input_dedup_mode": self.input_dedup_mode,
                 "interleave_source_ranks": True,
                 "token_back_mode": token_back_mode,
                 "token_back_schedule_mode": self.token_back_schedule_mode,

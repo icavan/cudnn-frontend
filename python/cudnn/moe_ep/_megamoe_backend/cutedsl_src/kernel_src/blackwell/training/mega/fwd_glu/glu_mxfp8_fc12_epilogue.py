@@ -31,6 +31,7 @@ from ......helpers.flag_batch import GpuReleaseFlagBatchTracker
 from ......helpers.ptx_helpers import (
     cp_async_bulk_s2g,
     red_add_relaxed_sys_v2_bf16x2 as _red_add_relaxed_sys_v2_bf16x2,
+    red_add_release_gpu_s32,
     stg_e8m0_from_f32,
     stg_e8m0x8_from_f32,
 )
@@ -138,9 +139,11 @@ class GluMxfp8Epilogue:
         fc2_tma_stages: Optional[int] = None,
         use_stg_fc1_c: bool = False,
         gate_up_interleaved: bool = True,
+        fc1_immediate_publish: bool = False,
     ) -> None:
         # False: the fc1 tile holds gate in its first N/2 columns and up in its last N/2.
         self._gate_up_interleaved = gate_up_interleaved
+        self._fc1_immediate_publish = fc1_immediate_publish
         self._act_func = act_func
         self.fc1_output_dtype = fc1_output_dtype
         self.fc1_output_layout = fc1_output_layout
@@ -1732,25 +1735,58 @@ class GluMxfp8Epilogue:
             )
             cur_fc2_expert_idx = work_tile_info.expert_idx
 
-            work_tile_info = sched_consumer.consume_work()
+            if cutlass.const_expr(self._fc1_immediate_publish):
+                # Under deferred consumer admission, the rolling scheduler may hold
+                # the next Linear2 descriptor until this Linear1 task's completion
+                # is visible. Drain stores, synchronize epilogue warps, and publish
+                # fc1_done_counter unbatched before blocking in consume_work().
+                if cur_was_linear1 or cutlass.const_expr(
+                    self._fc2_use_tma or self._fc2_use_ublk
+                ):
+                    cute.arch.cp_async_bulk_commit_group()
+                    cute.arch.cp_async_bulk_wait_group(0)
+                    cute.arch.fence_proxy("async")
+                    cute.arch.fence_acq_rel_gpu()
 
-            # Drain in-flight bulk stores before publishing the done counter.
-            if cur_was_linear1 or cutlass.const_expr(
-                self._fc2_use_tma or self._fc2_use_ublk
-            ):
-                cute.arch.cp_async_bulk_commit_group()
-                cute.arch.cp_async_bulk_wait_group(0)
-                cute.arch.fence_proxy("async")
-                cute.arch.fence_acq_rel_gpu()
+                task_tile_boundary_bar.arrive_and_wait()
 
-            task_tile_boundary_bar.arrive_and_wait()
+                if cur_was_linear1:
+                    if tidx == cutlass.Int32(0):
+                        red_add_release_gpu_s32(
+                            gmem_fc1_done_counter.iterator + cur_fc1_counter_slot,
+                            cutlass.Int32(1),
+                        )
+
+                work_tile_info = sched_consumer.consume_work()
+            else:
+                work_tile_info = sched_consumer.consume_work()
+
+                # Drain in-flight bulk stores before publishing the done counter.
+                if cur_was_linear1 or cutlass.const_expr(
+                    self._fc2_use_tma or self._fc2_use_ublk
+                ):
+                    cute.arch.cp_async_bulk_commit_group()
+                    cute.arch.cp_async_bulk_wait_group(0)
+                    cute.arch.fence_proxy("async")
+                    cute.arch.fence_acq_rel_gpu()
+
+                task_tile_boundary_bar.arrive_and_wait()
 
             if cur_was_linear1:
-                flag_tracker = flag_tracker.accumulate(
-                    work_tile_info.phase,
-                    self._epi_fc1_batch,
-                    (gmem_fc1_done_counter.iterator + cur_fc1_counter_slot).toint(),
-                )
+                if cutlass.const_expr(self._fc1_immediate_publish):
+                    # Already published above; still advance the tracker's phase/flush state.
+                    flag_tracker = flag_tracker.accumulate(
+                        work_tile_info.phase,
+                        self._epi_fc1_batch,
+                        (gmem_fc1_done_counter.iterator + cur_fc1_counter_slot).toint(),
+                        True,
+                    )
+                else:
+                    flag_tracker = flag_tracker.accumulate(
+                        work_tile_info.phase,
+                        self._epi_fc1_batch,
+                        (gmem_fc1_done_counter.iterator + cur_fc1_counter_slot).toint(),
+                    )
             else:
                 _fire_fc2_counter: cutlass.Constexpr = (
                     (self._token_back_by_dispatch or self._combine_mxfp8)

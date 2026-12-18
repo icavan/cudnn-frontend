@@ -222,6 +222,33 @@ def prepare_kernel(
     )
     if kernel_architecture.supports_forward_schedule_options:
         kernel_kwargs.update(schedule_kwargs)
+    elif (
+        kernel_architecture.supports_forward_phase_interleave
+        and config.schedule_mode == "phase_interleave"
+        and config.fallback_cluster_shape_mn is None
+        and config.preferred_cluster_count is None
+        and config.fallback_cluster_count is None
+    ):
+        # Blackwell forward rolling phase-interleave bundle: deferred consumer
+        # admission, M16 FC2 traversal, direct FC1/C stores for deeper A/B
+        # pipelining (5x6), warpgroup register rebalance, and rank input dedup
+        # whenever the receive pool is uncapped within the 22-bit route field.
+        uncapped_recv = config.world_size * config.max_tokens_per_rank * config.top_k
+        padded_upper = uncapped_recv + config.num_experts * max(config.token_padding_block, config.sf_padding_block)
+        use_rank_dedup = not config.batch_invariant and config.flag_batch == 1 and config.max_recv_size_per_rank >= uncapped_recv and padded_upper < (1 << 22)
+        kernel_kwargs.update(
+            schedule_mode="phase_interleave",
+            phase_interleave_prologue_tiles=0,
+            phase_interleave_defer_consumers_until_full=True,
+            phase_interleave_fuse_ready_probe_and_producer_claim=True,
+            fc2_m_group=16,
+            use_stg_fc1=True,
+            use_stg_fc1_c=config.generate_c,
+            epi_reg_cnt=256,
+            task_reg_cnt=72,
+            input_dedup_mode="rank" if use_rank_dedup else "off",
+            token_in_async_flags=(config.flag_batch == 1),
+        )
     elif schedule_kwargs != dict(
         schedule_mode="grouped",
         fallback_cluster_shape_mn=None,

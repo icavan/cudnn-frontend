@@ -620,3 +620,154 @@ def test_w4a8_cuda_graph_capture_replay_discrete_weights_and_compile_cache():
         for expert_idx in range(e):
             torch.testing.assert_close(disc_dw1_list[expert_idx], dw1_graph[expert_idx].transpose(0, 1), rtol=1e-4, atol=1e-4)
             torch.testing.assert_close(disc_dw2_list[expert_idx], dw2_graph[expert_idx].transpose(0, 1), rtol=1e-4, atol=1e-4)
+
+
+@pytest.mark.L0
+@pytest.mark.parametrize("combine_format", [MoeFormat.BF16, MoeFormat.MXFP8])
+def test_w4a8_moe_ep_forward_phase_interleave_parity_and_graph(combine_format):
+    """Blackwell W4A8 forward phase_interleave matches static output, feeds backward+WGrad, and replays under CUDA Graph.
+
+    Uses enough experts/hidden tiles (> resident cluster count) with epi_flag_batch=(4, 2)
+    so deferred consumer admission must publish FC1 completions immediately before
+    blocking on consume_work() to avoid circular deadlock.
+    """
+    device = _require_blackwell()
+    torch.manual_seed(2028)
+
+    e, h, i, k = 16, 2048, 1024, 2
+    max_t = 512
+    t_run = 397
+
+    def make_config(scheduling: str) -> MoeEpConfig:
+        return MoeEpConfig(
+            model=MoeEpModelConfig(num_experts=e, hidden_size=h, intermediate_size=i, top_k=k),
+            parallel=MoeEpParallelConfig(max_tokens_per_rank=max_t),
+            data_path=MoeEpDataPathConfig(
+                operand_format=MoeFormat.MXFP4_MXFP8,
+                combine_format=combine_format,
+                fc1_weight_layout=MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32,
+                gate_up_clamp=2.5,
+            ),
+            training_forward_tuning=MoeEpTuningConfig(scheduling=scheduling, epi_flag_batch=(4, 2)),
+            training_backward_tuning=MoeEpTuningConfig(dgrad_optimization="ds3_ep4_pattern"),
+            validation_mode="trusted",
+        )
+
+    w1_ref = torch.randn((e, h, 2 * i), device=device) * 0.25
+    w2_ref = torch.randn((e, i, h), device=device) * 0.25
+    q_fc1 = _quantize_mxfp4_axis1(w1_ref)
+    q_fc2 = _quantize_mxfp4_axis1(w2_ref)
+    q_w2t = _quantize_mxfp4_axis1(w2_ref.transpose(1, 2).contiguous())
+    q_w1t = _quantize_mxfp4_axis1(w1_ref.transpose(1, 2).contiguous())
+    fwd_staging, bwd_staging = _make_w4a8_weight_staging(e, h, i, device)
+    native_fwd = pack_forward_weights(MoeEpForwardWeights(fc1=q_fc1, fc2=q_fc2), out=fwd_staging)
+    native_bwd = pack_backward_weights(MoeEpBackwardWeights(w2_transpose=q_w2t, w1_transpose=q_w1t), out=bwd_staging)
+
+    x_q = _quantize_mxfp8_axis1(torch.randn((t_run, h), device=device, dtype=torch.float32) * 0.5)
+    topk_idx = torch.argsort(torch.rand((t_run, e), device=device), dim=-1)[:, :k].to(torch.int32).contiguous()
+    topk_weights = F.softmax(torch.randn((t_run, k), device=device, dtype=torch.float32), dim=-1).contiguous()
+
+    with MoeEp(make_config("static")) as op_ref:
+        reqs_ref = op_ref.prepare_training(device=device)
+        sym_ref = op_ref.training_symmetric_buffers()
+        fwd_bufs_ref = _alloc_req_buffers(reqs_ref, ("output", "fc1_preact", "fc1_a", "fc1_sfa", "valid_route_counts", "expert_offsets"), device, sym_ref)
+        fwd_out_ref = MoeEpTrainingForwardOutputs(**fwd_bufs_ref)
+        op_ref.training_forward(x_q, topk_idx, topk_weights, weights=native_fwd, out=fwd_out_ref)
+        torch.cuda.synchronize(device)
+        y_static = fwd_out_ref.output[:t_run].clone()
+
+    with MoeEp(make_config("phase_interleave")) as op:
+        reqs = op.prepare_training(device=device)
+        sym = op.training_symmetric_buffers()
+        fwd_bufs = _alloc_req_buffers(reqs, ("output", "fc1_preact", "fc1_a", "fc1_sfa", "valid_route_counts", "expert_offsets"), device, sym)
+        bwd_bufs = _alloc_req_buffers(reqs, ("grad_activation", "dprob", "fc1_b", "fc1_sfb", "fc2_a", "fc2_sfa", "fc2_b", "fc2_sfb"), device, sym)
+        fwd_out = MoeEpTrainingForwardOutputs(**fwd_bufs)
+        bwd_out = MoeEpTrainingBackwardOutputs(**bwd_bufs)
+
+        op.training_forward(x_q, topk_idx, topk_weights, weights=native_fwd, out=fwd_out)
+        torch.cuda.synchronize(device)
+        torch.testing.assert_close(fwd_out.output[:t_run], y_static, rtol=0, atol=0)
+
+        # Verify compile-cache stability across varying token counts (cutedsl-kernel-design)
+        from cudnn.moe_ep._megamoe_backend.mxfp8 import _compile
+
+        cache_before = len(_compile._COMPILE_CACHE)
+        t_alt = t_run - 17
+        x_alt = _quantize_mxfp8_axis1(torch.randn((t_alt, h), device=device, dtype=torch.float32) * 0.5)
+        alt_idx = torch.argsort(torch.rand((t_alt, e), device=device), dim=-1)[:, :k].to(torch.int32).contiguous()
+        alt_w = F.softmax(torch.randn((t_alt, k), device=device, dtype=torch.float32), dim=-1).contiguous()
+        op.training_forward(x_alt, alt_idx, alt_w, weights=native_fwd, out=fwd_out)
+        torch.cuda.synchronize(device)
+        assert len(_compile._COMPILE_CACHE) == cache_before, "Unexpected forward phase_interleave recompile"
+
+        # Warmup backward + CUDA Graph capture & replay with mutated BF16 inputs and poisoned outputs
+        x_in = torch.randn((t_run, h), device=device, dtype=torch.bfloat16) * 0.5
+        dy_in = torch.randn((t_run, h), device=device, dtype=torch.bfloat16) * 0.5
+        op.training_forward(x_in, topk_idx, topk_weights, weights=native_fwd, out=fwd_out)
+        op.training_backward(
+            dy_in,
+            topk_idx,
+            topk_weights,
+            weights=native_bwd,
+            fc1_preact=fwd_out.fc1_preact,
+            fc1_a=fwd_out.fc1_a,
+            fc1_sfa=fwd_out.fc1_sfa,
+            valid_route_counts=fwd_out.valid_route_counts,
+            expert_offsets=fwd_out.expert_offsets,
+            out=bwd_out,
+        )
+        torch.cuda.synchronize(device)
+
+        cap_stream = torch.cuda.Stream(device=device)
+        cap_stream.wait_stream(torch.cuda.current_stream(device))
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph, stream=cap_stream):
+            op.training_forward(x_in, topk_idx, topk_weights, weights=native_fwd, out=fwd_out)
+            op.training_backward(
+                dy_in,
+                topk_idx,
+                topk_weights,
+                weights=native_bwd,
+                fc1_preact=fwd_out.fc1_preact,
+                fc1_a=fwd_out.fc1_a,
+                fc1_sfa=fwd_out.fc1_sfa,
+                valid_route_counts=fwd_out.valid_route_counts,
+                expert_offsets=fwd_out.expert_offsets,
+                out=bwd_out,
+            )
+
+        x_in.copy_(torch.randn_like(x_in) * 0.5)
+        dy_in.copy_(torch.randn_like(dy_in) * 0.5)
+        fwd_out.output.zero_()
+        bwd_out.grad_activation.zero_()
+        bwd_out.dprob.zero_()
+
+        cap_stream.wait_stream(torch.cuda.current_stream(device))
+        with torch.cuda.stream(cap_stream):
+            graph.replay()
+        cap_stream.synchronize()
+
+        y_graph = fwd_out.output[:t_run].clone()
+        dx_graph = bwd_out.grad_activation[:t_run].clone()
+        dp_graph = bwd_out.dprob[:t_run].clone()
+
+        op.training_forward(x_in, topk_idx, topk_weights, weights=native_fwd, out=fwd_out)
+        op.training_backward(
+            dy_in,
+            topk_idx,
+            topk_weights,
+            weights=native_bwd,
+            fc1_preact=fwd_out.fc1_preact,
+            fc1_a=fwd_out.fc1_a,
+            fc1_sfa=fwd_out.fc1_sfa,
+            valid_route_counts=fwd_out.valid_route_counts,
+            expert_offsets=fwd_out.expert_offsets,
+            out=bwd_out,
+        )
+        torch.cuda.synchronize(device)
+        assert y_graph.float().abs().max().item() > 0
+        assert dx_graph.float().abs().max().item() > 0
+        torch.testing.assert_close(y_graph, fwd_out.output[:t_run], rtol=0, atol=0)
+        torch.testing.assert_close(dx_graph, bwd_out.grad_activation[:t_run], rtol=0, atol=0)
+        # dprob reduces across intermediate N-tiles via FP32 atomicAdd, so replay order can differ by ~1 ULP.
+        torch.testing.assert_close(dp_graph, bwd_out.dprob[:t_run], rtol=1e-4, atol=1e-3)

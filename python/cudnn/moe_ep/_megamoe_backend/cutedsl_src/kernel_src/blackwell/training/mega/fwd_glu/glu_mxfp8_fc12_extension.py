@@ -124,6 +124,16 @@ class GluMxFp8Fc12SchedExtension:
         return work_tile.cumulative_token_block_count + work_tile.tile_m_idx // Int32(self.cluster_m)
 
     @cute.jit
+    def fc2_readiness_counter_slot(self, work_tile_info: NonSwapAbFc12WorkTileInfo) -> Int32:
+        """Return the dense token-cell slot used by the FC1-to-FC2 completion counter."""
+        return self._counter_slot(work_tile_info)
+
+    @cute.jit
+    def fc2_readiness_counter_pointer_for_slot(self, counter_slot: Int32) -> Pointer:
+        """Return the FC1-to-FC2 completion counter pointer for one dense token-cell slot."""
+        return self.fc1_done_counter_pointer + counter_slot
+
+    @cute.jit
     def prepare_work_tile(self, work_tile: NonSwapAbFc12WorkTileInfo) -> NonSwapAbFc12WorkTileInfo:
         """Pack kernel readiness observations into the published tile flags."""
         phase_and_flags = work_tile.phase_and_flags

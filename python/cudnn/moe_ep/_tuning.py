@@ -119,10 +119,12 @@ class MoeEpTuningConfig:
     them through shared memory as bulk stores, with a kernel-chosen depth
     (``auto``) or an explicit depth of 1, 2, 4 or 8 stages. ``mixed_cga``
     launches preferred (4, 1, 1) clusters and fills the remaining SMs with
-    fallback (2, 1, 1) clusters; it requires exclusive use of the GPU. The
-    Blackwell SM100 training forward kernel has neither the interleaved
-    schedule nor mixed-CGA launches: ``scheduling='phase_interleave'`` and
-    ``mixed_cga=True`` are declined there when training is prepared.
+    fallback (2, 1, 1) clusters; it requires exclusive use of the GPU. On
+    Blackwell SM100/SM103, ``scheduling='phase_interleave'`` is supported with
+    ``token_back_mode='epi_warps'`` (enabling the rolling interleaved forward
+    schedule, direct FC1/preact stores, warpgroup register rebalancing, and
+    rank input deduplication when the receive pool is uncapped), while
+    ``mixed_cga=True`` is declined when prepared.
     """
 
     token_back_mode: TokenBackMode = "epi_warps"

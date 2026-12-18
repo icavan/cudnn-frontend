@@ -1853,12 +1853,21 @@ def test_megamoe_architecture_declines_unsupported_forward_tuning_on_blackwell()
         (MoeEpTuningConfig(), "bf16"),
         (MoeEpTuningConfig(scheduling="static"), "bf16"),
         (MoeEpTuningConfig(scheduling="atomic"), "bf16"),
+        (MoeEpTuningConfig(scheduling="phase_interleave"), "bf16"),
+        (MoeEpTuningConfig(scheduling="phase_interleave"), "mxfp8"),
         (MoeEpTuningConfig(fc2_bulk_store="auto"), "mxfp8"),
         (MoeEpTuningConfig(fc2_bulk_store=2), "mxfp8"),
     ):
         BLACKWELL_SM100.validate_forward_tuning(name, tuning, combine_format)
-    with pytest.raises(NotImplementedError, match=r"training_forward_tuning.scheduling='phase_interleave' is not supported on Blackwell SM100"):
-        BLACKWELL_SM100.validate_forward_tuning(name, MoeEpTuningConfig(scheduling="phase_interleave"), "bf16")
+    with pytest.raises(
+        NotImplementedError,
+        match=r"training_forward_tuning.scheduling='phase_interleave' requires token_back_mode='epi_warps' on Blackwell SM100",
+    ):
+        BLACKWELL_SM100.validate_forward_tuning(
+            name,
+            MoeEpTuningConfig(scheduling="phase_interleave", token_back_mode="standalone_warps"),
+            "bf16",
+        )
     with pytest.raises(NotImplementedError, match=r"training_forward_tuning.mixed_cga=True is not supported on Blackwell SM100"):
         BLACKWELL_SM100.validate_forward_tuning(name, MoeEpTuningConfig(mixed_cga=True), "bf16")
     # The Blackwell forward kernel stages FC2 bulk stores only for an MXFP8 combine.

@@ -24,12 +24,16 @@ from ......helpers.iket_compat import iket
 from ......api import ImplDesc, KernelClass, ProblemDesc, StaticOrRuntimeIntegerType
 from ......helpers.device_workspace import DeviceWorkspace
 from ......helpers.smem_workspace import SmemWorkspace
-from ......helpers.dsl_helpers import spin_wait
+from ......helpers.dsl_helpers import nanosleep, spin_wait
 from ......quant_def import CombineFormat, QuantKind
 from ......communication.nvlink_domain.token_comm import TokenCommArgs
 from .....schedulers.fc12_mapping import BlockPhase
 from .....schedulers.base import WorkIdAcquisitionMode
-from .....schedulers.fc12_scheduler import BlackwellFusedFc12Scheduler
+from .....schedulers.fc12_scheduler import (
+    BlackwellFusedFc12Scheduler,
+    PhaseInterleavedFc12Scheduler,
+    minimum_phase_interleave_hint,
+)
 from .glu_mxfp8_fc12_epilogue import GluMxfp8Epilogue
 from .glu_mxfp8_fc12_extension import GluMxFp8Fc12SchedExtension
 from ......helpers.discrete_weight import (
@@ -115,6 +119,13 @@ class Sm100Mxfp8GluFc12Kernel:
         use_stg_fc1_c: bool = False,
         gate_up_interleaved: bool = True,
         weight_dtype: Optional[Type[cutlass.Numeric]] = None,
+        schedule_mode: Literal["grouped", "phase_interleave"] = "grouped",
+        phase_interleave_prologue_tiles: Optional[int] = None,
+        phase_interleave_defer_consumers_until_full: bool = False,
+        phase_interleave_fuse_ready_probe_and_producer_claim: bool = False,
+        fc2_m_group: int = 1,
+        epi_reg_cnt: Optional[int] = None,
+        task_reg_cnt: int = 72,
     ) -> None:
         # Non-interleaved fc1 weight: rows [0, I) are gate and rows [I, 2I) are up.
         if not gate_up_interleaved and (
@@ -160,6 +171,33 @@ class Sm100Mxfp8GluFc12Kernel:
                 f"load_balance_mode must be 'static' or 'atomic_counter'; "
                 f"got {load_balance_mode!r}."
             )
+        if schedule_mode not in ("grouped", "phase_interleave"):
+            raise ValueError(
+                f"schedule_mode must be 'grouped' or 'phase_interleave'; got {schedule_mode!r}."
+            )
+        if schedule_mode == "phase_interleave" and load_balance_mode != "atomic_counter":
+            raise ValueError(
+                "phase_interleave requires load_balance_mode='atomic_counter'."
+            )
+        if schedule_mode != "phase_interleave" and (
+            phase_interleave_prologue_tiles is not None
+            or phase_interleave_defer_consumers_until_full
+            or phase_interleave_fuse_ready_probe_and_producer_claim
+            or fc2_m_group != 1
+        ):
+            raise ValueError(
+                "phase_interleave options and fc2_m_group != 1 require schedule_mode='phase_interleave'."
+            )
+        if phase_interleave_fuse_ready_probe_and_producer_claim and not phase_interleave_defer_consumers_until_full:
+            raise ValueError(
+                "phase_interleave_fuse_ready_probe_and_producer_claim requires phase_interleave_defer_consumers_until_full=True."
+            )
+        if fc2_m_group not in (1, 16) or type(fc2_m_group) is not int:
+            raise ValueError(f"fc2_m_group must be 1 or 16, got {fc2_m_group!r}.")
+        if epi_reg_cnt is not None:
+            for _rname, _rval in (("epi_reg_cnt", epi_reg_cnt), ("task_reg_cnt", task_reg_cnt)):
+                if isinstance(_rval, bool) or not isinstance(_rval, int) or _rval < 24 or _rval > 256 or _rval % 8 != 0:
+                    raise ValueError(f"{_rname} must be a multiple of 8 in [24, 256], got {_rval!r}.")
         if weight_storage_mode not in ("contiguous", "discrete"):
             raise ValueError(
                 "weight_storage_mode must be 'contiguous' or 'discrete'; "
@@ -243,6 +281,15 @@ class Sm100Mxfp8GluFc12Kernel:
         self.token_padding_block = token_padding_block
         self.sf_padding_block = sf_padding_block
         self.load_balance_mode = load_balance_mode
+        self.schedule_mode = schedule_mode
+        self.phase_interleave_prologue_tiles = phase_interleave_prologue_tiles
+        self.phase_interleave_defer_consumers_until_full = phase_interleave_defer_consumers_until_full
+        self.phase_interleave_fuse_ready_probe_and_producer_claim = (
+            phase_interleave_fuse_ready_probe_and_producer_claim
+        )
+        self.fc2_m_group = fc2_m_group
+        self.epi_reg_cnt = epi_reg_cnt
+        self.task_reg_cnt = task_reg_cnt
 
         self.sf_vec_size = sf_vec_size
         self.arch = "sm_100"
@@ -407,21 +454,48 @@ class Sm100Mxfp8GluFc12Kernel:
                 "hidden_size": hidden_dim,
             }
         )
-        impl_desc = ImplDesc(
-            {
-                "num_scheduler_consumer_threads": num_scheduler_consumer_threads,
-                "mma_tiler_mnk": self.mma_tiler,
-                "cluster_shape_mn": self.cluster_shape_mn,
-                "use_2cta_instrs": self.use_2cta_instrs,
-                "hint": self.group_hint,
-                "token_padding_block": self.token_padding_block,
-                "sf_padding_block": self.sf_padding_block,
-                "work_id_mode": work_id_mode,
-                "is_swap_ab": False,
-                "launch_cluster_count": launch_cluster_count,
-            }
-        )
-        self.scheduler = BlackwellFusedFc12Scheduler(problem_desc, impl_desc)
+        impl_desc_dict = {
+            "num_scheduler_consumer_threads": num_scheduler_consumer_threads,
+            "mma_tiler_mnk": self.mma_tiler,
+            "cluster_shape_mn": self.cluster_shape_mn,
+            "use_2cta_instrs": self.use_2cta_instrs,
+            "hint": self.group_hint,
+            "token_padding_block": self.token_padding_block,
+            "sf_padding_block": self.sf_padding_block,
+            "work_id_mode": work_id_mode,
+            "is_swap_ab": False,
+            "launch_cluster_count": launch_cluster_count,
+        }
+        if self.fc2_m_group != 1:
+            impl_desc_dict["dfc1_m_group"] = self.fc2_m_group
+        scheduler_type = BlackwellFusedFc12Scheduler
+        if self.schedule_mode == "phase_interleave":
+            cluster_tile_n = self.mma_tiler[1] * self.cluster_shape_mn[1]
+            blocks_fc1 = (intermediate_gateup + cluster_tile_n - 1) // cluster_tile_n
+            blocks_fc2 = (hidden_dim + cluster_tile_n - 1) // cluster_tile_n
+            minimum_prologue = minimum_phase_interleave_hint(
+                blocks_fc1=blocks_fc1,
+                blocks_fc2=blocks_fc2,
+                launch_cluster_cnt_merge_as_preferred=launch_cluster_count,
+            )
+            prologue = self.phase_interleave_prologue_tiles
+            if prologue is None:
+                prologue = minimum_prologue
+            elif prologue < minimum_prologue and not (
+                prologue == 0 and self.phase_interleave_defer_consumers_until_full
+            ):
+                raise ValueError(
+                    "phase_interleave_prologue_tiles is too small for the launch: "
+                    f"got {prologue}, minimum is {minimum_prologue}."
+                )
+            self.resolved_phase_interleave_prologue_tiles = prologue
+            impl_desc_dict.update(
+                hint=prologue,
+                defer_consumer_until_full_ready=self.phase_interleave_defer_consumers_until_full,
+                fuse_ready_probe_and_linear1_claim=self.phase_interleave_fuse_ready_probe_and_producer_claim,
+            )
+            scheduler_type = PhaseInterleavedFc12Scheduler
+        self.scheduler = scheduler_type(problem_desc, ImplDesc(impl_desc_dict))
 
         sched_smem_ws = SmemWorkspace()
         self.scheduler.register_smem_regions(sched_smem_ws)
@@ -452,6 +526,15 @@ class Sm100Mxfp8GluFc12Kernel:
                 + len(self.dispatch_warp_id)
                 + num_token_back_warps
             )
+        if self.epi_reg_cnt is not None:
+            num_warpgroups = self.threads_per_cta // 128
+            total_regs = (self.epi_reg_cnt + (num_warpgroups - 1) * self.task_reg_cnt) * 128
+            if total_regs > 65536:
+                raise ValueError(
+                    f"Warpgroup register budget exceeds SM limit (65536): "
+                    f"epi_reg_cnt={self.epi_reg_cnt}, task_reg_cnt={self.task_reg_cnt}, "
+                    f"warpgroups={num_warpgroups} (total={total_regs})."
+                )
 
         self.mma_inst_shape_mn = (self.mma_tiler[0], self.mma_tiler[1])
         self.mma_inst_shape_mn_sfb = (
@@ -527,6 +610,7 @@ class Sm100Mxfp8GluFc12Kernel:
             act_func=self.act_func,
             fc2_use_bulk=self.fc2_use_bulk,
             fc2_tma_stages=self._fc2_tma_stages_arg,
+            fc1_immediate_publish=self.phase_interleave_defer_consumers_until_full,
         )
         self.epilogue = GluMxfp8Epilogue(**_epi_common)
 
@@ -807,9 +891,9 @@ class Sm100Mxfp8GluFc12Kernel:
         )
         fc1_done_counter_bytes = counter_slots_upper * 4
 
-        # load_balance_counter: Int32 scalar.
+        # load_balance_counter: Int32 scalar (grouped) or 2-element pair (phase_interleave).
         if self.load_balance_mode == "atomic_counter":
-            load_balance_counter_bytes = 4
+            load_balance_counter_bytes = 8 if self.schedule_mode == "phase_interleave" else 4
         else:
             load_balance_counter_bytes = 0
 
@@ -1517,6 +1601,15 @@ class Sm100Mxfp8GluFc12Kernel:
                     "load_balance_counter must be provided when "
                     "load_balance_mode == 'atomic_counter'"
                 )
+            if cutlass.const_expr(
+                self.schedule_mode == "phase_interleave"
+                and isinstance(load_balance_counter.shape[0], int)
+                and load_balance_counter.shape[0] < 2
+            ):
+                raise ValueError(
+                    "load_balance_counter requires at least 2 Int32 elements when "
+                    "schedule_mode == 'phase_interleave'."
+                )
             load_balance_counter_ptr = load_balance_counter.iterator
         else:
             load_balance_counter_ptr = None
@@ -1630,6 +1723,7 @@ class Sm100Mxfp8GluFc12Kernel:
             tma_atom_fc2_output,
             fc2_tma_output,
             weight_descriptor_workspace,
+            load_balance_counter_ptr,
         ).launch(
             grid=grid,
             block=[self.threads_per_cta, 1, 1],
@@ -1710,6 +1804,7 @@ class Sm100Mxfp8GluFc12Kernel:
         tma_atom_fc2_output: Optional[cute.CopyAtom] = None,
         fc2_tma_output: Optional[cute.Tensor] = None,
         weight_descriptor_workspace: Optional[cute.Pointer] = None,
+        load_balance_counter_ptr: Optional[cute.Pointer] = None,
     ):
         """Device kernel for fused fc1+fc2 swap-AB GLU MXFP8 grouped GEMM."""
         a_smem_layout = cute.slice_(a_smem_layout_staged, (None, None, None, 0))
@@ -1893,6 +1988,10 @@ class Sm100Mxfp8GluFc12Kernel:
         else:
             _sched_expert_sizes = expert_token_sizes
             _sched_prefix_sum = offs
+            if cutlass.const_expr(self.load_balance_mode == "atomic_counter"):
+                self.sched_device_ws.assign_device_members(
+                    load_balance_counter_ptr
+                )
         scheduler.assign_device_members(
             expert_token_sizes=_sched_expert_sizes,
             expert_token_prefix_sum=_sched_prefix_sum,
@@ -1972,12 +2071,64 @@ class Sm100Mxfp8GluFc12Kernel:
         # Scheduler warp (warp 7) — lean path
         # ════════════════════════════════════════════════════════════════════
         if warp_idx == self.sched_warp_id:
+            if cutlass.const_expr(self.epi_reg_cnt is not None):
+                cute.arch.setmaxregister_decrease(self.task_reg_cnt)
             # MegaMoE: block until the Router has published this rank's per-expert sizes
             # (cross-rank), so the lazy size walk in ``gen_next_work`` reads valid counts.
             # No-op on the lean path.
             self.token_comm_hook_sched_warp_pre_init_wait(token_comm_args)
             work_tile = scheduler.gen_next_work()
             while work_tile.is_valid_tile:
+                if cutlass.const_expr(self.phase_interleave_defer_consumers_until_full):
+                    if work_tile.phase == cutlass.Int32(BlockPhase.Linear2):
+                        consumer_counter_slot = ext.fc2_readiness_counter_slot(work_tile)
+                        consumer_counter_pointer = ext.fc2_readiness_counter_pointer_for_slot(
+                            consumer_counter_slot
+                        )
+                        if cutlass.const_expr(
+                            self.phase_interleave_fuse_ready_probe_and_producer_claim
+                        ):
+                            consumer_ready = cutlass.Boolean(False)
+                        else:
+                            consumer_ready = scheduler.cluster_uniform_counter_ready(
+                                consumer_counter_pointer,
+                                ext.fc2_spin_threshold,
+                                ready_is_mask=False,
+                            )
+                        while not consumer_ready:
+                            if cutlass.const_expr(
+                                self.phase_interleave_fuse_ready_probe_and_producer_claim
+                            ):
+                                consumer_ready, producer_tile = (
+                                    scheduler.gen_next_linear1_work_unless_counter_ready(
+                                        consumer_counter_pointer,
+                                        ext.fc2_spin_threshold,
+                                        ready_is_mask=False,
+                                    )
+                                )
+                            else:
+                                producer_tile = scheduler.gen_next_linear1_work()
+                            if not consumer_ready:
+                                if producer_tile.is_valid_tile:
+                                    scheduler.publish_work(ext.prepare_work_tile(producer_tile))
+                                    if cutlass.const_expr(
+                                        self.phase_interleave_fuse_ready_probe_and_producer_claim
+                                    ):
+                                        producer_tile = scheduler.gen_next_linear1_work()
+                                        if producer_tile.is_valid_tile:
+                                            scheduler.publish_work(
+                                                ext.prepare_work_tile(producer_tile)
+                                            )
+                                else:
+                                    nanosleep(500)
+                            if cutlass.const_expr(
+                                not self.phase_interleave_fuse_ready_probe_and_producer_claim
+                            ):
+                                consumer_ready = scheduler.cluster_uniform_counter_ready(
+                                    consumer_counter_pointer,
+                                    ext.fc2_spin_threshold,
+                                    ready_is_mask=False,
+                                )
                 scheduler.publish_work(ext.prepare_work_tile(work_tile))
                 work_tile = scheduler.gen_next_work()
             # Sentinel publish (the tile is already invalid here).
@@ -1994,6 +2145,8 @@ class Sm100Mxfp8GluFc12Kernel:
 
         # ── TMA-A warp (warp 5) ─────────────────────────────────────────────
         if warp_idx == self.tma_a_warp_id:
+            if cutlass.const_expr(self.epi_reg_cnt is not None):
+                cute.arch.setmaxregister_decrease(self.task_reg_cnt)
             _iket_active = (tidx == cutlass.Int32(160))
             a_full_mcast_mask = None
             sfa_full_mcast_mask = None
@@ -2127,6 +2280,7 @@ class Sm100Mxfp8GluFc12Kernel:
                     spin_wait(
                         counter_ptr,
                         lambda v: v >= fc2_spin_threshold,
+                        peek_status=work_tile_info.peek_ready,
                         sleep_cycles=20,
                     )
                     if _iket_active:
@@ -2134,26 +2288,6 @@ class Sm100Mxfp8GluFc12Kernel:
                     cute.arch.load(counter_ptr, counter_ptr.dtype, sem="acquire", scope="gpu")
                     cute.arch.fence_proxy("async")
                     cute.arch.fence_proxy("async.global")
-
-                    if (
-                        tidx == cutlass.Int32(32 * self.tma_a_warp_id)
-                        and work_tile_info.tile_n_idx == cutlass.Int32(0)
-                    ):
-                        counter_val_post = cute.arch.load(
-                            counter_ptr, counter_ptr.dtype, cop="cg"
-                        )
-                        fc1_byte_offset = (
-                            work_tile_info.cumulative_data_physical_row
-                            + work_tile_info.tile_m_idx
-                            // cutlass.Int32(self.epilogue._atom_thr_size)
-                            * cutlass.Int32(self.epilogue._cta_tile_m)
-                        ) * fc1_output_gemm.stride[0]
-                        fc1_probe_ptr = cute.make_ptr(
-                            cutlass.Int32,
-                            fc1_output_gemm.iterator.toint() + fc1_byte_offset,
-                            cute.AddressSpace.gmem,
-                        )
-                        fc1_first_i32 = cute.arch.load(fc1_probe_ptr, cutlass.Int32, cop="cg")
 
                     k_tile_cnt = k_tile_cnt_fc2
                     real_a, desc_ptr_a = ext.get_gmem_tensor(
@@ -2242,6 +2376,8 @@ class Sm100Mxfp8GluFc12Kernel:
 
         # ── TMA-B warp (warp 6) ─────────────────────────────────────────────
         if warp_idx == self.tma_b_warp_id:
+            if cutlass.const_expr(self.epi_reg_cnt is not None):
+                cute.arch.setmaxregister_decrease(self.task_reg_cnt)
             _iket_active = (tidx == cutlass.Int32(192))
             b_full_mcast_mask = None
             sfb_full_mcast_mask = None
@@ -2484,6 +2620,8 @@ class Sm100Mxfp8GluFc12Kernel:
         #
         # Both phases share tiled_mma and TMEM; only K-tile count differs.
         if warp_idx == self.mma_warp_id:
+            if cutlass.const_expr(self.epi_reg_cnt is not None):
+                cute.arch.setmaxregister_decrease(self.task_reg_cnt)
             _iket_active = (tidx == cutlass.Int32(128))
 
             tCrA = tiled_mma.make_fragment_A(sA)
@@ -2666,6 +2804,8 @@ class Sm100Mxfp8GluFc12Kernel:
         # Fully delegated to ``self.epilogue.run(...)`` -- the epilogue owns
         # the entire 2-phase task-tile loop.
         if warp_idx < self.mma_warp_id:
+            if cutlass.const_expr(self.epi_reg_cnt is not None):
+                cute.arch.setmaxregister_increase(self.epi_reg_cnt)
             epi_warp_idx = warp_idx
 
             tmem.allocate(self.num_tmem_alloc_cols)
@@ -2761,6 +2901,8 @@ class Sm100Mxfp8GluFc12Kernel:
         # = 256), so the guard is const_expr-eliminated in the lean path.
         if cutlass.const_expr(self.enable_token_comm):
             if warp_idx >= self.dispatch_warp_id[0]:
+                if cutlass.const_expr(self.epi_reg_cnt is not None):
+                    cute.arch.setmaxregister_decrease(self.task_reg_cnt)
                 lane_idx_for_dispatch = cute.arch.lane_idx()
                 if cutlass.const_expr(self.token_back_standalone):
                     if warp_idx < self.token_back_warp_id[0]:
