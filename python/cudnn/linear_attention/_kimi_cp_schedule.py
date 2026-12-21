@@ -6,6 +6,8 @@
 from functools import lru_cache
 from heapq import heappop, heappush
 
+_BACKWARD_RATE = 2.7
+
 
 def _wave(lengths):
     # Long SM100 kernels in the calibration trace scheduled 148 head CTAs.
@@ -32,7 +34,7 @@ def _neighbor_cost(groups):
     # forward scans in the SM100 traces. Keep producer readiness distinct
     # from work that can overlap communication, in both directions.
     completed = [0.0] * len(groups)
-    for direction, producer, consumer, rate in ((1, "start", "end", 1.0), (-1, "end", "start", 2.7)):
+    for direction, producer, consumer, rate in ((1, "start", "end", 1.0), (-1, "end", "start", _BACKWARD_RATE)):
         ready = [start + rate * group.get(producer, 0) for start, group in zip(completed, groups)]
         finish = []
         for i, group in enumerate(groups):
@@ -49,10 +51,37 @@ def _neighbor_cost(groups):
     return max(completed)
 
 
-def packed_schedule(bounds, size, fraction):
+def _refine_neighbors(grouped, isolated, use_isolated, cost):
+    """One bounded coordinate descent pass over rank-local packing decisions."""
+    current, other = (isolated, grouped) if use_isolated else (grouped, isolated)
+    # The busiest rank's serial work is a lower bound even with perfect overlap.
+    # Skip the search if no mixture can clear the admission margin.
+    target = 0.97 * cost / (1 + _BACKWARD_RATE)
+    choices = []
+    for i, (a, b) in enumerate(zip(current, other)):
+        if sum(b.values()) >= target:
+            if sum(a.values()) >= target:
+                return current, cost
+        elif a != b:
+            choices.append(i)
+    if not choices:
+        return current, cost
+    best = current.copy()
+    choices.sort(key=lambda i: sum(current[i].values()) - sum(other[i].values()), reverse=True)
+    for i in choices[:8]:
+        best[i] = other[i]
+        trial = _neighbor_cost(best)
+        if trial < cost:
+            cost = trial
+        else:
+            best[i] = current[i]
+    return best, cost
+
+
+def packed_schedule(bounds, size, fraction, rank=0):
     """Return an alternative for Hout=64 and optional global artificial cuts."""
     from ._kimi_cp_boundary import document_runs
-    from .kimi_cp import Layout
+    from .kimi_cp import Layout, _guarded_split
 
     slab = bounds[-1] // size
     if size < 2 or fraction is None or slab < 8192:
@@ -73,7 +102,7 @@ def packed_schedule(bounds, size, fraction):
         # have a different launch cost and checkpoint layout.
         if len(offsets) - 1 > min(256, slab // 1024):
             return None, ()
-        for groups, split in ((grouped, fraction), (isolated, None)):
+        for groups, split in ((grouped, _guarded_split(layout, fraction)), (isolated, None)):
             work = {}
             for role, run in document_runs(layout, split):
                 work[role] = wave(tuple(b - a for a, b in zip(run, run[1:]))) + 256
@@ -99,6 +128,11 @@ def packed_schedule(bounds, size, fraction):
     # least balanced crossed edge, since the step waits for its slowest rank.
     ends = ((slab - a % slab, (b - 1) % slab + 1) for a, b in crossing)
     balance = min(min(left, right) / max(left, right) for left, right in ends)
-    if isolated_cost <= (1 + 0.01 * balance) * group_cost:
-        return "isolated", ()
-    return None, ()
+    prefer_isolated = isolated_cost <= (1 + 0.01 * balance) * group_cost
+    selected = isolated_cost if prefer_isolated else group_cost
+    best, cost = _refine_neighbors(grouped, isolated, prefer_isolated, selected)
+    # Keep the uniform schedule for small estimated gains. Only the final
+    # local packing decision depends on rank, never the collective choice.
+    if cost < 0.97 * min(group_cost, isolated_cost):
+        prefer_isolated = best[rank] == isolated[rank] and grouped[rank] != isolated[rank]
+    return ("isolated" if prefer_isolated else None), ()

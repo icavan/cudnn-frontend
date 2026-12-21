@@ -1149,3 +1149,27 @@ def test_kda_cp_public_api_metadata():
         ("kda_cp_backward", kda_cp_backward),
     ):
         assert api_info(fn) == ApiInfo(f"cudnn.ops.{name}", "experimental")
+
+
+@pytest.mark.L0
+def test_neighbor_search_preserves_edges_and_reduces_critical_path():
+    from cudnn.linear_attention._kimi_cp_boundary import document_runs
+    from cudnn.linear_attention._kimi_cp_schedule import _neighbor_cost, _wave, packed_schedule
+    from cudnn.linear_attention.kimi_cp import _auto_boundary_split, _guarded_split
+
+    bounds = (0, 13824, 31232, 35840, 58368, 61440, 66560, 91136, 98304)
+    size = 3
+    split = _auto_boundary_split(bounds, size)
+    grouped, isolated, chosen = [], [], []
+    for rank in range(size):
+        layout = Layout.from_bounds(bounds, size, rank)
+        route, cuts = packed_schedule(bounds, size, split, rank)
+        assert route in (None, "isolated") and not cuts
+        for groups, fraction in ((grouped, _guarded_split(layout, split)), (isolated, None)):
+            runs = document_runs(layout, fraction)
+            assert tuple(a for _, run in runs for a in run[:-1]) == layout.offsets[:-1]
+            groups.append({role: _wave(tuple(b - a for a, b in zip(run, run[1:]))) + 256 for role, run in runs})
+        chosen.append((isolated if route else grouped)[rank])
+        assert ("start" in chosen[-1]) == bool(layout.following)
+        assert ("end" in chosen[-1]) == bool(layout.preceding)
+    assert _neighbor_cost(chosen) < min(_neighbor_cost(grouped), _neighbor_cost(isolated))

@@ -82,6 +82,22 @@ def _auto_boundary_split(bounds, size):
     return None
 
 
+def _guarded_split(layout, split):
+    """Use the same local grouping when scoring and executing a neighbor schedule."""
+    offsets = layout.offsets
+    slab = offsets[-1]
+    if len(offsets) - 1 > slab // 1024:
+        return None
+    if slab >= 16384 and (layout.preceding or layout.following) and len(offsets) > 2:
+        cut = min(offsets[1:-1], key=lambda x: abs(x - split * slab))
+        # Avoid attaching most of the slab to a short dependent fragment.
+        if (layout.following and slab - cut > int(0.80 * slab) and slab - offsets[-2] < slab // 2) or (
+            layout.preceding and cut > int(0.80 * slab) and offsets[1] < slab // 2
+        ):
+            return None
+    return split
+
+
 def _fragmented(bounds):
     documents = len(bounds) - 1
     return documents > 256 or (documents > 16 and 16 * documents >= bounds[-1] - bounds[0])
@@ -264,25 +280,14 @@ def _prepare_local(bounds, cp_group, strategy, pieces_per_rank, boundary_split):
         # Each packed sequence can need an additional FP32 state row (256 BF16
         # token rows per head). Keep at least 1K tokens per row on this rank.
         split = _auto_boundary_split(bounds, size) if automatic and no_interior else boundary_split
-        if automatic and split is not None and len(layout.offsets) - 1 <= slab // 1024:
-            # On large slabs (>=16K), skip packing local docs into a crossing edge if the nearest
-            # cut would bloat a small crossing fragment (< 50% slab) into > 80% of the rank's tokens.
-            offs = layout.offsets
-            left, right = bool(layout.preceding), bool(layout.following)
-            lopsided = False
-            if slab >= 16384 and (left or right) and len(offs) > 2:
-                cut = min(range(1, len(offs) - 1), key=lambda i: abs(offs[i] - split * slab))
-                left_len, right_len = offs[cut], slab - offs[cut]
-                if (right and right_len > int(0.80 * slab) and (slab - offs[-2]) < slab // 2) or (left and left_len > int(0.80 * slab) and offs[1] < slab // 2):
-                    lopsided = True
-            if not lopsided:
-                boundary_split = split
+        if automatic and split is not None:
+            boundary_split = _guarded_split(layout, split)
         plan.doc_boundary = BoundaryExchange(plan, cu.device, batched=True, fraction=boundary_split, middle_pieces=pieces_per_rank)
         if automatic and split is not None and pieces_per_rank is None:
             from ._kimi_cp_schedule import packed_schedule
 
             # Only global inputs may choose between collectives.
-            alternative, cuts = packed_schedule(bounds, size, split)
+            alternative, cuts = packed_schedule(bounds, size, split, rank)
             if alternative == "isolated" and boundary_split is not None:
                 plan.boundaries_by_heads[64] = BoundaryExchange(plan, cu.device, batched=True, links=plan.doc_boundary.links)
             if alternative == "pieces":
