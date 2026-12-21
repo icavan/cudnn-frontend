@@ -6,7 +6,8 @@
 from collections import defaultdict
 from dataclasses import replace
 
-from ._planner import THDLayoutPlan, THDRankLayout, _append_zigzag, _candidate_work, _source_intersections, zigzag_thd_layout
+from ._routing import _peer_paths, _wire_ranges
+from ._planner import THDLayoutPlan, THDRankLayout, _append_zigzag, _candidate_work, zigzag_thd_layout
 
 _LOCAL_BYTE_COST = 0.25
 _REMOTE_BYTE_COST = 2
@@ -104,6 +105,52 @@ def _balance_long_tails(source, work, groups, config, top_k, capacity):
     return tuple(THDRankLayout(r, tuple(sorted(parts, key=lambda s: s.token_start))) for r, parts in enumerate(spans))
 
 
+def _repair_tail(source, ranks, offsets, domains, config, top_k, capacity, loads):
+    """Try one intra-domain move to recover batched P2P without increasing peak work."""
+    # Tail balancing only moves work from donors to receivers. An unchanged
+    # rank therefore has no peer. One new edge can activate a lone idle donor.
+    idle = [r.rank for r, original in zip(ranks, source) if r.spans == original.spans]
+    if len(idle) != 1:
+        return None
+    src = idle[0]
+    block = config.block_size
+    floor = max(block, config.min_chunk_tokens)
+    donors = ranks[src].spans
+    span = max(
+        (s for s in donors if s.tokens >= 2 * floor and s.sequence_end - s.sequence_start >= 2 * config.min_split_tokens),
+        key=lambda s: s.causal_offset + s.tokens,
+        default=None,
+    )
+    if span is None:
+        return None
+    # For a fixed donor, the lightest receiver maximizes the available slack.
+    # Crossing the mean is safe when the peak of this pair still decreases.
+    dst = min(
+        (r for r in range(len(ranks)) if domains[r] == domains[src] and loads[r] < loads[src] and ranks[r].local_tokens + floor <= capacity),
+        key=loads.__getitem__,
+        default=None,
+    )
+    if dst is None:
+        return None
+    room = min(span.tokens - floor, capacity - ranks[dst].local_tokens)
+    gap = loads[src] - loads[dst]
+    rows = max(floor, _suffix_rows(span, gap // 2, room, block, top_k, floor))
+    moved = replace(span, token_start=span.token_end - rows, owner=dst)
+    relief = _candidate_work(moved.causal_offset, rows, block) + rows * top_k
+    if relief >= gap:
+        return None
+    result = list(ranks)
+    result[src] = THDRankLayout(src, tuple(replace(s, token_end=moved.token_start) if s is span else s for s in donors))
+    result[dst] = THDRankLayout(dst, tuple(sorted((*ranks[dst].spans, moved), key=lambda s: s.token_start)))
+    result = tuple(result)
+    if _peer_paths(result, offsets) is None:
+        return None
+    loads = loads.copy()
+    loads[src] -= relief
+    loads[dst] += relief
+    return result, max(loads)
+
+
 def _mixed_zigzag(source, cu, config):
     """Stripe dominant documents evenly across ranks and retain shorter source spans."""
     world = len(source)
@@ -130,22 +177,21 @@ def _routing_cost(ranks, offsets, domains, payload, domain_sizes):
     peers_out, peers_in = [set() for _ in ranks], [set() for _ in ranks]
     for layout in ranks:
         dst = layout.rank
-        for span in layout.spans:
-            for src, rows in _source_intersections(span, offsets):
-                if src == dst:
-                    kept[dst] += rows
-                    continue
-                cross_domain = domains[src] != domains[dst]
-                units = rows * payload
-                outgoing[src] += units
-                incoming[dst] += units
-                peers_out[src].add(dst)
-                peers_in[dst].add(src)
-                if cross_domain:
-                    cross_out[src] += units
-                    cross_in[dst] += units
-                    domain_out[domains[src]] += units
-                    domain_in[domains[dst]] += units
+        for src, _, rows in _wire_ranges(layout, offsets):
+            if src == dst:
+                kept[dst] += rows
+                continue
+            cross_domain = domains[src] != domains[dst]
+            units = rows * payload
+            outgoing[src] += units
+            incoming[dst] += units
+            peers_out[src].add(dst)
+            peers_in[dst].add(src)
+            if cross_domain:
+                cross_out[src] += units
+                cross_in[dst] += units
+                domain_out[domains[src]] += units
+                domain_in[domains[dst]] += units
     peer_count = max(map(len, peers_out + peers_in))
     if not peer_count:
         return 0, 0.0
@@ -182,6 +228,29 @@ def _routing_cost(ranks, offsets, domains, payload, domain_sizes):
     # uncertainty margin. Scale the guard down for sparse external edges.
     exposure = min(1.0, 2 * sum(domain_out.values()) / (offsets[-1] * payload))
     return transfer + external + staged * payload / 8 + (1 << 23) + peer_count * _PEER_STARTUP, exposure
+
+
+def _dominates_striping(tail, striped, offsets, domains):
+    """Protect a cheaper P2P plan when striping loses locality without relieving either peak."""
+    if max(r.local_tokens for r in tail) > max(r.local_tokens for r in striped):
+        return False
+    paths = _peer_paths(tail, offsets)
+    if paths is None or _peer_paths(striped, offsets) is not None:
+        return False
+    moved = external = 0
+    for (src, dst), ranges in paths.items():
+        if src != dst:
+            rows = sum(n for _, _, n in ranges)
+            moved += rows
+            if domains[src] != domains[dst]:
+                external += rows
+    for rank in striped:
+        for src, _, rows in _wire_ranges(rank, offsets):
+            if src != rank.rank:
+                moved -= rows
+                if domains[src] != domains[rank.rank]:
+                    external -= rows
+    return moved <= 0 and external <= 0
 
 
 def choose_layout(source, cu, offsets, domains, payload, top_k, config, capacity):
@@ -231,13 +300,24 @@ def choose_layout(source, cu, offsets, domains, payload, top_k, config, capacity
     domain_margin = 0.05 if domain_skew else 1 - migration_limit
     local_best = (1.0, "contiguous", source)
     cross_candidates = []
+    peaks = {}
     single_doc_zigzag = None
     for name, ranks in candidates():
         if ranks == source or any(rank.local_tokens > capacity for rank in ranks):
             continue
-        compute = max(_work(r, config.block_size, top_k) for r in ranks)
+        loads = [_work(r, config.block_size, top_k) for r in ranks]
+        compute = max(loads)
         route, exposure = _routing_cost(ranks, offsets, domains, payload, domain_sizes)
         cost = (compute + route) / baseline
+        if name in ("long-tail", "domain-long-tail") and compute < migration_limit * baseline:
+            repair = _repair_tail(source, ranks, offsets, domains, config, top_k, capacity, loads)
+            if repair is not None:
+                repair, peak = repair
+                new_route, new_exposure = _routing_cost(repair, offsets, domains, payload, domain_sizes)
+                new_cost = (peak + new_route) / baseline
+                if new_cost < cost:
+                    ranks, cost, exposure, compute = repair, new_cost, new_exposure, peak
+        peaks[name] = compute
         scores.append((name, cost))
         if cost >= migration_limit:
             continue
@@ -272,9 +352,12 @@ def choose_layout(source, cu, offsets, domains, payload, top_k, config, capacity
                 cost = dict(scores).get(name)
                 route, exposure = _routing_cost(ranks, offsets, domains, payload, domain_sizes)
                 if cost is None:
-                    cost = (max(_work(r, config.block_size, top_k) for r in ranks) + route) / baseline
+                    peaks[name] = max(_work(r, config.block_size, top_k) for r in ranks)
+                    cost = (peaks[name] + route) / baseline
                     scores.append((name, cost))
                 premium = (1 - migration_limit) * sum(work) / (world * baseline)
                 if cost < migration_limit and cost <= chosen[0] + premium and (not exposure or cost < (1 - domain_margin * exposure) * local_best[0]):
-                    chosen = cost, name, ranks
+                    compare_tail = chosen[1] in ("long-tail", "domain-long-tail") and cost > chosen[0] and peaks[chosen[1]] <= peaks[name]
+                    if not compare_tail or not _dominates_striping(chosen[2], ranks, offsets, domains):
+                        chosen = cost, name, ranks
     return THDLayoutPlan(chosen[1], chosen[2], tuple(scores))

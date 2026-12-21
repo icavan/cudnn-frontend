@@ -586,3 +586,48 @@ def test_prepare_rejections(cp_group):
             dsa.prepare_selection_cp(cu, group=group, device=device, **options)
     with pytest.raises(ValueError, match="CPU tensor"):
         dsa.prepare_selection_cp(torch.tensor(cu, device=device), group=group)
+
+
+def test_tail_repair_activates_idle_peer_without_cross_domain_traffic():
+    from cudnn.csa.selection_cp._heuristic import _balance_long_tails, _work
+
+    cu = (0, 2048, 33792, 452608, 747520, 1048576)
+    domains = (0, 0, 1, 1)
+    config = THDPlannerConfig(min_chunk_tokens=1024)
+    opts = dict(top_k=512, world_size=4, config=config)
+    source = CsaCPSelectionPlan.from_cu_seqlens(cu, rank=0, policy="contiguous", **opts)
+    work = [_work(r, 4, 512) for r in source.ranks]
+    original = _balance_long_tails(source.ranks, work, [range(4)], config, 512, 2 * source.ranks[0].local_tokens)
+    plans = [CsaCPSelectionPlan.from_cu_seqlens(cu, rank=i, rank_domain_ids=domains, **opts) for i in range(4)]
+
+    def external(ranks):
+        return sum(
+            n for i in range(4) for j, n in enumerate(THDRedistributionPlan.build(ranks, source.source_offsets, i).send_counts) if domains[i] != domains[j]
+        )
+
+    assert sum(a == b for a, b in zip(source.ranks, original)) == 1
+    assert external(plans[0].ranks) == external(original)
+    assert max(_work(r, 4, 512) for r in plans[0].ranks) <= max(_work(r, 4, 512) for r in original)
+    for i, plan in enumerate(plans):
+        assert plan.ranks == plans[0].ranks
+        assert _peer_route(plan, int) is not None
+        assert all(n == plans[j].exchange.receive_counts[i] for j, n in enumerate(plan.exchange.send_counts))
+        assert all(s.tokens >= config.min_chunk_tokens for s in plan.ranks[i].spans)
+
+
+def test_striping_premium_preserves_dominant_peer_route():
+    from cudnn.csa.selection_cp._heuristic import _dominates_striping, _mixed_zigzag, _work
+
+    lengths = [64] * 410 + [4980] * 88 + [4984] * 12 + [262144] * 2
+    cu = tuple(accumulate(lengths, initial=0))
+    domains = (0,) * 4 + (1,) * 4
+    opts = dict(rank=0, world_size=8, top_k=512)
+    source = CsaCPSelectionPlan.from_cu_seqlens(cu, policy="contiguous", **opts)
+    plan = CsaCPSelectionPlan.from_cu_seqlens(cu, rank_domain_ids=domains, **opts)
+    name, striped = _mixed_zigzag(source.ranks, cu, THDPlannerConfig())
+    costs = dict(plan.candidate_costs)
+    assert costs[plan.policy] < costs[name]
+    assert max(_work(r, 4, 512) for r in plan.ranks) <= max(_work(r, 4, 512) for r in striped)
+    assert _peer_route(plan, int) is not None
+    assert _dominates_striping(plan.ranks, striped, source.source_offsets, domains)
+    assert not _dominates_striping(striped, plan.ranks, source.source_offsets, domains)

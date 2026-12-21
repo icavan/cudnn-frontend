@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 
 
@@ -75,11 +74,6 @@ def _candidate_prefix(position: int, block_size: int) -> int:
 
 def _candidate_work(start: int, tokens: int, block_size: int) -> int:
     return _candidate_prefix(start + tokens, block_size) - _candidate_prefix(start, block_size)
-
-
-def _source_intersections(span: THDSpan, offsets: tuple[int, ...]):
-    for source in range(bisect_right(offsets, span.token_start) - 1, bisect_left(offsets, span.token_end)):
-        yield source, min(offsets[source + 1], span.token_end) - max(offsets[source], span.token_start)
 
 
 def zigzag_thd_layout(boundaries: tuple[int, ...], *, world_size: int, block_size: int = 4) -> tuple[THDRankLayout, ...]:

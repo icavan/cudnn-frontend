@@ -3,12 +3,13 @@
 
 """Forward and inverse row permutations. Adapted from cuLA #140."""
 
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 
 import torch
 
 from ._metadata import _range_indices
-from ._planner import THDRankLayout, _source_intersections
+from ._planner import THDRankLayout
 
 
 @dataclass(frozen=True)
@@ -189,38 +190,62 @@ def _peer_route(layout, global_peer):
     offsets, rank = layout.source_offsets, layout.exchange.rank
     if layout.exchange.identity:
         return None
+    paths = _peer_paths(layout.ranks, offsets)
+    if paths is None:
+        return None
+    return _peer_slices(paths, rank, global_peer)
+
+
+def _wire_ranges(layout, offsets):
+    """Yield (source rank, local start, rows) in destination order.
+
+    Adjacent document fragments can share one transfer. Coalescing first
+    makes the number of shard lookups depend on gaps in ownership.
+    """
+    spans = iter(layout.spans)
+    span = next(spans, None)
+    while span is not None:
+        start, end = span.token_start, span.token_end
+        span = next(spans, None)
+        while span is not None and span.token_start == end:
+            end = span.token_end
+            span = next(spans, None)
+        for src in range(bisect_right(offsets, start) - 1, bisect_left(offsets, end)):
+            left = max(start, offsets[src])
+            yield src, left - offsets[src], min(end, offsets[src + 1]) - left
+
+
+def _peer_paths(ranks, offsets):
+    """Coalesce wire paths and check batched P2P eligibility for the entire group."""
     # Bound the number of launches for the two tensors sent on each leg.
     limit = 8
-    degree = [0] * len(layout.ranks)
+    degree = [0] * len(ranks)
     paths = {}
     kept_rows = 0
-    for target in layout.ranks:
+    for target in ranks:
         dst = target.rank
         cursor = 0
-        for span in target.spans:
-            for src, count in _source_intersections(span, offsets):
-                start = max(span.token_start, offsets[src])
-                a, b = start - offsets[src], cursor + start - span.token_start
-                edges = paths.setdefault((src, dst), [])
-                if edges and edges[-1][0] + edges[-1][2] == a and edges[-1][1] + edges[-1][2] == b:
-                    left, right, length = edges[-1]
-                    edges[-1] = (left, right, length + count)
-                else:
-                    edges.append((a, b, count))
-                    if src != dst:
-                        degree[src] += 1
-                        degree[dst] += 1
-                        if max(degree[src], degree[dst]) > limit:
-                            return None
-                    elif len(edges) > limit:
-                        return None
-                if src == dst:
-                    kept_rows += count
-            cursor += span.tokens
+        for src, start, count in _wire_ranges(target, offsets):
+            edges = paths.setdefault((src, dst), [])
+            edges.append((start, cursor, count))
+            cursor += count
+            if src == dst:
+                if len(edges) > limit:
+                    return None
+                kept_rows += count
+            else:
+                degree[src] += 1
+                degree[dst] += 1
+                if max(degree[src], degree[dst]) > limit:
+                    return None
     # For the first batch_isend_irecv on a process group NCCL requires every
     # rank to participate. Never make this decision from rank-local edges.
     if not all(degree) or 2 * kept_rows < offsets[-1]:
         return None
+    return paths
+
+
+def _peer_slices(paths, rank, global_peer):
     sends, receives = [], []
     for (src, dst), edges in sorted(paths.items()):
         if src == rank and dst != rank:
