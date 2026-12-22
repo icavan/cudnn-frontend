@@ -336,6 +336,19 @@ def choose_layout(source, cu, offsets, domains, payload, top_k, config, capacity
         domain_ok = not exposure or cost < (1 - domain_margin * exposure) * local_best[0]
         if domain_ok and cost <= 1.05 * chosen[0] and extra_route <= 0.05 * sum(work) / world:
             chosen = cost, name, ranks
+    # Repair only the winning assignment. Removing the idle-rank penalty
+    # from a losing candidate must not displace an already usable peer route.
+    cost, name, ranks = chosen
+    if name in tail_loads:
+        repair = _repair_tail(source, ranks, offsets, domains, config, top_k, capacity, tail_loads[name])
+        if repair is not None:
+            alternative, peak = repair
+            route, _ = _routing_cost(alternative, offsets, domains, payload, domain_sizes)
+            new_cost = (peak + route) / baseline
+            if new_cost < cost:
+                chosen = new_cost, name, alternative
+                peaks[name] = peak
+                scores = [(n, new_cost if n == name else v) for n, v in scores]
     # Moving only suffixes can equalize causal pair counts while leaving early
     # and late rows on different ranks. For compute-heavy mixed packs, allow
     # balanced early/late pieces the same margin reserved for migration jitter.
@@ -355,16 +368,4 @@ def choose_layout(source, cu, offsets, domains, payload, top_k, config, capacity
                     compare_tail = chosen[1] in ("long-tail", "domain-long-tail") and cost > chosen[0] and peaks[chosen[1]] <= peaks[name]
                     if not compare_tail or not _dominates_striping(chosen[2], ranks, offsets, domains):
                         chosen = cost, name, ranks
-    # Repair only the winning assignment. Removing the idle-rank penalty
-    # from a losing candidate must not displace an already usable peer route.
-    cost, name, ranks = chosen
-    if name in tail_loads:
-        repair = _repair_tail(source, ranks, offsets, domains, config, top_k, capacity, tail_loads[name])
-        if repair is not None:
-            alternative, peak = repair
-            route, _ = _routing_cost(alternative, offsets, domains, payload, domain_sizes)
-            new_cost = (peak + route) / baseline
-            if new_cost < cost:
-                ranks = alternative
-                scores = [(n, new_cost if n == name else v) for n, v in scores]
-    return THDLayoutPlan(name, ranks, tuple(scores))
+    return THDLayoutPlan(chosen[1], chosen[2], tuple(scores))
