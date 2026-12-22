@@ -301,6 +301,7 @@ def choose_layout(source, cu, offsets, domains, payload, top_k, config, capacity
     local_best = (1.0, "contiguous", source)
     cross_candidates = []
     peaks = {}
+    tail_loads = {}
     single_doc_zigzag = None
     for name, ranks in candidates():
         if ranks == source or any(rank.local_tokens > capacity for rank in ranks):
@@ -309,14 +310,8 @@ def choose_layout(source, cu, offsets, domains, payload, top_k, config, capacity
         compute = max(loads)
         route, exposure = _routing_cost(ranks, offsets, domains, payload, domain_sizes)
         cost = (compute + route) / baseline
-        if name in ("long-tail", "domain-long-tail") and compute < migration_limit * baseline:
-            repair = _repair_tail(source, ranks, offsets, domains, config, top_k, capacity, loads)
-            if repair is not None:
-                repair, peak = repair
-                new_route, new_exposure = _routing_cost(repair, offsets, domains, payload, domain_sizes)
-                new_cost = (peak + new_route) / baseline
-                if new_cost < cost:
-                    ranks, cost, exposure, compute = repair, new_cost, new_exposure, peak
+        if name in ("long-tail", "domain-long-tail"):
+            tail_loads[name] = loads
         peaks[name] = compute
         scores.append((name, cost))
         if cost >= migration_limit:
@@ -360,4 +355,16 @@ def choose_layout(source, cu, offsets, domains, payload, top_k, config, capacity
                     compare_tail = chosen[1] in ("long-tail", "domain-long-tail") and cost > chosen[0] and peaks[chosen[1]] <= peaks[name]
                     if not compare_tail or not _dominates_striping(chosen[2], ranks, offsets, domains):
                         chosen = cost, name, ranks
-    return THDLayoutPlan(chosen[1], chosen[2], tuple(scores))
+    # Repair only the winning assignment. Removing the idle-rank penalty
+    # from a losing candidate must not displace an already usable peer route.
+    cost, name, ranks = chosen
+    if name in tail_loads:
+        repair = _repair_tail(source, ranks, offsets, domains, config, top_k, capacity, tail_loads[name])
+        if repair is not None:
+            alternative, peak = repair
+            route, _ = _routing_cost(alternative, offsets, domains, payload, domain_sizes)
+            new_cost = (peak + route) / baseline
+            if new_cost < cost:
+                ranks = alternative
+                scores = [(n, new_cost if n == name else v) for n, v in scores]
+    return THDLayoutPlan(name, ranks, tuple(scores))

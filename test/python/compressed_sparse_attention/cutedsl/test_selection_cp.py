@@ -591,18 +591,21 @@ def test_prepare_rejections(cp_group):
 def test_tail_repair_activates_idle_peer_without_cross_domain_traffic():
     from cudnn.csa.selection_cp._heuristic import _balance_long_tails, _work
 
-    cu = (0, 2048, 33792, 452608, 747520, 1048576)
-    domains = (0, 0, 1, 1)
+    cu = (0, 31744, 501760, 786432, 867328, 1048576)
+    domains = (0,) * 4 + (1,) * 4
     config = THDPlannerConfig(min_chunk_tokens=1024)
-    opts = dict(top_k=512, world_size=4, config=config)
+    opts = dict(top_k=512, world_size=len(domains), config=config)
     source = CsaCPSelectionPlan.from_cu_seqlens(cu, rank=0, policy="contiguous", **opts)
     work = [_work(r, 4, 512) for r in source.ranks]
-    original = _balance_long_tails(source.ranks, work, [range(4)], config, 512, 2 * source.ranks[0].local_tokens)
-    plans = [CsaCPSelectionPlan.from_cu_seqlens(cu, rank=i, rank_domain_ids=domains, **opts) for i in range(4)]
+    original = _balance_long_tails(source.ranks, work, [range(len(domains))], config, 512, 2 * source.ranks[0].local_tokens)
+    plans = [CsaCPSelectionPlan.from_cu_seqlens(cu, rank=i, rank_domain_ids=domains, **opts) for i in range(len(domains))]
 
     def external(ranks):
         return sum(
-            n for i in range(4) for j, n in enumerate(THDRedistributionPlan.build(ranks, source.source_offsets, i).send_counts) if domains[i] != domains[j]
+            n
+            for i in range(len(domains))
+            for j, n in enumerate(THDRedistributionPlan.build(ranks, source.source_offsets, i).send_counts)
+            if domains[i] != domains[j]
         )
 
     assert sum(a == b for a, b in zip(source.ranks, original)) == 1
@@ -613,6 +616,18 @@ def test_tail_repair_activates_idle_peer_without_cross_domain_traffic():
         assert _peer_route(plan, int) is not None
         assert all(n == plans[j].exchange.receive_counts[i] for j, n in enumerate(plan.exchange.send_counts))
         assert all(s.tokens >= config.min_chunk_tokens for s in plan.ranks[i].spans)
+
+
+def test_tail_repair_keeps_existing_peer_plan(monkeypatch):
+    from cudnn.csa.selection_cp import _heuristic
+
+    cu = (0, 2048, 33792, 452608, 747520, 1048576)
+    opts = dict(rank=0, world_size=4, top_k=512, rank_domain_ids=(0, 0, 1, 1), config=THDPlannerConfig(min_chunk_tokens=1024))
+    plan = CsaCPSelectionPlan.from_cu_seqlens(cu, **opts)
+    monkeypatch.setattr(_heuristic, "_repair_tail", lambda *args: None)
+    incumbent = CsaCPSelectionPlan.from_cu_seqlens(cu, **opts)
+    assert _peer_route(incumbent, int) is not None
+    assert plan.ranks == incumbent.ranks
 
 
 def test_striping_premium_preserves_dominant_peer_route():
