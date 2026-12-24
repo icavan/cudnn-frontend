@@ -33,6 +33,7 @@ from .....schedulers.fc12_scheduler import (
     BlackwellFusedFc12Scheduler,
     PhaseInterleavedFc12Scheduler,
     minimum_phase_interleave_hint,
+    minimum_phase_interleave_ring_token_blocks,
 )
 from .glu_mxfp8_fc12_epilogue import GluMxfp8Epilogue
 from .glu_mxfp8_fc12_extension import GluMxFp8Fc12SchedExtension
@@ -126,6 +127,9 @@ class Sm100Mxfp8GluFc12Kernel:
         fc2_m_group: int = 1,
         epi_reg_cnt: Optional[int] = None,
         task_reg_cnt: int = 72,
+        ring_slots: int = 0,
+        fc1_only: bool = False,
+        bf16_swiglu_io: bool = False,
     ) -> None:
         # Non-interleaved fc1 weight: rows [0, I) are gate and rows [I, 2I) are up.
         if not gate_up_interleaved and (
@@ -248,6 +252,7 @@ class Sm100Mxfp8GluFc12Kernel:
         self.b_tma_internal = cutlass.Int8 if self.is_w4a8 else None
         self.c_dtype = cutlass.BFloat16
         self.act_func = act_func
+        self.bf16_swiglu_io = bf16_swiglu_io
         self.combine_format = combine_format
 
         self.fc2_in_kernel_topk_reduce = fc2_in_kernel_topk_reduce
@@ -287,6 +292,14 @@ class Sm100Mxfp8GluFc12Kernel:
         self.phase_interleave_fuse_ready_probe_and_producer_claim = (
             phase_interleave_fuse_ready_probe_and_producer_claim
         )
+        self.fc1_only = fc1_only
+        self.ring_slots = ring_slots
+        if ring_slots and (
+            schedule_mode != "phase_interleave" or phase_interleave_defer_consumers_until_full
+            or fc2_m_group != 1 or not use_2cta_instrs or tuple(cluster_shape_mnk[:2]) != (2, 1)
+            or mma_tiler_mnk[0] % 128 or not use_stg_fc1
+        ):
+            raise ValueError("FC1 ring requires ordered phase interleave, direct stores and one two-CTA cluster per token tile")
         self.fc2_m_group = fc2_m_group
         self.epi_reg_cnt = epi_reg_cnt
         self.task_reg_cnt = task_reg_cnt
@@ -488,6 +501,11 @@ class Sm100Mxfp8GluFc12Kernel:
                     "phase_interleave_prologue_tiles is too small for the launch: "
                     f"got {prologue}, minimum is {minimum_prologue}."
                 )
+            if self.ring_slots and self.ring_slots < minimum_phase_interleave_ring_token_blocks(
+                blocks_fc1=blocks_fc1, blocks_fc2=blocks_fc2,
+                launch_cluster_cnt_merge_as_preferred=launch_cluster_count, hint=prologue,
+            ):
+                raise ValueError("FC1 ring cannot accommodate the scheduler producer lead")
             self.resolved_phase_interleave_prologue_tiles = prologue
             impl_desc_dict.update(
                 hint=prologue,
@@ -587,6 +605,7 @@ class Sm100Mxfp8GluFc12Kernel:
         # Epilogue owns all epi-side decisions (acc stages, subtile dispatch,
         # TMA commit/drain, and piggyback red.add).
         _epi_common = dict(
+            bf16_swiglu_io=self.bf16_swiglu_io,
             mma_tiler_mnk=self.mma_tiler,
             cluster_shape_mn=self.cluster_shape_mn,
             use_2cta_instrs=self.use_2cta_instrs,
@@ -610,7 +629,9 @@ class Sm100Mxfp8GluFc12Kernel:
             act_func=self.act_func,
             fc2_use_bulk=self.fc2_use_bulk,
             fc2_tma_stages=self._fc2_tma_stages_arg,
-            fc1_immediate_publish=self.phase_interleave_defer_consumers_until_full,
+            fc1_immediate_publish=self.phase_interleave_defer_consumers_until_full or bool(self.ring_slots),
+            ring_enabled=bool(self.ring_slots),
+            fc1_only=self.fc1_only,
         )
         self.epilogue = GluMxfp8Epilogue(**_epi_common)
 
@@ -1209,7 +1230,7 @@ class Sm100Mxfp8GluFc12Kernel:
         fc1_output_gemm = cute.make_tensor(
             fc1_output.iterator,
             cute.make_layout(
-                (tokens_sum, intermediate_downproj, 1),
+                (fc1_output.shape[0], intermediate_downproj, 1),
                 stride=(fc1_output.stride[0], fc1_output.stride[1], 0),
             ),
         )
@@ -1508,7 +1529,7 @@ class Sm100Mxfp8GluFc12Kernel:
         fc1_output_sf_gemm = cute.make_tensor(
             fc1_output_sf.iterator,
             blockscaled_utils.tile_atom_to_shape_SF(
-                (tokens_sum_padded, intermediate_downproj, 1),
+                (tokens_sum_padded_sf, intermediate_downproj, 1),
                 self.sf_vec_size,
             ),
         )
@@ -1833,6 +1854,9 @@ class Sm100Mxfp8GluFc12Kernel:
                 token_comm_args
             ),
             cluster_m=self.epilogue._atom_thr_size,
+            ring_slots=self.ring_slots,
+            ring_rows=self.mma_tiler[0],
+            ring_readers=((self.static_expert_shape[2] + self.mma_tiler[1] - 1) // self.mma_tiler[1]) * self.epilogue._atom_thr_size if cutlass.const_expr(self.ring_slots > 0) else 0,
             weight_storage_mode=self.weight_storage_mode,
             weight_descriptor_workspace=weight_descriptor_workspace,
         )
@@ -2077,7 +2101,10 @@ class Sm100Mxfp8GluFc12Kernel:
             # (cross-rank), so the lazy size walk in ``gen_next_work`` reads valid counts.
             # No-op on the lean path.
             self.token_comm_hook_sched_warp_pre_init_wait(token_comm_args)
-            work_tile = scheduler.gen_next_work()
+            if cutlass.const_expr(self.fc1_only):
+                work_tile = scheduler.claim_linear1()
+            else:
+                work_tile = scheduler.gen_next_work()
             while work_tile.is_valid_tile:
                 if cutlass.const_expr(self.phase_interleave_defer_consumers_until_full):
                     if work_tile.phase == cutlass.Int32(BlockPhase.Linear2):
@@ -2130,7 +2157,10 @@ class Sm100Mxfp8GluFc12Kernel:
                                     ready_is_mask=False,
                                 )
                 scheduler.publish_work(ext.prepare_work_tile(work_tile))
-                work_tile = scheduler.gen_next_work()
+                if cutlass.const_expr(self.fc1_only):
+                    work_tile = scheduler.claim_linear1()
+                else:
+                    work_tile = scheduler.gen_next_work()
             # Sentinel publish (the tile is already invalid here).
             scheduler.publish_work(work_tile)
             scheduler.produce_tail()
@@ -2327,10 +2357,10 @@ class Sm100Mxfp8GluFc12Kernel:
                     tAsSFA = cute.filter_zeros(tAsSFA)
                     tAgSFA = cute.filter_zeros(tAgSFA)
 
-                    # fc2 A-side = fc1_output (M=tokens).
-                    mma_tile_m = work_tile_info.tile_m_idx // cute.size(
-                        tiled_mma.thr_id.shape
-                    )
+                    # Ring views already start at the current MMA tile.
+                    mma_tile_m = cutlass.Int32(0)
+                    if cutlass.const_expr(not self.ring_slots):
+                        mma_tile_m = work_tile_info.tile_m_idx // cute.size(tiled_mma.thr_id.shape)
                     tAgA_slice = tAgA[(None, mma_tile_m, None, 0)]
                     tAgSFA_slice = tAgSFA[(None, mma_tile_m, None, 0)]
 

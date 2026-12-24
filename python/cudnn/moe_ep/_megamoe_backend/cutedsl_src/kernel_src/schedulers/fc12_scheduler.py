@@ -1356,7 +1356,11 @@ class PhaseInterleavedFc12Scheduler(SharedExpertStreamMixin, SchedulerBase):
                 "forced Linear1 claims require "
                 "defer_consumer_until_full_ready=True."
             )
+        return self.claim_linear1()
 
+    @cute.jit
+    def claim_linear1(self) -> SchedulerWorkTileBase:
+        """Claim the next producer for deferred admission or FC1-only replay."""
         work_tile = make_fc12_done_tile(self.is_swap_ab)
         work_id_worker = self._work_id_worker
         task_mapping_state = self._task_mapping_state

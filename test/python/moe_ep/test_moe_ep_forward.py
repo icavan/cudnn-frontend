@@ -461,7 +461,7 @@ def test_vendored_mega_kernels_keep_data_token_capacity_overlay(module_name, cla
 
 
 @pytest.mark.L0
-@pytest.mark.parametrize("validation_mode", ["strict", "trusted"])
+@pytest.mark.parametrize("validation_mode", ["strict", "trusted", "async"])
 def test_moe_ep_accepts_validation_modes(validation_mode):
     from cudnn import MoeEp
 

@@ -107,6 +107,7 @@ class Sm100Mxfp8DgluDfc21Kernel:
         weight_storage_mode: WeightStorageMode = "contiguous",
         gate_up_interleaved: bool = True,
         weight_dtype: Optional[Type[cutlass.Numeric]] = None,
+        bf16_swiglu_io: bool = False,
     ) -> None:
         # False: fc1 weight / preact / grad_y1 hold all gate columns first, then all up columns.
         self.gate_up_interleaved = gate_up_interleaved
@@ -308,6 +309,8 @@ class Sm100Mxfp8DgluDfc21Kernel:
         self.b_smem_dtype = cutlass.Int8 if self.is_w4a8 else self.weight_dtype
         self.b_tma_internal = cutlass.Int8 if self.is_w4a8 else None
         self.act_func = act_func
+        self.bf16_swiglu_io = bf16_swiglu_io
+        self.ring_slots = 0
 
         self.acc_dtype = acc_dtype
         self.mma_tiler_mnk = mma_tiler_mnk
@@ -606,6 +609,7 @@ class Sm100Mxfp8DgluDfc21Kernel:
         self.is_sfb_mcast = self.num_mcast_ctas_sfb > 1
 
         _epi_common = dict(
+            bf16_swiglu_io=self.bf16_swiglu_io,
             mma_tiler_mnk=self.mma_tiler,
             cluster_shape_mn=self.cluster_shape_mn,
             use_2cta_instrs=self.use_2cta_instrs,
@@ -1232,7 +1236,7 @@ class Sm100Mxfp8DgluDfc21Kernel:
         fc1_output_gemm = cute.make_tensor(
             fc1_output.iterator,
             cute.make_layout(
-                (tokens_sum, intermediate_downproj, 1),
+                (fc1_output.shape[0], intermediate_downproj, 1),
                 stride=(fc1_output.stride[0], fc1_output.stride[1], 0),
             ),
         )
@@ -1536,7 +1540,7 @@ class Sm100Mxfp8DgluDfc21Kernel:
         fc1_output_sf_gemm = cute.make_tensor(
             fc1_output_sf.iterator,
             blockscaled_utils.tile_atom_to_shape_SF(
-                (tokens_sum_padded, intermediate_downproj, 1),
+                (tokens_sum_padded_sf, intermediate_downproj, 1),
                 self.sf_vec_size,
             ),
         )
@@ -1864,6 +1868,9 @@ class Sm100Mxfp8DgluDfc21Kernel:
             # Fold the 2 CTAs of a cluster onto one fc1_ready slot
             cluster_m=self.epilogue._atom_thr_size,
             fc2_ready_is_mask=self.dfc2_subtile_publish,
+            ring_slots=self.ring_slots,
+            ring_rows=self.mma_tiler[0],
+            ring_readers=((self.static_expert_shape[2] + self.mma_tiler[1] - 1) // self.mma_tiler[1]) * self.epilogue._atom_thr_size if cutlass.const_expr(self.ring_slots > 0) else 0,
             weight_storage_mode=self.weight_storage_mode,
             weight_descriptor_workspace=weight_descriptor_workspace,
             expert_token_sizes=_aux_expert_sizes,
@@ -2460,9 +2467,10 @@ class Sm100Mxfp8DgluDfc21Kernel:
                     tAsSFA = cute.filter_zeros(tAsSFA)
                     tAgSFA = cute.filter_zeros(tAgSFA)
 
-                    mma_tile_m = work_tile_info.tile_m_idx // cute.size(
-                        tiled_mma.thr_id.shape
-                    )
+                    # The extension has already moved both views to the ring slot.
+                    mma_tile_m = cutlass.Int32(0)
+                    if cutlass.const_expr(not self.ring_slots):
+                        mma_tile_m = work_tile_info.tile_m_idx // cute.size(tiled_mma.thr_id.shape)
                     tAgA_slice = tAgA[(None, mma_tile_m, None, 0)]
                     tAgSFA_slice = tAgSFA[(None, mma_tile_m, None, 0)]
 

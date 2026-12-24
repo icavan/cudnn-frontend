@@ -87,6 +87,26 @@ class Mxfp8TrainingStager:
             raise ValueError("all training staging tensors must share one device")
         return token_count
 
+    def scan_experts(self, snapshot: torch.Tensor, counts: torch.Tensor, ends: torch.Tensor, padding: int) -> None:
+        """Run the replay scan on the active stream without allocating device scratch."""
+        import cuda.bindings.driver as cuda
+
+        stream = torch.cuda.current_stream(snapshot.device)
+        key = ("expert_scan", snapshot.device.index, snapshot.numel(), padding)
+        args = tuple(_to_cute(t, assumed_align=4, dynamic_layout=False) for t in (snapshot, counts, ends)) + (cuda.CUstream(stream.cuda_stream),)
+        with self._lock:
+            compiled = self._compiled.get(key)
+            if compiled is None:
+                if torch.cuda.is_current_stream_capturing():
+                    raise RuntimeError("warm up the expert scan before CUDA graph capture")
+                import cutlass.cute as cute
+
+                from ._training_stage_kernel import PaddedExpertScan
+
+                compiled = cute.compile(PaddedExpertScan(snapshot.numel(), padding), *args)
+                self._compiled[key] = compiled
+        compiled(*args)
+
     def stage(
         self,
         source: torch.Tensor,

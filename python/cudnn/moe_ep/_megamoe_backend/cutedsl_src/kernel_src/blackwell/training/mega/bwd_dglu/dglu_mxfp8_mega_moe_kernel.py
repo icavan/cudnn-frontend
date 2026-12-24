@@ -77,6 +77,8 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
             "max_recv_size_per_rank": int,
             "data_token_capacity": OptionalRequirement(int),
             "gate_up_clamp": Optional[float],
+            "bf16_swiglu_io": OptionalRequirement(bool),
+            "rank_bf16": OptionalRequirement(bool),
         }
 
     @classmethod
@@ -122,6 +124,7 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
             "enable_dgrad_optimizations": OptionalRequirement(bool),
             "input_dedup_mode": OptionalRequirement(str),
             "dfc1_m_group": OptionalRequirement(int),
+            "ring_slots": OptionalRequirement(int),
             "gate_up_interleaved": OptionalRequirement(bool),
         }
 
@@ -150,6 +153,9 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
             f"scaledcvt{int(self.use_scaled_cvt)}_"
             f"redtopk{int(self.reduce_topk_in_kernel)}_preactarg1_"
             f"weight{self.weight_storage_mode}"
+            + (f"_ring{self.ring_slots}" if self.ring_slots else "")
+            + ("_bf16swiglu" if self.bf16_swiglu_io else "")
+            + ("_rankbf16" if self.rank_bf16 else "")
             + ("" if self.gate_up_interleaved else "_gusplit")
             + ("_cleary2tail1" if self.clear_grad_y2_stale_tail else "")
             + (f"_y2ctas{self.num_ctas_grad_y2_col_quant}" if self.num_ctas_grad_y2_col_quant != 2368 else "")
@@ -353,6 +359,9 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
         token_in_async_flags: bool = DGRAD_UNSPECIFIED,
         gate_up_interleaved: bool = True,
         weight_dtype: Optional[Type[cutlass.Numeric]] = None,
+        bf16_swiglu_io: bool = False,
+        ring_slots: int = 0,
+        rank_bf16: bool = False,
     ) -> "Sm100MegaMoEMxfp8DgluKernel":
         """Build the ``(ProblemDesc, ImplDesc)`` pair from the legacy flat signature."""
         if static_expert_shape is None:
@@ -388,6 +397,8 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
                     else {}
                 ),
                 "gate_up_clamp": gate_up_clamp,
+                "bf16_swiglu_io": bf16_swiglu_io,
+                "rank_bf16": rank_bf16,
             }
         )
         impl_desc = ImplDesc(
@@ -417,6 +428,7 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
                 "dfc2_col_output": dfc2_col_output,
                 "schedule_mode": schedule_mode,
                 "dfc2_subtile_publish": dfc2_subtile_publish,
+                "ring_slots": ring_slots,
                 "dfc2_c_pipe_stages": dfc2_c_pipe_stages,
                 "dfc2_d_pipe_stages": dfc2_d_pipe_stages,
                 "phase_interleave_prologue_tiles": phase_interleave_prologue_tiles,
@@ -577,6 +589,7 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
             fc2_in_kernel_topk_reduce=fc2_in_kernel_topk_reduce,
             act_func=act_func,
             gate_up_clamp=gate_up_clamp,
+            bf16_swiglu_io=bool(problem_desc.get("bf16_swiglu_io")),
             weight_storage_mode=weight_storage_mode,
             gate_up_interleaved=impl_desc.get("gate_up_interleaved") is not False,
             weight_dtype=weight_dtype,
@@ -653,6 +666,7 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
         self.intermediate_downproj = static_expert_shape[1]
         self.intermediate_gateup = self.intermediate_downproj * 2
         self.num_total_experts = world_size * self.num_experts_per_rank
+        self.rank_bf16 = bool(problem_desc.get("rank_bf16"))
         self.reduce_topk_in_kernel = fc2_in_kernel_topk_reduce
         self.token_back_schedule_mode = load_balance_mode if load_balance_mode == "atomic_counter" else "static"
 
@@ -711,6 +725,12 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
         if self.dfc1_m_group != 1 and self.schedule_mode != "phase_interleave":
             raise ValueError("M16 traversal requires the opt-in phase-interleave schedule")
         self.pool_token_capacity = self.token_comm.worst_case_token_count
+        self.ring_slots = impl_desc.get("ring_slots") or 0
+        if self.ring_slots and (
+            not self.is_w4a8 or self.schedule_mode != "phase_interleave" or self.dfc1_m_group != 1
+            or self.phase_interleave_defer_consumers_until_full or self.dfc2_subtile_publish
+        ):
+            raise ValueError("DGrad ring requires bounded W4A8 phase interleave with M1 and completion counts")
 
         # --- SMEM sub-buffer for the token_comm transport. ---
         tc_smem_ws = SmemWorkspace()
@@ -735,7 +755,11 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
             )
 
         # --- Post-kernel top-k reduction (skipped under in-kernel reduce). ---
-        self._topk_reduce = None if fc2_in_kernel_topk_reduce else TopkReduce(hidden, num_topk, combine_format)
+        self._topk_reduce = None if fc2_in_kernel_topk_reduce else TopkReduce(
+            hidden, num_topk, combine_format,
+            num_experts=self.num_total_experts if self.rank_bf16 else None,
+            experts_per_rank=self.num_experts_per_rank if self.rank_bf16 else None,
+        )
 
         # --- Device workspace (next model): dGLU pools + token_comm regions. ---
         self._mega_device_workspace = self._build_megamoe_device_workspace()
@@ -844,11 +868,14 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
         counter_slot_count = self.token_comm.max_fc1_ready_slot_count
 
         dw = DeviceWorkspace()
+        # Only the internal rowwise gradient wraps. All metadata and column
+        # operands live through the two grouped weight-gradient consumers.
+        ring_rows = self.ring_slots * self.mma_tiler[0]
         # grad_y1 (dfc2 output), consumed as the dfc1 (fc2) GEMM-B.
         dw.register(
             self.fc1_output_region,
             self.ab_dtype,
-            (data_token_capacity, inter_gateup),
+            (ring_rows or data_token_capacity, inter_gateup),
             buffer_space="local",
             mem_order=(1, 0),
             byte_alignment=128,
@@ -856,7 +883,7 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
         dw.register(
             self.fc1_output_sf_region,
             sf_dtype,
-            (sf_token_capacity, sf_block_cols_back),
+            (ring_rows or sf_token_capacity, sf_block_cols_back),
             buffer_space="local",
             mem_order=(1, 0),
             byte_alignment=128,
@@ -1209,7 +1236,8 @@ class Sm100MegaMoEMxfp8DgluKernel(Sm100Mxfp8DgluDfc21Kernel, KernelClass):
 
         # Post-kernel top-k reduction: dequant + K-sum into the final output.
         if cutlass.const_expr(not self.reduce_topk_in_kernel):
-            self._topk_reduce(pre_reduced, pre_reduced_sf, output_activation, None, stream)
+            indices = topk_idx if cutlass.const_expr(self.rank_bf16) else None
+            self._topk_reduce(pre_reduced, pre_reduced_sf, output_activation, None, stream, topk_indices=indices)
 
         # Export the routed dfc2 input in token-axis MXFP8 form. The source
         # grad_out pool and its row-wise SF remain resident after reset_tail.

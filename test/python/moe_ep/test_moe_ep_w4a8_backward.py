@@ -771,3 +771,71 @@ def test_w4a8_moe_ep_forward_phase_interleave_parity_and_graph(combine_format):
         torch.testing.assert_close(dx_graph, bwd_out.grad_activation[:t_run], rtol=0, atol=0)
         # dprob reduces across intermediate N-tiles via FP32 atomicAdd, so replay order can differ by ~1 ULP.
         torch.testing.assert_close(dp_graph, bwd_out.dprob[:t_run], rtol=1e-4, atol=1e-3)
+
+
+@pytest.mark.L0
+def test_w4a8_pack_dynamic_tiles_and_graph(monkeypatch):
+    from determinism_utils import assert_bitwise, assert_replays
+    from cudnn.moe_ep._megamoe_backend.mxfp8 import _training_weights as packing
+
+    device = _require_blackwell()
+    monkeypatch.setattr(packing, "_PACK_KERNELS", {})
+    torch.manual_seed(2026)
+
+    def source(e, rows, cols):
+        return BlockScaledTensor(
+            torch.randint(256, (e, rows // 2, cols), device=device, dtype=torch.uint8),
+            torch.randint(255, (e, rows // 32, cols), device=device, dtype=torch.uint8).view(torch.float8_e8m0fnu),
+            MoeFormat.MXFP4,
+            (e, rows, cols),
+            axis=1,
+        )
+
+    # The last shape also exercises the half-tile fallback for H/2 and I/2.
+    for e, h, i in ((1, 256, 256), (3, 768, 512), (2, 384, 384)):
+        fwd = MoeEpForwardWeights(source(e, h, 2 * i), source(e, i, h))
+        bwd = MoeEpBackwardWeights(source(e, h, i), source(e, 2 * i, h))
+        dst_f, dst_b = _make_w4a8_weight_staging(e, h, i, device)
+
+        def pack():
+            pack_forward_weights(fwd, out=dst_f)
+            pack_backward_weights(bwd, out=dst_b)
+
+        outputs = {key: t.view(torch.uint8) for obj in (dst_f, dst_b) for key, t in vars(obj).items()}
+        pack()
+        assert len(packing._PACK_KERNELS) == 3
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph):
+            pack()
+        for matrix in (fwd.fc1, fwd.fc2, bwd.w2_transpose, bwd.w1_transpose):
+            matrix.data.bitwise_xor_(0xA5)
+            matrix.scale.view(torch.uint8).bitwise_xor_(0x5A)
+
+        # Use the original strided PyTorch copies as an independent oracle.
+        with monkeypatch.context() as ref:
+            ref.setattr(packing, "_pack_w4a8", lambda *args: False)
+            pack()
+            expected = {k: v.clone() for k, v in outputs.items()}
+
+        def replay():
+            for tensor in outputs.values():
+                tensor.fill_(0xFF)
+            graph.replay()
+            return outputs
+
+        assert_bitwise(assert_replays(replay), expected)
+        assert len(packing._PACK_KERNELS) == 3
+
+
+@pytest.mark.L0
+def test_w4a8_pack_unaligned_source_fallback():
+    from cudnn.moe_ep._megamoe_backend.mxfp8 import _training_weights as packing
+
+    device = _require_blackwell()
+    src = torch.randint(256, (128 * 256 + 1,), device=device, dtype=torch.uint8)[1:].view(1, 128, 256)
+    dst = torch.empty((1, 256, 128), device=device, dtype=torch.uint8)
+    sf = torch.zeros(1, 8, 256, device=device, dtype=torch.uint8).view(torch.float8_e8m0fnu)
+    w = BlockScaledTensor(src, sf, MoeFormat.MXFP4, (1, 256, 256), axis=1)
+    assert not packing._pack_w4a8(dst, torch.empty_like(sf), w, "forward")
+    packing._copy_gate_up_interleaved_w4a8_forward(dst, src, 128)
+    assert torch.equal(dst, src.view(1, 128, 2, 4, 32).permute(0, 3, 2, 4, 1).reshape_as(dst))

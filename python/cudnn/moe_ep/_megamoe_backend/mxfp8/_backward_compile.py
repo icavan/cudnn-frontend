@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import torch
@@ -195,6 +195,34 @@ def prepare_backward_kernel(
     else:
         selector_kwargs = _dgrad_selector_kwargs(config)
 
+    # Ring reuse requires a bounded producer lead and M1 consumption.
+    # Normalize requested floors to the actual layout before building the JIT key.
+    requested = config.dgrad_ring_slots
+    slots = 0
+    if requested != 0 and kernel_architecture.uses_blackwell_dgrad and config.dgrad_optimization == "rolling":
+        from ..cutedsl_src.kernel_src.schedulers.fc12_scheduler import minimum_phase_interleave_hint, minimum_phase_interleave_ring_token_blocks
+
+        tile_m, tile_n, _ = config.mma_tiler_mnk
+        schedule = dict(
+            blocks_fc1=(config.intermediate + tile_n - 1) // tile_n,
+            blocks_fc2=(config.hidden + tile_n - 1) // tile_n,
+            launch_cluster_cnt_merge_as_preferred=config.launch_cluster_count,
+        )
+        minimum = minimum_phase_interleave_ring_token_blocks(**schedule, hint=minimum_phase_interleave_hint(**schedule))
+        candidate = max(32, minimum + 8) if requested is None else max(minimum, requested)
+        if candidate * tile_m < config.physical_recv_pool_size:
+            slots = candidate
+            selector_kwargs.update(
+                ring_slots=slots,
+                dfc2_subtile_publish=False,
+                phase_interleave_prologue_tiles=None,
+                phase_interleave_defer_consumers_until_full=False,
+                phase_interleave_fuse_ready_probe_and_producer_claim=False,
+            )
+    elif requested:
+        raise ValueError("explicit dgrad_ring_slots requires Blackwell rolling DGrad")
+    config = replace(config, dgrad_ring_slots=slots)
+
     try:
         kernel = kernel_architecture.backward_kernel_class().from_kwargs(
             mma_tiler_mnk=config.mma_tiler_mnk,
@@ -230,7 +258,11 @@ def prepare_backward_kernel(
             dfc2_col_output=config.dfc2_col_output,
             enable_grad_y2_col_quant=config.enable_grad_y2_col_quant,
             weight_storage_mode=config.weight_storage_mode,
-            **({"weight_dtype": weight_operand_dtype(config.operand_format)} if kernel_architecture.supports_w4a8 else {}),
+            **(
+                {"weight_dtype": weight_operand_dtype(config.operand_format), "bf16_swiglu_io": config.bf16_swiglu_io, "rank_bf16": config.rank_bf16}
+                if kernel_architecture.supports_w4a8
+                else {}
+            ),
             **selector_kwargs,
         )
     except ValueError as error:
@@ -261,29 +293,11 @@ def prepare_backward_kernel(
         raise RuntimeError("MegaMoE dGLU fc1_preact shape mismatch: " f"{fc1_preact_shape} != {expected_preact_shape}")
     aux_shapes = {name: tuple(int(extent) for extent in shape) for name, shape in kernel.get_aux_output_shapes().items()}
     dprob_bytes = math.prod(aux_shapes["dprob"]) * torch.float32.itemsize
-    aux_data_bytes = (
-        max(
-            math.prod(aux_shapes["fc1_recompute"]),
-            math.prod(aux_shapes["fc1_col_output"]),
-            math.prod(aux_shapes["grad_y2"]),
-        )
-        * config.operand_format._mxfp8_dtype.itemsize
-    )
-    aux_scale_bytes = (
-        max(
-            math.prod(aux_shapes["fc1_recompute_sf"]),
-            math.prod(aux_shapes["fc1_col_output_sf"]),
-            math.prod(aux_shapes["grad_y2_sf"]),
-        )
-        * torch.float8_e8m0fnu.itemsize
-    )
     requirements = WorkspaceRequirements.for_mxfp8(
         resolved_config,
         kernel_local_workspace_bytes=local_bytes,
         kernel_shared_workspace_bytes=shared_bytes,
         backward_dprob_bytes=dprob_bytes,
-        backward_aux_data_bytes=aux_data_bytes,
-        backward_aux_scale_bytes=aux_scale_bytes,
     )
     pre_reduced_offset, pre_reduced_bytes_per_token = None, 0
     pre_reduced_sf_offset, pre_reduced_sf_bytes_per_token = None, 0

@@ -82,6 +82,7 @@ class Mxfp8WgradVariant:
     n_major: bool
     storage: str
     accumulate: bool
+    concurrent: bool = False
 
 
 @dataclass(frozen=True)
@@ -264,46 +265,43 @@ def _build_blackwell_wgrad_api(
     prepared: PreparedMxfp8Wgrad,
     gemm: Mxfp8WgradGemm,
     variant: Mxfp8WgradVariant,
+    *,
+    mat_a: torch.Tensor,
+    mat_b: torch.Tensor,
+    scale_a: torch.Tensor,
+    scale_b: torch.Tensor,
+    output: torch.Tensor,
 ):
-    from ....gemm.cutedsl.grouped.wgrad.api import GroupedGemmWgradSm100
+    from ....gemm.cutedsl.grouped.wgrad._blockscaled_api import GroupedGemmWgradBlockScaledAPI
 
-    device = prepared.device
-    pool_rows = prepared.pool_rows
     experts = prepared.experts
     m = gemm.m
     n = gemm.n
-    m_sf = (m + 127) // 128 * 128
-    n_sf = (n + 127) // 128 * 128
-    k_sf = pool_rows // _SF_VEC_SIZE
-
-    a_stride = (pool_rows, 1) if gemm.a_k_major else (1, m)
-    b_stride = (1, pool_rows) if gemm.b_k_major else (n, 1)
-    sample_a = torch.empty_strided((m, pool_rows), a_stride, dtype=torch.float8_e4m3fn, device=device)
-    sample_b = torch.empty_strided((pool_rows, n), b_stride, dtype=torch.float8_e4m3fn, device=device)
-    sample_sfa = torch.empty((m_sf, k_sf), dtype=torch.float8_e8m0fnu, device=device)
-    sample_sfb = torch.empty((n_sf, k_sf), dtype=torch.float8_e8m0fnu, device=device)
-    sample_offsets = torch.zeros((experts,), dtype=torch.int32, device=device)
-
+    # FP8 samples supply only layout descriptors. Reuse the validated operands
+    # instead of duplicating the entire receive pool and dense gradients on a miss.
+    # Offset validation reads values on the host, so keep the sample synthetic.
     common = dict(
-        sample_a=sample_a,
-        sample_b=sample_b,
-        sample_sfa=sample_sfa,
-        sample_sfb=sample_sfb,
-        sample_offsets=sample_offsets,
+        sample_a=mat_a,
+        sample_b=mat_b,
+        sample_sfa=scale_a,
+        sample_sfb=scale_b,
+        sample_offsets=torch.zeros((experts,), dtype=torch.int32, device="cpu"),
         sf_vec_size=_SF_VEC_SIZE,
         mma_tiler_mn=gemm.mma_tiler_mnk[:2],
         cluster_shape_mn=gemm.cluster_shape_mn,
         accumulate_on_output=variant.accumulate,
+        # The full CLC grid can starve a concurrent replay. Split the
+        # resident cluster budget between the two chains until the drain.
+        atomic_counter_claim=variant.concurrent,
+        persistent_grid_divisor=2 if variant.concurrent else 1,
         input_order=gemm.input_order,
     )
     if variant.storage == "dense":
-        out_stride = (m * n, n, 1) if variant.n_major else (m * n, 1, m)
-        sample_wgrad = torch.empty_strided((experts, m, n), out_stride, dtype=variant.output_dtype, device=device)
-        api = GroupedGemmWgradSm100(**common, sample_wgrad=sample_wgrad)
+        api = GroupedGemmWgradBlockScaledAPI(**common, sample_wgrad=output)
     else:
         expert_stride = (n, 1) if variant.n_major else (1, m)
-        sample_expert = torch.empty_strided((m, n), expert_stride, dtype=variant.output_dtype, device=device)
-        api = GroupedGemmWgradSm100(
+        sample_expert = torch.empty_strided((m, n), expert_stride, dtype=variant.output_dtype, device=prepared.device)
+        api = GroupedGemmWgradBlockScaledAPI(
             **common,
             sample_wgrad_expert=sample_expert,
             num_experts=experts,
@@ -354,7 +352,14 @@ def prepare_wgrad(
         for mode in ("dense", "discrete"):
             workspace_bytes = max(
                 workspace_bytes,
-                int(get_grouped_gemm_wgrad_workspace_size_sm100(experts, output_mode=mode, input_order="tensor2d")),
+                int(
+                    get_grouped_gemm_wgrad_workspace_size_sm100(
+                        experts,
+                        output_mode=mode,
+                        input_order="tensor2d",
+                        atomic_counter_claim=resolved_config.public_config.data_path.operand_format._is_w4a8 and mode == "discrete",
+                    )
+                ),
             )
     else:
         default_variant = Mxfp8WgradVariant(
@@ -389,6 +394,12 @@ def compile_wgrad_or_get(
     prepared: PreparedMxfp8Wgrad,
     gemm: Mxfp8WgradGemm,
     variant: Mxfp8WgradVariant,
+    *,
+    mat_a: torch.Tensor,
+    mat_b: torch.Tensor,
+    scale_a: torch.Tensor,
+    scale_b: torch.Tensor,
+    output: torch.Tensor,
 ) -> CompiledMxfp8Wgrad:
     """Return the cached callable; compiling during capture is an error."""
 
@@ -410,14 +421,17 @@ def compile_wgrad_or_get(
             from ....gemm.cutedsl.grouped.wgrad.api import get_grouped_gemm_wgrad_workspace_size_sm100
 
             require_megamoe_cutedsl()
-            api = _build_blackwell_wgrad_api(prepared, gemm, variant)
+            api = _build_blackwell_wgrad_api(prepared, gemm, variant, mat_a=mat_a, mat_b=mat_b, scale_a=scale_a, scale_b=scale_b, output=output)
             ws_bytes = int(
                 get_grouped_gemm_wgrad_workspace_size_sm100(
                     prepared.experts,
                     output_mode=variant.storage,
                     input_order=gemm.input_order,
+                    atomic_counter_claim=variant.concurrent,
                 )
             )
+            if ws_bytes > prepared.local_workspace_bytes:
+                raise RuntimeError(f"Blackwell WGrad requires {ws_bytes} bytes, prepared {prepared.local_workspace_bytes}")
             compiled = CompiledMxfp8Wgrad(key=key, callable=api, backend="blackwell", workspace_bytes=ws_bytes)
         else:
             require_rubin_wgrad_cutedsl()

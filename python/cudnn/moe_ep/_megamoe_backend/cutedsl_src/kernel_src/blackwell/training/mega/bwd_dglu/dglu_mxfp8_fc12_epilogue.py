@@ -23,6 +23,7 @@ from ......helpers.flag_batch import GpuReleaseFlagBatchTracker
 from ......helpers.ptx_helpers import (
     red_add_relaxed_sys_f32 as _red_add_relaxed_sys_f32,
     red_add_relaxed_sys_v2_bf16x2 as _red_add_relaxed_sys_v2_bf16x2,
+    red_add_release_gpu_s32,
     stg_e8m0_from_f32,
     stg_e8m0x8_from_f32,
 )
@@ -98,6 +99,7 @@ class DgluMxfp8Epilogue:
         act_func: str = "swiglu",
         gate_up_clamp: Optional[float] = None,
         gate_up_interleaved: bool = True,
+        bf16_swiglu_io: bool = False,
     ) -> None:
         self._gate_up_interleaved = gate_up_interleaved
         # The memory/communication options share Rubin's epilogue ABI; the
@@ -113,6 +115,7 @@ class DgluMxfp8Epilogue:
         if tuple(cluster_shape_mn) != (2, 1):
             raise NotImplementedError("Blackwell dGLU requires cluster_shape_mn=(2, 1).")
         self._act_func = act_func
+        self._bf16_swiglu_io = bf16_swiglu_io
         self._gate_up_clamp = (
             cutlass.Float32(gate_up_clamp) if gate_up_clamp is not None else None
         )
@@ -441,7 +444,10 @@ class DgluMxfp8Epilogue:
 
         # Output col-strips per N-tile.
         n_col_strips_per_tile = (self._cta_tile_n * 2) // EpilogueTileN
-        base_token_tile = work_tile_info.tile_m_idx  # 128-row tile index
+        base_token_tile = work_tile_info.tile_m_idx  # unwrapped WGrad columns
+        row_tile = base_token_tile
+        if cutlass.const_expr(sched_ext.ring_slots > 0):
+            row_tile = base_token_tile % cutlass.Int32(self._atom_thr_size)
 
         _epilog_sync = pipeline.NamedBarrier(
             barrier_id=self._epilog_sync_bar_id,
@@ -540,12 +546,12 @@ class DgluMxfp8Epilogue:
             g_gate = cute.local_tile(
                 real_fc1_output,
                 (self._cta_tile_m, EpilogueTileN, 1),
-                (base_token_tile, gate_col_idx, cutlass.Int32(0)),
+                (row_tile, gate_col_idx, cutlass.Int32(0)),
             )[(None, None, 0)]
             g_up = cute.local_tile(
                 real_fc1_output,
                 (self._cta_tile_m, EpilogueTileN, 1),
-                (base_token_tile, up_col_idx, cutlass.Int32(0)),
+                (row_tile, up_col_idx, cutlass.Int32(0)),
             )[(None, None, 0)]
             g_col_gate = None
             g_col_up = None
@@ -601,7 +607,7 @@ class DgluMxfp8Epilogue:
 
         valid_inter = real_fc1_output.shape[1]
         self._stg_sf_dfc2(
-            rmem_sf, real_fc1_output_sf, work_tile_info, tidx, valid_inter
+            rmem_sf, real_fc1_output_sf, work_tile_info, tidx, valid_inter, row_tile
         )
 
         # MegaMoE maps the receiver-pool row back to the source rank's combine slot.
@@ -752,6 +758,9 @@ class DgluMxfp8Epilogue:
                 r_gate[j] = self.acc_dtype(0.0)
                 r_up[j] = self.acc_dtype(0.0)
 
+        # Round the FC2 input gradient before the activation derivative.
+        if cutlass.const_expr(self._bf16_swiglu_io):
+            r_acc.store(r_acc.load().to(cutlass.BFloat16).to(self.acc_dtype))
         # dswiglu backward: acc(grad_h) x (gate, up) -> (d_gate, d_up) ----
         d_gate = cute.make_rmem_tensor(r_layout.shape, self.acc_dtype)
         d_up = cute.make_rmem_tensor(r_layout.shape, self.acc_dtype)
@@ -760,6 +769,10 @@ class DgluMxfp8Epilogue:
                 d_gate, d_up, r_acc, r_gate, r_up, beta, prob, self._gate_up_clamp
             )
 
+        # Both row and column quantization consume the same rounded gradient.
+        if cutlass.const_expr(self._bf16_swiglu_io):
+            d_gate.store(d_gate.load().to(cutlass.BFloat16).to(self.acc_dtype))
+            d_up.store(d_up.load().to(cutlass.BFloat16).to(self.acc_dtype))
         # dSwiGLU backward has consumed r_acc. Reuse that fragment for the
         # independent forward recompute now so r_gate/r_up die before the two
         # dgrad quantization paths instead of remaining live across them.
@@ -772,6 +785,9 @@ class DgluMxfp8Epilogue:
                     prob,
                     self._gate_up_clamp,
                 )
+            # WGrad must see the same activation boundary as forward.
+            if cutlass.const_expr(self._bf16_swiglu_io):
+                r_acc.store(r_acc.load().to(cutlass.BFloat16).to(self.acc_dtype))
             qc = quant_sfd_col(
                 r_acc, c_recompute, norm_const,
                 self._sf_vec_size, self.sf_dtype, self.fc1_output_dtype,
@@ -877,11 +893,12 @@ class DgluMxfp8Epilogue:
         work_tile_info,
         tidx,
         valid_inter,
+        row_tile,
     ) -> None:
         """Store the dfc2 grad_y1 E8M0 row SFs, 4 blocks per 128-col region."""
         if tidx < work_tile_info.valid_tokens_in_cta_tile:
             token_idx = (
-                work_tile_info.tile_m_idx * cutlass.Int32(self._cta_tile_m) + tidx
+                row_tile * cutlass.Int32(self._cta_tile_m) + tidx
             )
             n_regions = (self._cta_tile_n * 2) // Fc1EpilogueOutputTileN
             region_col = (
@@ -1584,6 +1601,8 @@ class DgluMxfp8Epilogue:
             tmem_acc_stage_tesnor = tmem_acc_tensor[(None, None, None, acc_stage_index)]
 
             if work_tile_info.phase == cutlass.Int32(BlockPhase.Linear1):
+                if cutlass.const_expr(sched_ext.ring_slots > 0):
+                    sched_ext.acquire_slot(work_tile_info)
                 c_consumer_state = self._run_dfc2_task_tile(
                     work_tile_info=work_tile_info,
                     tmem_acc_tensor=tmem_acc_stage_tesnor,
@@ -1673,6 +1692,16 @@ class DgluMxfp8Epilogue:
                             scope="gpu",
                         )
 
+            # In ring mode the first publications make the row tile ready.
+            # Every dFC1 CTA retires after consuming its accumulator, hence
+            # after the last TMA read. Publish before asking for another task.
+            if cutlass.const_expr(sched_ext.ring_slots > 0):
+                if tidx == cutlass.Int32(0):
+                    red_add_release_gpu_s32(
+                        gmem_fc1_done_counter.iterator + cur_fc1_counter_slot,
+                        cutlass.Int32(1),
+                    )
+
             # The rolling scheduler may hold the next consumer descriptor until
             # this task's ready bits are visible.  Publish completion before
             # blocking on that descriptor; phase-dependent flag batching below
@@ -1680,7 +1709,7 @@ class DgluMxfp8Epilogue:
             work_tile_info = sched_consumer.consume_work()
 
             if cur_was_linear1:
-                if cutlass.const_expr(self._dfc2_subtile_publish):
+                if cutlass.const_expr(self._dfc2_subtile_publish or sched_ext.ring_slots > 0):
                     # Suppress the legacy completion ADD but still advance the
                     # batched flag tracker's phase/flush state.
                     flag_tracker = flag_tracker.accumulate(

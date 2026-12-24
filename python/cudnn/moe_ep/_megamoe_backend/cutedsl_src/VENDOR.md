@@ -24,7 +24,7 @@ documented in the parent backend `README.md`.
 - **Raw exported source files**: 71 (plus 22 generated package markers).
 - **Expected vendored Python files**: 93 after the local overlay.
 - **Expected vendored Python tree SHA256**:
-  `b20973bb47cfcfccf302f6cd61edf862e628f69a5764641ba4201e4389f07f27`.
+  `8e886b1d2bf4421301d99c4ac0e5fca25a1c0f9bfccdffe42758badf7ddf2649`.
   This uses the same relative-path-and-content algorithm as
   `_megamoe_backend.mxfp8._fingerprint.source_tree_sha256`.
 
@@ -115,6 +115,13 @@ The synchronized Python sources use BSD-3-Clause SPDX identifiers.
   layout-copy kernel, so this stays local. Removal: when MoeEP's WGrad
   operands move to the upstream layout, or upstream offers a row-major
   option.
+- Blackwell W4A8 forward and backward pass expert ownership to
+  `helpers/topk_reduce.py` for optional BF16 rank partials. Remove this
+  overlay when upstream supports rank-local rounding before summation.
+- Blackwell W4A8 forward and backward accept an optional BF16 rounding
+  boundary around SwiGLU. Both row and column quantization consume
+  the rounded results. Remove this overlay when upstream exposes the
+  same semantics in both kernels.
 - The Blackwell forward MegaMoE kernel does not pass
   `previous_expert_token_sizes` to the column requantizer. The clearing path
   supports only K-major output, and MoeEP leaves the row-major capacity tail
@@ -141,6 +148,12 @@ The synchronized Python sources use BSD-3-Clause SPDX identifiers.
   Remove the overlay when both upstream launchers enforce the same layout
   or account for the source strides.
   [PR #3277 review](https://github.com/NVIDIA/cudnn-frontend/pull/3277#discussion_r4833904973)
+- Blackwell `training/mega/bwd_dglu/dglu_mxfp8_*` reuses the FC12
+  scheduler's ring for the W4A8 rowwise dGLU output and scale planes.
+  With M1 phase interleaving, each logical block publishes producer
+  completion and then retires every dFC1 reader on the same counter.
+  WGrad column indices and dispatch metadata stay logical. Retain this
+  overlay until upstream supplies bounded DGrad with reader retirement.
 - `communication/nvlink_domain/token_comm.py` rejects ring configurations
   that hold FC2 output and gate all combine warps on a positive dispatch
   completion count. Dispatch can need a token-back retirement before any

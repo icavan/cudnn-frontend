@@ -43,6 +43,42 @@ class _TorchMemoryProvider:
         return int(tensor.data_ptr())
 
 
+class TorchSymmetricMemoryProvider:
+    """Direct peer mappings with PyTorch's CUDA symmetric allocator.
+
+    Only the slab is symmetric. MegaMoE still owns all communication,
+    device barriers and addressing. Never change the process-wide backend.
+    """
+
+    def __init__(self, runtime: RuntimeHandle, preflight):
+        self.runtime = runtime
+        self.preflight = preflight
+        self.handle = None
+
+    def allocate(self, nbytes: int, device: torch.device) -> torch.Tensor:
+        with self.preflight("torch symmetric allocation"):
+            from torch.distributed import _symmetric_memory as symm
+
+            if symm.get_backend(device) not in (None, "CUDA"):
+                raise RuntimeUnavailableError("torch symmetric memory requires the CUDA backend")
+            root = symm.empty((nbytes,), dtype=torch.uint8, device=device)
+        with self.preflight("torch symmetric rendezvous"):
+            self.handle = symm.rendezvous(root, self.runtime.group)
+            if self.handle.rank != self.runtime.rank or self.handle.world_size != self.runtime.world_size:
+                raise RuntimeUnavailableError("torch symmetric mapping does not match the EP group")
+        return root
+
+    def free(self, tensor: torch.Tensor) -> None:
+        self.handle = None
+
+    def peer_address(self, tensor: torch.Tensor, peer: int) -> int:
+        # The rendezvous object retains each mapping for the entire slab lifetime.
+        peer_buffer = self.handle.get_buffer(peer, tensor.shape, tensor.dtype)
+        if not peer_buffer.data_ptr():
+            raise RuntimeUnavailableError(f"missing direct mapping to EP peer {peer}")
+        return int(peer_buffer.data_ptr())
+
+
 class _NvshmemMemoryProvider:
     """Lazy adapter over NVSHMEM symmetric tensor allocation."""
 

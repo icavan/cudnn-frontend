@@ -16,10 +16,12 @@ from ..cutedsl_src.helpers.ptx_helpers import cvt_f32_to_fp8_to_f32
 
 
 class Mxfp8TrainingStageKernel:
-    """Quantize one token row per CTA and repack its routing metadata."""
+    """Quantize groups of 32 adjacent values and repack each token's routing metadata."""
 
     _threads_per_cta = 128
     _sf_vec = 32
+    _lanes = 8
+    _blocks_per_cta = _threads_per_cta // _lanes
 
     def __init__(self, hidden: int, top_k: int) -> None:
         self.hidden = int(hidden)
@@ -50,7 +52,7 @@ class Mxfp8TrainingStageKernel:
             output_topk_idx,
             output_topk_weights,
         ).launch(
-            grid=[source.shape[0], 1, 1],
+            grid=[source.shape[0], cute.ceil_div(self.hidden // self._sf_vec, self._blocks_per_cta), 1],
             block=[self._threads_per_cta, 1, 1],
             stream=stream,
             min_blocks_per_mp=1,
@@ -67,60 +69,70 @@ class Mxfp8TrainingStageKernel:
         output_topk_idx: cute.Tensor,
         output_topk_weights: cute.Tensor,
     ) -> None:
-        token = cute.arch.block_idx()[0]
+        token, tile, _ = cute.arch.block_idx()
         tid = cute.arch.thread_idx()[0]
-        hidden: cutlass.Constexpr[int] = self.hidden
-        sf_vec: cutlass.Constexpr[int] = self._sf_vec
-        threads: cutlass.Constexpr[int] = self._threads_per_cta
-        block_count: cutlass.Constexpr[int] = hidden // sf_vec
-        rounds: cutlass.Constexpr[int] = (block_count + threads - 1) // threads
-
+        lanes: cutlass.Constexpr[int] = self._lanes
+        elements: cutlass.Constexpr[int] = self._sf_vec // lanes
+        block = tile * self._blocks_per_cta + tid // lanes
+        lane = tid % lanes
+        col = block * self._sf_vec + lane
         rcp_limit = cutlass.const_expr(Fp8E5M2RcpLimit if output.element_type is cutlass.Float8E5M2 else Fp8E4M3RcpLimit)
-        for block_round in cutlass.range_constexpr(rounds):
-            block = tid + Int32(block_round * threads)
-            if block < Int32(block_count):
-                values = cute.make_rmem_tensor((sf_vec,), Float32)
-                absmax = Float32(0.0)
-                for element in cutlass.range_constexpr(sf_vec):
-                    value = Float32(
-                        source[
-                            token,
-                            block * Int32(sf_vec) + Int32(element),
-                        ]
-                    )
-                    values[element] = value
-                    absmax = cute.arch.fmax(
-                        absmax,
-                        cute.arch.fmax(value, -value),
-                    )
+        # Each subgroup reads one scale block, with adjacent lanes accessing
+        # adjacent elements. All lanes participate even on the last partial CTA.
+        valid = block < self.hidden // self._sf_vec
+        values = cute.make_rmem_tensor((elements,), Float32)
+        absmax = Float32(0.0)
+        if valid:
+            for j in cutlass.range_constexpr(elements):
+                value = Float32(source[token, col + j * lanes])
+                values[j] = value
+                absmax = cute.arch.fmax(absmax, cute.arch.fmax(value, -value))
+        absmax = cute.arch.warp_reduction_max(absmax, threads_in_group=lanes)
+        if valid:
+            scale_f32 = Float32(cvt_f32_to_fp8_to_f32(absmax * Float32(rcp_limit), cutlass.Float8E8M0FNU))
+            reciprocal = cute.arch.fmin(cute.arch.rcp_approx(scale_f32), Float32(Fp32Max))
+            reciprocal = reciprocal * cute.arch.fmin(scale_f32 * Float32(1.0e30), Float32(1.0))
+            for j in cutlass.range_constexpr(elements):
+                output[token, col + j * lanes] = (values[j] * reciprocal).to(output.element_type)
+            if lane == 0:
+                output_sf[token, block] = scale_f32.to(cutlass.Float8E8M0FNU)
 
-                scale_f32 = Float32(
-                    cvt_f32_to_fp8_to_f32(
-                        absmax * Float32(rcp_limit),
-                        cutlass.Float8E8M0FNU,
-                    )
-                )
-                scale = scale_f32.to(cutlass.Float8E8M0FNU)
-                reciprocal = cute.arch.fmin(
-                    cute.arch.rcp_approx(scale_f32),
-                    Float32(Fp32Max),
-                )
-                reciprocal = reciprocal * cute.arch.fmin(
-                    scale_f32 * Float32(1.0e30),
-                    Float32(1.0),
-                )
-                for element in cutlass.range_constexpr(sf_vec):
-                    output[
-                        token,
-                        block * Int32(sf_vec) + Int32(element),
-                    ] = (
-                        values[element] * reciprocal
-                    ).to(output.element_type)
-                output_sf[token, block] = scale
-
-        if tid < Int32(self.top_k):
+        if (tile == 0) & (tid < Int32(self.top_k)):
             output_topk_idx[token, tid] = Int32(topk_idx[token, tid])
             output_topk_weights[token, tid] = Float32(topk_weights[token, tid])
 
 
-__all__ = ["Mxfp8TrainingStageKernel"]
+class PaddedExpertScan:
+    """Publish counts and inclusive, padded row ends without CUB temporaries."""
+
+    def __init__(self, experts: int, padding: int) -> None:
+        self.experts = experts
+        self.padding = padding
+
+    @cute.jit
+    def __call__(self, snapshot: cute.Tensor, counts: cute.Tensor, ends: cute.Tensor, stream: cuda.CUstream):
+        self._scan(snapshot, counts, ends).launch(grid=(1, 1, 1), block=(32, 1, 1), stream=stream)
+
+    @cute.kernel
+    def _scan(self, snapshot: cute.Tensor, counts: cute.Tensor, ends: cute.Tensor):
+        lane = cute.arch.thread_idx()[0]
+        carry = Int32(0)
+        for base in cutlass.range(0, self.experts, 32):
+            expert = base + lane
+            count = Int32(0)
+            if expert < self.experts:
+                count = snapshot[expert]
+                counts[expert] = count
+            total = ((count + self.padding - 1) // self.padding) * self.padding
+            for shift in cutlass.range_constexpr(5):
+                step = 1 << shift
+                other = Int32(cute.arch.shuffle_sync_up(total, Int32(step), mask_and_clamp=0))
+                if lane >= step:
+                    total = total + other
+            total = total + carry
+            if expert < self.experts:
+                ends[expert] = total
+            carry = Int32(cute.arch.shuffle_sync(total, offset=31, mask=0xFFFFFFFF, mask_and_clamp=31))
+
+
+__all__ = ["Mxfp8TrainingStageKernel", "PaddedExpertScan"]

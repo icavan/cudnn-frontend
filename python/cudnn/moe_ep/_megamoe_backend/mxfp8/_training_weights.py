@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 
 import torch
@@ -257,6 +258,79 @@ def _validate_pack_sources(first_name: str, first: BlockScaledTensor, second_nam
         raise ValueError(f"{first_name} and {second_name} must have the same {kind} operand format")
 
 
+_PACK_KERNELS = {}
+_PACK_LOCK = threading.Lock()
+
+
+def _pack_w4a8(target: torch.Tensor, target_sf: torch.Tensor, weight: BlockScaledTensor, mode: str) -> bool:
+    """Pack payload and blocked scales, or return False for the torch path.
+
+    Callers validate compact storage, shape, disjointness and destination
+    alignment. A full tile covers 128 packed rows and eight rows of scales.
+    """
+    source = weight.data
+    experts, rows, cols = source.shape
+    if (
+        not source.is_cuda
+        or not source.numel()
+        or rows % 128
+        or cols % 128
+        or source.data_ptr() % 4
+        or weight.logical_shape != (experts, rows * 2, cols)
+        or weight.scale.shape != (experts, rows // 16, cols)
+        or weight.scale.device != source.device
+        or target.shape != (experts, cols, rows)
+        or target_sf.numel() != weight.scale.numel()
+        or source.is_neg()
+        or target.is_neg()
+        or weight.scale.is_neg()
+        or target_sf.is_neg()
+        or experts > 65535
+        or rows // 128 > 65535
+        or cols >= 2**31
+    ):
+        return False
+    key = (source.device.index, mode)
+    with torch.cuda.device(source.device):
+        with _PACK_LOCK:
+            kernel = _PACK_KERNELS.get(key)
+            if kernel is None:
+                # Standalone packing can be the first call inside capture, or
+                # run in an environment without the optional MegaMoE compiler.
+                if torch.cuda.is_current_stream_capturing():
+                    return False
+                from ._cutedsl import _cutlass_installed, require_megamoe_cutedsl
+
+                if not _cutlass_installed():
+                    return False
+                try:
+                    require_megamoe_cutedsl()
+                except RuntimeError:
+                    return False
+            import cuda.bindings.driver as cuda
+            import cutlass
+            import cutlass.cute as cute
+            from cutlass.cute.runtime import make_ptr
+
+            args = (
+                make_ptr(cutlass.Int32, source.data_ptr(), cute.AddressSpace.gmem, assumed_align=4),
+                make_ptr(cutlass.Int32, target.data_ptr(), cute.AddressSpace.gmem, assumed_align=4),
+                make_ptr(cutlass.Uint8, weight.scale.data_ptr(), cute.AddressSpace.gmem, assumed_align=1),
+                make_ptr(cutlass.Int32, target_sf.data_ptr(), cute.AddressSpace.gmem, assumed_align=4),
+                cutlass.Int32(experts),
+                cutlass.Int32(rows),
+                cutlass.Int32(cols),
+                cuda.CUstream(torch.cuda.current_stream().cuda_stream),
+            )
+            if kernel is None:
+                from ._w4a8_pack_kernel import W4A8PackKernel
+
+                kernel = cute.compile(W4A8PackKernel(mode), *args)
+                _PACK_KERNELS[key] = kernel
+        kernel(*args)
+    return True
+
+
 def _copy_gate_up_interleaved_w4a8_forward(
     target: torch.Tensor,
     source: torch.Tensor,
@@ -376,26 +450,15 @@ def materialize_forward(
             "out.fc2_scale": out.fc2_scale,
         }
     )
-    if is_mxfp4:
-        _copy_gate_up_interleaved_w4a8_forward(out.fc1_payload, fc1.data, intermediate)
-    else:
-        _copy_gate_up_interleaved_last(out.fc1_payload, fc1.data, intermediate)
-    _copy_blocked_scales_gate_up_rows(
-        out.fc1_scale,
-        fc1.scale,
-        intermediate=intermediate,
-        reduction_blocks=hidden // 32,
-    )
-    if is_mxfp4:
-        out.fc2_payload.copy_(fc2.data.transpose(1, 2))
-    else:
-        out.fc2_payload.copy_(fc2.data)
-    _copy_blocked_scales_plain(
-        out.fc2_scale,
-        fc2.scale,
-        raw_rows=hidden,
-        raw_columns=intermediate // 32,
-    )
+    if not is_mxfp4 or not _pack_w4a8(out.fc1_payload, out.fc1_scale, fc1, "forward"):
+        if is_mxfp4:
+            _copy_gate_up_interleaved_w4a8_forward(out.fc1_payload, fc1.data, intermediate)
+        else:
+            _copy_gate_up_interleaved_last(out.fc1_payload, fc1.data, intermediate)
+        _copy_blocked_scales_gate_up_rows(out.fc1_scale, fc1.scale, intermediate=intermediate, reduction_blocks=hidden // 32)
+    if not is_mxfp4 or not _pack_w4a8(out.fc2_payload, out.fc2_scale, fc2, "plain"):
+        out.fc2_payload.copy_(fc2.data.transpose(1, 2) if is_mxfp4 else fc2.data)
+        _copy_blocked_scales_plain(out.fc2_scale, fc2.scale, raw_rows=hidden, raw_columns=intermediate // 32)
     return MoeEpNativeForwardWeights(
         fc1=MoeEpNativeWeight(
             out.fc1_payload,
@@ -498,34 +561,15 @@ def materialize_backward(
             "out.w1_transpose_scale": out.w1_transpose_scale,
         }
     )
-    if is_mxfp4:
-        out.w2_transpose_payload.copy_(w2t.data.transpose(1, 2))
-    else:
-        out.w2_transpose_payload.copy_(w2t.data)
-    _copy_blocked_scales_plain(
-        out.w2_transpose_scale,
-        w2t.scale,
-        raw_rows=intermediate,
-        raw_columns=hidden // 32,
-    )
-    if is_mxfp4:
-        _copy_gate_up_interleaved_w4a8_backward(
-            out.w1_transpose_payload,
-            w1t.data,
-            intermediate,
-        )
-    else:
-        _copy_gate_up_interleaved_reduction(
-            out.w1_transpose_payload,
-            w1t.data,
-            intermediate,
-        )
-    _copy_blocked_scales_gate_up_columns(
-        out.w1_transpose_scale,
-        w1t.scale,
-        intermediate=intermediate,
-        output=hidden,
-    )
+    if not is_mxfp4 or not _pack_w4a8(out.w2_transpose_payload, out.w2_transpose_scale, w2t, "plain"):
+        out.w2_transpose_payload.copy_(w2t.data.transpose(1, 2) if is_mxfp4 else w2t.data)
+        _copy_blocked_scales_plain(out.w2_transpose_scale, w2t.scale, raw_rows=intermediate, raw_columns=hidden // 32)
+    if not is_mxfp4 or not _pack_w4a8(out.w1_transpose_payload, out.w1_transpose_scale, w1t, "backward"):
+        if is_mxfp4:
+            _copy_gate_up_interleaved_w4a8_backward(out.w1_transpose_payload, w1t.data, intermediate)
+        else:
+            _copy_gate_up_interleaved_reduction(out.w1_transpose_payload, w1t.data, intermediate)
+        _copy_blocked_scales_gate_up_columns(out.w1_transpose_scale, w1t.scale, intermediate=intermediate, output=hidden)
     return MoeEpNativeBackwardWeights(
         w2_transpose=MoeEpNativeWeight(
             out.w2_transpose_payload,

@@ -386,7 +386,7 @@ def test_training_abi_fingerprint_covers_the_wgrad_plan():
         name: _build_training_abi_facts(config, forward, backward, requirements, source_tree_digest="source", wgrad=wgrad)
         for name, wgrad in (("none", None), ("planned", _fake_wgrad(128)))
     }
-    assert facts["none"]["schema_version"] == 7
+    assert facts["none"]["schema_version"] == 8
     assert facts["none"]["wgrad_kernel"] is None
     planned = facts["planned"]["wgrad_kernel"]
     assert planned["fc2"]["input_order"] == "tensor2d"

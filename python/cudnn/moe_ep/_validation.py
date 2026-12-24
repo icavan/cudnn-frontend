@@ -130,6 +130,9 @@ def _validate_expert_ids(
 ) -> None:
     expert_ids = topk_idx.reshape(-1)
     num_experts = config.public_config.model.num_experts
+    if config.public_config.validation_mode == "async" and expert_ids.is_cuda:
+        torch._assert_async(((expert_ids >= 0) & (expert_ids < num_experts)).all(), "topk_idx contains an invalid global expert ID")
+        return
     if expert_ids.numel() > 0 and bool(((expert_ids < 0) | (expert_ids >= num_experts)).any().item()):
         raise ValueError(
             "topk_idx must contain a valid global expert id in "
@@ -244,7 +247,7 @@ def validate_forward(
             capturing = torch.cuda.is_current_stream_capturing()
     else:
         capturing = False
-    if validate_expert_ids and not capturing:
+    if validate_expert_ids and (not capturing or config.public_config.validation_mode == "async"):
         _validate_expert_ids(config, topk_idx)
     return _ForwardCall(
         activation=activation,
@@ -675,7 +678,7 @@ def validate_training_input(
         token_count,
         topk_idx,
         topk_weights,
-        validate_expert_ids=validate_expert_ids and not capturing,
+        validate_expert_ids=validate_expert_ids and (not capturing or config.public_config.validation_mode == "async"),
     )
     if topk_idx.dtype is not torch.int32 or not topk_idx.is_contiguous():
         raise TypeError("training topk_idx must be contiguous torch.int32")

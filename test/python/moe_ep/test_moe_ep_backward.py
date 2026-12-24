@@ -703,13 +703,20 @@ def _attach_mock_training_group(op, group):
 
 
 @pytest.mark.L0
-def test_prepare_training_rejects_cross_rank_storage_mode_mismatch(monkeypatch):
+@pytest.mark.parametrize(
+    "storage, peer_inline, field",
+    [
+        (MoeEpNativeWeightStorageMode.DISCRETE, False, "training_weight_storage_mode"),
+        (MoeEpNativeWeightStorageMode.CONTIGUOUS, True, "enable_inline_wgrad"),
+    ],
+)
+def test_prepare_training_rejects_cross_rank_mode_mismatch(monkeypatch, storage, peer_inline, field):
     import cudnn.moe_ep.api as api_module
 
     op = MoeEp(
         _training_public_config(
             physical_recv_pool_rows=256,
-            training_weight_storage_mode=(MoeEpNativeWeightStorageMode.DISCRETE),
+            training_weight_storage_mode=storage,
         )
     )
     group = object()
@@ -726,12 +733,12 @@ def test_prepare_training_rejects_cross_rank_storage_mode_mismatch(monkeypatch):
     )
 
     def gather(output, value, *, group):
-        assert value == ("discrete", False)
+        assert value == (storage.value, False, False)
         assert group is op.config.parallel.ep_group
-        output[:] = [value, ("contiguous", False)]
+        output[:] = [value, ("contiguous", False, peer_inline)]
 
     monkeypatch.setattr(torch.distributed, "all_gather_object", gather)
-    with pytest.raises(RuntimeError, match="must match on every"):
+    with pytest.raises(RuntimeError, match=field):
         op.prepare_training()
     op.close()
 
@@ -756,7 +763,7 @@ def test_prepare_training_exchanges_entry_error_on_bound_device(monkeypatch, loc
         assert group is op.ep_group
         assert entered_devices == [device]
         error = _backend._TrainingPreflightError("ValueError", "training device must be CUDA, got cpu")
-        mode = ("contiguous", False)
+        mode = ("contiguous", False, False)
         assert value == (error if local_failure else mode)
         output[:] = [error, mode]
 
@@ -1383,7 +1390,7 @@ def test_training_rejects_a_working_device_outside_the_bound_group(monkeypatch):
 
     def gather(output, value, *, group):
         assert isinstance(value, _backend._TrainingPreflightError)
-        output[:] = [value, ("contiguous", False)]
+        output[:] = [value, ("contiguous", False, False)]
 
     monkeypatch.setattr(torch.cuda, "device", device_context)
     monkeypatch.setattr(torch.distributed, "all_gather_object", gather)
@@ -1410,7 +1417,7 @@ def test_training_agreement_rejects_different_effective_config(monkeypatch, mism
     else:
         peer_config = replace(op.config, training_backward_tuning=MoeEpTuningConfig(token_back_mode="standalone_warps", input_dedup_mode="rank"))
     peer = replace(resolved, public_config=peer_config)
-    exchanges = iter((("contiguous", False), api_module._training_prepare_signature(peer)))
+    exchanges = iter((("contiguous", False, False), api_module._training_prepare_signature(peer)))
 
     def gather(output, value, *, group):
         assert group is op.ep_group
@@ -2050,27 +2057,28 @@ def test_training_weight_staging_uses_singleton_expert_abi_strides():
 @pytest.mark.L0
 @pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float32])
 @pytest.mark.parametrize("payload_dtype", [torch.float8_e4m3fn, torch.float8_e5m2])
-def test_batch_invariant_activation_staging_bytes_and_route_tail(dtype, payload_dtype):
+@pytest.mark.parametrize("hidden", [128, 640])
+def test_batch_invariant_activation_staging_bytes_and_route_tail(dtype, payload_dtype, hidden):
     from unittest.mock import patch
 
     import cutlass.cute as cute
     from cudnn.moe_ep._megamoe_backend.mxfp8._training_stage import Mxfp8TrainingStager
 
     device = _mxfp8_test_device(1, architectures=((10, 0), (10, 3), (10, 7)))
-    capacity, hidden, top_k = 129, 128, 2
+    capacity, top_k = 129, 2
     # Midpoints adjacent to 1 and different binades exercise both ties-to-even directions.
     limit = torch.finfo(payload_dtype).max
     ulp = torch.finfo(payload_dtype).eps
     block = torch.tensor([limit, -limit, 1.0 + ulp / 2, -(1.0 + 1.5 * ulp)], device=device).repeat(8)
     source = torch.empty(capacity * hidden + 1, device=device, dtype=dtype)[1:].view(capacity, hidden)
-    source.copy_(torch.cat((torch.zeros_like(block), block, block * 2, block * 32)))
+    source.copy_(torch.cat((torch.zeros_like(block), block, block * 2, block * 32)).repeat(hidden // 128))
     assert source.data_ptr() % 16 == source.element_size()
     payload = torch.empty((capacity, hidden), device=device, dtype=payload_dtype)
-    scales = torch.empty((256, 16), device=device, dtype=torch.float8_e8m0fnu)
+    scales = torch.empty((256, ((hidden + 511) // 512) * 16), device=device, dtype=torch.float8_e8m0fnu)
     ids = torch.ones((capacity, top_k), device=device, dtype=torch.int32)
     scores = torch.ones((capacity, top_k), device=device)
-    expected = torch.cat((torch.zeros_like(block), block.repeat(3))).to(payload.dtype)
-    expected_sf = torch.tensor([0, 127, 128, 132], device=device, dtype=torch.uint8)
+    expected = torch.cat((torch.zeros_like(block), block.repeat(3))).repeat(hidden // 128).to(payload.dtype)
+    expected_sf = torch.tensor([0, 127, 128, 132], device=device, dtype=torch.uint8).repeat(hidden // 128)
     stager = Mxfp8TrainingStager(hidden, top_k)
     with patch.object(cute, "compile", wraps=cute.compile) as compile_kernel:
         for count in (1, 17, capacity, 17, 0):
@@ -2084,7 +2092,9 @@ def test_batch_invariant_activation_staging_bytes_and_route_tail(dtype, payload_
                 live_ids, live_scores = torch._neg_view(-live_ids), torch._neg_view(-live_scores)
             stager.stage(live, live_ids, live_scores, payload, scales, ids, scores)
             assert torch.equal(payload[:count].view(torch.uint8), expected.view(torch.uint8).expand(count, -1))
-            assert torch.equal(scales[:count, :4].view(torch.uint8), expected_sf.expand(count, -1))
+            assert torch.equal(scales[:count, : hidden // 32].view(torch.uint8), expected_sf.expand(count, -1))
+            assert scales[:, hidden // 32 :].view(torch.uint8).eq(0x42).all()
+            assert payload[count:].view(torch.uint8).eq(0x42).all()
             assert ids[:count].eq(1).all()
             assert scores[:count].eq(1).all()
             assert ids[count:].eq(-1).all()
@@ -2422,8 +2432,8 @@ def test_private_training_workspace_keeps_only_live_instance_scratch():
     assert "col_quant_data" not in forward_workspace.local
     assert "col_quant_sf" not in forward_workspace.local
     assert "kernel_local_workspace" in forward_workspace.local
-    assert "backward_aux_data" in backward_workspace.local
-    assert "backward_aux_scale" in backward_workspace.local
+    assert "backward_aux_data" not in backward_workspace.local
+    assert "backward_aux_scale" not in backward_workspace.local
     assert forward_workspace.local["topk_idx"].data_ptr() == scratch.routing_topk_idx.data_ptr()
     assert backward_workspace.local["topk_idx"].data_ptr() == scratch.routing_topk_idx.data_ptr()
     assert forward_workspace.symmetric["topk_weights"].data_ptr() == scratch.routing_topk_weights.data_ptr()
@@ -2451,8 +2461,8 @@ def test_private_training_workspace_keeps_only_live_instance_scratch():
     assert not any(name.startswith("lane.") for name in names)
     assert "routing.local.routing_topk_idx" in names
     assert "routing.symmetric.routing_topk_weights" in names
-    assert "backward.local.backward_aux_data" in names
-    assert "backward.local.backward_aux_scale" in names
+    assert "backward.local.backward_aux_data" not in names
+    assert "backward.local.backward_aux_scale" not in names
     assert "forward.symmetric.output_data" in names
     assert "backward.symmetric.output_data" in names
     assert "backward.symmetric.backward_dprob" in names
@@ -2528,7 +2538,7 @@ def test_training_abi_fingerprint_covers_workspace_and_native_layouts():
         source_tree_digest="source",
     )
 
-    assert first["schema_version"] == 7
+    assert first["schema_version"] == 8
     assert first["wgrad_kernel"] is None
     assert first["geometry"]["physical_recv_pool_rows"] == 128
     assert first["geometry"]["logical_recv_route_capacity"] == 16
@@ -3940,3 +3950,39 @@ def test_native_io_mxfp8_poisoned_capacity_cuda_graph_replay():
         assert_grouped_matches(captured[3])
     finally:
         op.close()
+
+
+@pytest.mark.L0
+def test_training_workspace_shares_only_temporary_data():
+    config = _training_config()
+    forward, backward = _training_prepared_pair(config)
+    forward.local_workspace_zero_bytes = 128
+    forward.backward_state_offset = 256
+    forward.kernel.backward_state_bytes = 128
+    backward.local_workspace_zero_bytes = 128
+    state = _Mxfp8TrainingState(config, torch.device("cpu"), forward, backward)
+    flat = WorkspaceViews(
+        token_count=0,
+        symmetric={region.name: torch.empty(region.nbytes, dtype=torch.uint8) for region in state.requirements.symmetric_regions},
+        local={region.name: torch.zeros(region.nbytes, dtype=torch.uint8) for region in state.requirements.local_regions},
+        peer_mapping=object(),
+    )
+    f = state._phase_workspace(flat, forward.workspace_requirements, phase="forward")
+    b = state._phase_workspace(flat, backward.workspace_requirements, phase="backward")
+    fw = f.local["kernel_local_workspace"]
+    bw = b.local["kernel_local_workspace"]
+    assert fw.numel() == 1024 and bw.numel() == 3072
+    assert bw.data_ptr() - fw.data_ptr() == 256
+    assert flat.local["training.local.kernel_local_workspace"].numel() == 256 + 3072
+    assert f.symmetric["kernel_shared_workspace"].data_ptr() != b.symmetric["kernel_shared_workspace"].data_ptr()
+    fw[:128].fill_(1)
+    bw[:128].fill_(2)
+    fw[384:].fill_(3)
+    assert torch.all(bw[128:768] == 3)
+    bw[128:].fill_(4)
+    assert torch.all(fw[:128] == 1)
+    assert torch.all(bw[:128] == 2)
+    assert torch.all(fw[384:] == 4)
+    forward.kernel.backward_state_bytes = 64
+    with pytest.raises(ValueError, match="invalid backward state reservation"):
+        _Mxfp8TrainingState(config, torch.device("cpu"), forward, backward)

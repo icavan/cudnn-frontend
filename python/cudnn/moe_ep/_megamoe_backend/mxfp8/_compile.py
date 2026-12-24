@@ -6,12 +6,12 @@
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import torch
 
-from ..._config import ResolvedMoeEpConfig
+from ..._config import ResolvedMoeEpConfig, _fits_rank_dedup, _required_padded_rows
 from .._plan import PreparedResources
 from .._workspace import WorkspaceRequirements
 from ._adapter import Mxfp8LaunchInputs
@@ -49,6 +49,7 @@ class PreparedMxfp8Kernel:
     pre_reduced_activation_sf_bytes_per_token: int
     local_workspace_zero_bytes: int
     shared_workspace_zero_bytes: int
+    backward_state_offset: int | None = None
 
 
 @dataclass(frozen=True)
@@ -159,6 +160,7 @@ def prepare_kernel(
     device: torch.device,
     *,
     architecture: tuple[int, int],
+    backward_state_bytes: int = 0,
 ) -> PreparedMxfp8Kernel:
     """Instantiate the kernel and derive exact allocation requirements."""
 
@@ -212,7 +214,11 @@ def prepare_kernel(
         fc2_tma_stages=config.fc2_tma_stages,
         enable_col_quant=config.enable_col_quant,
         weight_storage_mode=config.weight_storage_mode,
-        **({"weight_dtype": weight_operand_dtype(config.operand_format)} if kernel_architecture.supports_w4a8 else {}),
+        **(
+            {"weight_dtype": weight_operand_dtype(config.operand_format), "bf16_swiglu_io": config.bf16_swiglu_io, "rank_bf16": config.rank_bf16}
+            if kernel_architecture.supports_w4a8
+            else {}
+        ),
     )
     schedule_kwargs = dict(
         schedule_mode=config.schedule_mode,
@@ -220,6 +226,10 @@ def prepare_kernel(
         preferred_cluster_count=config.preferred_cluster_count,
         fallback_cluster_count=config.fallback_cluster_count,
     )
+    if config.fc1_pass != "save" and (not config.operand_format._is_w4a8 or config.schedule_mode != "phase_interleave"):
+        raise ValueError("FC1 checkpointing requires W4A8 phase_interleave")
+    if config.fc1_ring_slots and config.schedule_mode != "phase_interleave":
+        raise ValueError("fc1_ring_slots requires phase_interleave training forward")
     if kernel_architecture.supports_forward_schedule_options:
         kernel_kwargs.update(schedule_kwargs)
     elif (
@@ -234,14 +244,37 @@ def prepare_kernel(
         # pipelining (5x6), warpgroup register rebalance, and rank input dedup
         # whenever the receive pool is uncapped within the 22-bit route field.
         uncapped_recv = config.world_size * config.max_tokens_per_rank * config.top_k
-        padded_upper = uncapped_recv + config.num_experts * max(config.token_padding_block, config.sf_padding_block)
-        use_rank_dedup = not config.batch_invariant and config.flag_batch == 1 and config.max_recv_size_per_rank >= uncapped_recv and padded_upper < (1 << 22)
+        padded_rows = _required_padded_rows(uncapped_recv, experts_per_rank=config.num_experts, padding_block=config.token_padding_block)
+        sf_rows = _required_padded_rows(uncapped_recv, experts_per_rank=config.num_experts, padding_block=config.sf_padding_block)
+        use_rank_dedup = (
+            not config.batch_invariant and config.flag_batch == 1 and config.max_recv_size_per_rank >= uncapped_recv and _fits_rank_dedup(padded_rows, sf_rows)
+        )
+        # A ring needs a bounded producer lead. Extra opportunistic FC1
+        # claims during deferred admission would invalidate that bound.
+        from ..cutedsl_src.kernel_src.schedulers.fc12_scheduler import minimum_phase_interleave_hint, minimum_phase_interleave_ring_token_blocks
+
+        slots = 0
+        if config.fc1_ring_slots != 0:
+            tile_m, tile_n, _ = config.mma_tiler_mnk
+            schedule = dict(
+                blocks_fc1=(2 * config.intermediate + tile_n - 1) // tile_n,
+                blocks_fc2=(config.hidden + tile_n - 1) // tile_n,
+                launch_cluster_cnt_merge_as_preferred=config.launch_cluster_count,
+            )
+            minimum = minimum_phase_interleave_ring_token_blocks(**schedule, hint=minimum_phase_interleave_hint(**schedule))
+            candidate = max(32, minimum + 8) if config.fc1_ring_slots is None else max(minimum, config.fc1_ring_slots)
+            if candidate * tile_m < config.physical_recv_pool_size:
+                slots = candidate
+        # All requested floors resolving to one layout share the JIT key.
+        config = replace(config, fc1_ring_slots=slots)
         kernel_kwargs.update(
+            ring_slots=slots,
+            fc1_pass=config.fc1_pass,
             schedule_mode="phase_interleave",
-            phase_interleave_prologue_tiles=0,
-            phase_interleave_defer_consumers_until_full=True,
-            phase_interleave_fuse_ready_probe_and_producer_claim=True,
-            fc2_m_group=16,
+            phase_interleave_prologue_tiles=None if slots else 0,
+            phase_interleave_defer_consumers_until_full=not slots,
+            phase_interleave_fuse_ready_probe_and_producer_claim=not slots,
+            fc2_m_group=1 if slots else 16,
             use_stg_fc1=True,
             use_stg_fc1_c=config.generate_c,
             epi_reg_cnt=256,
@@ -257,6 +290,8 @@ def prepare_kernel(
     ):
         # The tuning check declines these before preparation; keep the kernel from silently dropping them.
         raise NotImplementedError(f"MoeEp MegaMoE forward schedule options {schedule_kwargs} are not supported on " f"{kernel_architecture.name}")
+    if backward_state_bytes:
+        kernel_kwargs["backward_state_bytes"] = backward_state_bytes
     kernel = kernel_class.from_kwargs(**kernel_kwargs)
     local_bytes, shared_bytes = kernel.get_workspace_sizes()
     local_zero_bytes, shared_zero_bytes = kernel.require_zero_workspace_leading_bytes
@@ -340,6 +375,7 @@ def prepare_kernel(
         pre_reduced_activation_sf_bytes_per_token=(pre_reduced_activation_sf_bytes_per_token),
         local_workspace_zero_bytes=int(local_zero_bytes),
         shared_workspace_zero_bytes=int(shared_zero_bytes),
+        backward_state_offset=int(device_workspace.offset(kernel.backward_state_region)) if backward_state_bytes else None,
     )
 
 

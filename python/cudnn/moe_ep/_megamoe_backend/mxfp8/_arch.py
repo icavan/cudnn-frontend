@@ -73,7 +73,7 @@ class MegaMoeArchitecture:
             return
         if tuning.token_back_mode != "epi_warps":
             raise NotImplementedError(f"MoeEp training_backward_tuning.token_back_mode={tuning.token_back_mode!r} is not supported on {self.name}")
-        if tuning._effective_input_dedup_mode == "rank" and tuning.dgrad_optimization != "ds3_ep4_pattern":
+        if tuning._effective_input_dedup_mode == "rank" and tuning._kernel_dgrad_optimization != "ds3_ep4_pattern":
             raise NotImplementedError(f"MoeEp training_backward_tuning.input_dedup_mode='rank' requires the DS3 preset on {self.name}")
 
 

@@ -52,6 +52,9 @@ class GluMxFp8Fc12SchedExtension:
     fc2_ready_is_mask: bool = False
     weight_storage_mode: WeightStorageMode = "contiguous"
     weight_descriptor_workspace: Optional[Pointer] = None
+    ring_slots: int = 0
+    ring_rows: int = 0
+    ring_readers: int = 0
 
     def __post_init__(self) -> None:
         if self.sf_vec_size <= 0:
@@ -112,6 +115,9 @@ class GluMxFp8Fc12SchedExtension:
             fc2_spin_threshold=fc2_spin_threshold,
             fc1_ready_counter_pointer=fc1_ready_counter_pointer,
             cluster_m=self.cluster_m,
+            ring_slots=self.ring_slots,
+            ring_rows=self.ring_rows,
+            ring_readers=self.ring_readers,
             fc2_ready_is_mask=self.fc2_ready_is_mask,
             weight_storage_mode=self.weight_storage_mode,
             weight_descriptor_workspace=weight_descriptor_workspace,
@@ -191,6 +197,16 @@ class GluMxFp8Fc12SchedExtension:
             )
 
     @cute.jit
+    def acquire_slot(self, work_tile: NonSwapAbFc12WorkTileInfo) -> None:
+        # Counters are per logical block, not per wrapped slot. FC2 contributes
+        # only after consuming its accumulator, hence after its final TMA read.
+        block = self._counter_slot(work_tile)
+        if block >= Int32(self.ring_slots):
+            previous = self.fc1_done_counter_pointer + (block - Int32(self.ring_slots))
+            threshold = self.fc2_spin_threshold + Int32(self.ring_readers)
+            spin_wait(previous, lambda value: value >= threshold)
+
+    @cute.jit
     def get_gmem_tensor(
         self,
         tensor_name: TensorRole,
@@ -201,6 +217,12 @@ class GluMxFp8Fc12SchedExtension:
         expert_idx = work_tile_info.expert_idx
         data_token_offset = work_tile_info.cumulative_data_physical_row
         sf_token_offset = work_tile_info.cumulative_sf_physical_row
+        if cutlass.const_expr(self.ring_slots > 0 and tensor_name in ("d", "sfd", "fc2_activation", "fc2_activation_sf")):
+            # Offset only by positive, whole SF atoms. A wrapped expert
+            # cannot be represented by one affine expert-relative base.
+            slot = self._counter_slot(work_tile_info) % Int32(self.ring_slots)
+            data_token_offset = slot * Int32(self.ring_rows)
+            sf_token_offset = data_token_offset
 
         shape = gmem_tensor_in_moe_view.shape
         stride = gmem_tensor_in_moe_view.stride

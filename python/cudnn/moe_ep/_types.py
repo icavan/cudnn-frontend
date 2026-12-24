@@ -8,7 +8,7 @@ from __future__ import annotations
 import operator
 from dataclasses import dataclass
 from enum import Enum
-from typing import Tuple, Union
+from typing import NamedTuple, Tuple, Union
 
 import torch
 
@@ -325,6 +325,14 @@ class MoeEpNativeBackwardWeights:
 
 
 @dataclass(frozen=True)
+class MoeEpW4A8Weights:
+    """Native forward and dgrad weights generated from the same master tensors."""
+
+    forward: MoeEpNativeForwardWeights
+    backward: MoeEpNativeBackwardWeights
+
+
+@dataclass(frozen=True)
 class MoeEpNativeDiscreteWeight:
     """Device pointer arrays for one independently allocated expert weight."""
 
@@ -390,6 +398,16 @@ class MoeEpBackwardWeightStaging:
     w1_transpose_scale: torch.Tensor
 
 
+class MoeEpTrainingSavedState(NamedTuple):
+    """Borrowed forward tensors needed by backward and its WGrad consumer."""
+
+    fc1_preact: torch.Tensor
+    fc1_a: torch.Tensor
+    fc1_sfa: torch.Tensor
+    valid_route_counts: torch.Tensor
+    expert_offsets: torch.Tensor
+
+
 @dataclass(frozen=True)
 class MoeEpTrainingForwardOutputs:
     """Forward destinations, including the instance's symmetric output buffer."""
@@ -401,10 +419,20 @@ class MoeEpTrainingForwardOutputs:
     valid_route_counts: torch.Tensor | None = None
     expert_offsets: torch.Tensor | None = None
 
+    def saved_state(self) -> MoeEpTrainingSavedState:
+        """Bundle the saved operands without retaining the borrowed symmetric output."""
+        if self.fc1_a is None or self.fc1_sfa is None or self.valid_route_counts is None or self.expert_offsets is None:
+            raise ValueError("all five forward state tensors are required")
+        return MoeEpTrainingSavedState(self.fc1_preact, self.fc1_a, self.fc1_sfa, self.valid_route_counts, self.expert_offsets)
+
 
 @dataclass(frozen=True)
 class MoeEpTrainingBackwardOutputs:
-    """Backward and WGrad destinations, including the instance's symmetric input gradient."""
+    """Backward and WGrad destinations, including the symmetric input gradient.
+
+    With enable_inline_wgrad, supply only grad_activation and dprob to
+    training_backward_with_wgrad. Deferred backward requires all fields.
+    """
 
     grad_activation: torch.Tensor | None = None
     dprob: torch.Tensor | None = None

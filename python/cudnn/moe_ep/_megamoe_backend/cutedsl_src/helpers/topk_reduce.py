@@ -316,6 +316,7 @@ class TopkReduce:
         internode: Optional[Tuple[int, int, int]] = None,
         shared_term: bool = False,
         outlive_producer: bool = False,
+        experts_per_rank: Optional[int] = None,
     ) -> None:
         """``internode = (experts_per_rank, ranks_per_node, remote_node_slots)`` enables the ordered reduce
         with one BF16 node partial per remote node (design invariant I11): a token's local top-k cells
@@ -326,6 +327,9 @@ class TopkReduce:
         self.hidden = int(hidden)
         self.num_topk = int(num_topk)
         self.num_experts = None if num_experts is None else int(num_experts)
+        self.experts_per_rank = experts_per_rank
+        if experts_per_rank is not None and (combine_format.is_quantized or not num_experts or experts_per_rank <= 0):
+            raise ValueError("Rank partials require BF16 combine and a contiguous expert partition.")
         self.combine_format = combine_format
         # ``sm_arch=None`` means "Blackwell or newer", the greenfield default.
         # SM90 has no packed f32x2 math, so the Hopper MegaMoE kernel passes its
@@ -514,6 +518,8 @@ class TopkReduce:
         if cutlass.const_expr(self.internode is None and topk_indices is not None):
             if cutlass.const_expr(self.num_experts is None):
                 raise ValueError("Masked combine requires a static expert count.")
+        if cutlass.const_expr(self.experts_per_rank is not None and (topk_indices is None or topk_score is not None)):
+            raise ValueError("Rank partials require routing indices and preweighted expert outputs.")
         threads = self._threads
         if cutlass.const_expr(self.persistent):
             if cutlass.const_expr(counters is None or num_tokens_dev is None):
@@ -1005,7 +1011,37 @@ class TopkReduce:
             load_bits = min(128, hidden_per_thread * fmt.act_dtype.width)
             store_bits = min(128, hidden_per_thread * out_dtype.width)
 
-            if cutlass.const_expr(not fmt.is_quantized):
+            if cutlass.const_expr(self.experts_per_rank is not None):
+                # Match a BF16 rank-reduced transport in registers. Each expert
+                # row is read once. The first occurrence of a rank absorbs later
+                # matches, rounds once to BF16, then joins the FP32 final sum.
+                # Cost depends on top-k, independent of the EP world size.
+                load_atom = cute.make_copy_atom(cute.nvgpu.CopyUniversalOp(), cutlass.BFloat16, num_bits_per_copy=load_bits)
+                owners = cute.make_rmem_tensor((num_topk,), Int32)
+                terms = cute.make_rmem_tensor((hidden_per_thread, num_topk), cutlass.BFloat16)
+                for k in cutlass.range_constexpr(num_topk):
+                    expert = Int32(topk_indices[token_idx, Int32(k)])
+                    owners[k] = Int32(-1)
+                    if (expert >= 0) & (expert < self.num_experts):
+                        owners[k] = expert // self.experts_per_rank
+                        cute.copy(
+                            load_atom,
+                            mark_alignment(codes[k, None], hidden_per_thread * cutlass.BFloat16.width // 8),
+                            terms[None, k],
+                        )
+                acc.fill(0.0)
+                for k in cutlass.range_constexpr(num_topk):
+                    if owners[k] >= 0:
+                        partial = cute.make_rmem_tensor((hidden_per_thread,), Float32)
+                        partial.store(terms[None, k].load().to(Float32))
+                        for j in cutlass.range_constexpr(k + 1, num_topk):
+                            if owners[j] == owners[k]:
+                                add_shared_term(partial, terms[None, j], hidden_per_thread)
+                                owners[j] = Int32(-1)
+                        rounded = cute.make_rmem_tensor((hidden_per_thread,), cutlass.BFloat16)
+                        rounded.store(partial.load().to(cutlass.BFloat16))
+                        add_shared_term(acc, rounded, hidden_per_thread)
+            elif cutlass.const_expr(not fmt.is_quantized):
                 load_atom = cute.make_copy_atom(cute.nvgpu.CopyUniversalOp(), cutlass.BFloat16, num_bits_per_copy=load_bits)
                 # Plain-sum path on sm_100+: the bf16 terms go straight into the
                 # f32 adder (add.rn.f32.bf16), no cvt. Seed with +0.0 so k == 0

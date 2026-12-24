@@ -30,10 +30,11 @@ from ._adapter import (
 )
 from ._backward_compile import (
     Mxfp8BackwardLaunchInputs,
+    PreparedMxfp8BackwardKernel,
     build_backward_runtime_kwargs,
     compile_backward_or_get,
 )
-from ._compile import compile_or_get
+from ._compile import PreparedMxfp8Kernel, compile_or_get
 from ._combine_wgrad_compile import build_combine_wgrad_args, launch_combine_wgrad
 from ._launch import build_runtime_kwargs
 from ._training_resources import (
@@ -141,11 +142,14 @@ def launch_training_forward(
     topk_weights: torch.Tensor,
     *,
     weights: MoeEpNativeForwardWeights | MoeEpNativeDiscreteForwardWeights,
-    out: MoeEpTrainingForwardOutputs,
+    out: MoeEpTrainingForwardOutputs | None,
+    prepared: PreparedMxfp8Kernel | None = None,
+    staged: bool = False,
+    prewarm: PreparedMxfp8Kernel | None = None,
 ) -> torch.Tensor:
     """Launch one stateless forward over caller-owned outputs."""
 
-    prepared = state.forward_prepared
+    prepared = state.forward_prepared if prepared is None else prepared
     config = prepared.config
     capacity = config.max_tokens_per_rank
     scratch = execution.scratch
@@ -159,33 +163,39 @@ def launch_training_forward(
         hidden=config.hidden,
     )
     _runtime_debug("training-forward.stage.begin")
-    _stage_input(
-        state,
-        activation,
-        topk_idx,
-        topk_weights,
-        activation_data,
-        activation_sf,
-        scratch.routing_topk_idx,
-        scratch.routing_topk_weights,
-    )
+    if not staged:
+        _stage_input(
+            state,
+            activation,
+            topk_idx,
+            topk_weights,
+            activation_data,
+            activation_sf,
+            scratch.routing_topk_idx,
+            scratch.routing_topk_weights,
+        )
     _runtime_debug("training-forward.stage.end")
 
-    assert out.output is not None
-    assert out.fc1_a is not None
-    assert out.fc1_sfa is not None
-    assert out.valid_route_counts is not None
-    assert out.expert_offsets is not None
-    fc1_preact = out.fc1_preact
-    col_quant_data = out.fc1_a
-    col_quant_sf = out.fc1_sfa.view(torch.uint8).reshape(-1)
-    expected_elements = int(prepared.col_quant_sf_elements)
-    if col_quant_sf.numel() != expected_elements:
-        raise ValueError("out.fc1_sfa storage does not match the forward producer ABI: " f"{col_quant_sf.numel()} != {expected_elements}")
-    valid_route_counts = out.valid_route_counts
-    expert_offsets = out.expert_offsets
-    if out.output.data_ptr() != scratch.forward_output.data_ptr():
-        raise ValueError("out.output must be the instance's symmetric output buffer from " "training_symmetric_buffers()")
+    if out is None:
+        if config.fc1_pass != "checkpoint":
+            raise ValueError("only a checkpoint forward may omit saved outputs")
+        fc1_preact = col_quant_data = col_quant_sf = None
+    else:
+        assert out.output is not None
+        assert out.fc1_a is not None
+        assert out.fc1_sfa is not None
+        assert out.valid_route_counts is not None
+        assert out.expert_offsets is not None
+        fc1_preact = out.fc1_preact
+        col_quant_data = out.fc1_a
+        col_quant_sf = out.fc1_sfa.view(torch.uint8).reshape(-1)
+        expected_elements = int(prepared.col_quant_sf_elements)
+        if col_quant_sf.numel() != expected_elements:
+            raise ValueError("out.fc1_sfa storage does not match the forward producer ABI: " f"{col_quant_sf.numel()} != {expected_elements}")
+        valid_route_counts = out.valid_route_counts
+        expert_offsets = out.expert_offsets
+        if out.output.data_ptr() != scratch.forward_output.data_ptr():
+            raise ValueError("out.output must be the instance's symmetric output buffer from " "training_symmetric_buffers()")
 
     scratch.forward_overflow.zero_()
     _runtime_debug("training-forward.reset.end")
@@ -206,7 +216,7 @@ def launch_training_forward(
         topk_scores=scratch.routing_topk_weights,
         weights=kernel_weights,
         fc1_c=fc1_preact,
-        output_data=out.output,
+        output_data=scratch.forward_output,
         col_quant_data=col_quant_data,
         col_quant_sf=col_quant_sf,
         overflow_flag=scratch.forward_overflow,
@@ -220,6 +230,8 @@ def launch_training_forward(
         inputs,
         execution.forward,
     )
+    if prewarm is not None:
+        compile_or_get(prewarm, inputs, execution.forward)
     _runtime_debug("training-forward.compile.end")
     _runtime_debug("training-forward.launch.begin")
     compiled.callable(
@@ -231,16 +243,21 @@ def launch_training_forward(
     )
     _runtime_debug("training-forward.launch.end")
     _runtime_debug("training-forward.offsets.begin")
-    _write_expert_offsets(
-        execution,
-        config.token_padding_block,
-        valid_route_counts,
-        expert_offsets,
-    )
+    if config.fc1_pass == "recompute":
+        # An implicit scan allocation on the conditional child stream can
+        # outlive its allocator block. Use a scratch-free warp scan instead.
+        state.stager.scan_experts(execution.forward_expert_size_snapshot, valid_route_counts, expert_offsets, config.token_padding_block)
+    elif out is not None:
+        _write_expert_offsets(
+            execution,
+            config.token_padding_block,
+            valid_route_counts,
+            expert_offsets,
+        )
     _runtime_debug("training-forward.offsets.end")
     state.apply_overflow(phase="forward")
 
-    output = out.output[:token_count]
+    output = scratch.forward_output[:token_count]
     _runtime_debug("training-forward.end")
     return output
 
@@ -260,6 +277,9 @@ def launch_training_backward(
     expert_offsets: torch.Tensor | None,
     out: MoeEpTrainingBackwardOutputs,
     wgrad_out: MoeEpTrainingWgradOutputs | None = None,
+    staged: bool = False,
+    prepared: PreparedMxfp8BackwardKernel | None = None,
+    prewarm: PreparedMxfp8BackwardKernel | None = None,
 ) -> (
     tuple[
         torch.Tensor,
@@ -270,7 +290,7 @@ def launch_training_backward(
 ):
     """Launch one stateless backward using explicit caller-owned saved state."""
 
-    prepared = state.backward_prepared
+    prepared = state.backward_prepared if prepared is None else prepared
     config = prepared.config
     capacity = config.max_tokens_per_rank
     scratch = execution.scratch
@@ -288,16 +308,17 @@ def launch_training_backward(
         hidden=config.hidden,
     )
     _runtime_debug("training-backward.stage.begin")
-    _stage_input(
-        state,
-        grad_output,
-        topk_idx,
-        topk_weights,
-        activation_data,
-        activation_sf,
-        scratch.routing_topk_idx,
-        scratch.routing_topk_weights,
-    )
+    if not staged:
+        _stage_input(
+            state,
+            grad_output,
+            topk_idx,
+            topk_weights,
+            activation_data,
+            activation_sf,
+            scratch.routing_topk_idx,
+            scratch.routing_topk_weights,
+        )
     _runtime_debug("training-backward.stage.end")
 
     assert fc1_a is not None
@@ -361,6 +382,8 @@ def launch_training_backward(
         inputs,
         execution.backward,
     )
+    if prewarm is not None:
+        compile_backward_or_get(prewarm, inputs, execution.backward)
     _runtime_debug("training-backward.compile.end")
     if wgrad_out is not None:
         assert state.combine_prepared is not None and state.combine_buffers is not None
@@ -414,6 +437,8 @@ def launch_training_wgrad(
     out: MoeEpTrainingWgradOutputs | MoeEpTrainingDiscreteWgradOutputs,
     dense_layouts: dict[str, tuple[torch.dtype, MoeEpWgradLayout]] | None,
     accumulate: bool,
+    compile_only: bool = False,
+    concurrent: bool = False,
 ) -> MoeEpTrainingWgradOutputs | MoeEpTrainingDiscreteWgradOutputs:
     """Launch dW1 then dW2 on the current stream, reading every operand in place."""
 
@@ -445,16 +470,22 @@ def launch_training_wgrad(
             n_major=layout is MoeEpWgradLayout.GEMM_ROW_MAJOR,
             storage="discrete" if discrete else "dense",
             accumulate=accumulate,
+            concurrent=concurrent,
         )
         _runtime_debug(f"training-wgrad.{name}.compile.begin")
-        compiled = compile_wgrad_or_get(prepared, gemm, variant)
+        mat_a = a.transpose(0, 1)
+        scale_a = scale_view(sfa, gemm.m, prepared.pool_rows)
+        scale_b = scale_view(sfb, gemm.n, prepared.pool_rows)
+        compiled = compile_wgrad_or_get(prepared, gemm, variant, mat_a=mat_a, mat_b=b, scale_a=scale_a, scale_b=scale_b, output=output)
+        if compile_only:
+            continue
         _runtime_debug(f"training-wgrad.{name}.launch.begin")
         launch_wgrad(
             compiled,
-            mat_a=a.transpose(0, 1),
+            mat_a=mat_a,
             mat_b=b,
-            scale_a=scale_view(sfa, gemm.m, prepared.pool_rows),
-            scale_b=scale_view(sfb, gemm.n, prepared.pool_rows),
+            scale_a=scale_a,
+            scale_b=scale_b,
             output=output,
             expert_offsets=operands.expert_offsets,
             workspace=workspace,

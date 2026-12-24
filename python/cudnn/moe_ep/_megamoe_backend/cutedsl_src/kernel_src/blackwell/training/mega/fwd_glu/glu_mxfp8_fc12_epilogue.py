@@ -140,11 +140,17 @@ class GluMxfp8Epilogue:
         use_stg_fc1_c: bool = False,
         gate_up_interleaved: bool = True,
         fc1_immediate_publish: bool = False,
+        ring_enabled: bool = False,
+        fc1_only: bool = False,
+        bf16_swiglu_io: bool = False,
     ) -> None:
         # False: the fc1 tile holds gate in its first N/2 columns and up in its last N/2.
         self._gate_up_interleaved = gate_up_interleaved
         self._fc1_immediate_publish = fc1_immediate_publish
+        self._ring_enabled = ring_enabled
+        self._fc1_only = fc1_only
         self._act_func = act_func
+        self._bf16_swiglu_io = bf16_swiglu_io
         self.fc1_output_dtype = fc1_output_dtype
         self.fc1_output_layout = fc1_output_layout
         self.acc_dtype = acc_dtype
@@ -743,7 +749,7 @@ class GluMxfp8Epilogue:
 
             tmem_gate, tmem_up = self._subtile_forward_tmem_tensor(tmem_gate, tmem_up, tmem_forward_cols)
 
-        if cutlass.const_expr(self.fc1_output_dtype.width == 8):
+        if cutlass.const_expr(self.fc1_output_dtype.width == 8 and not self._fc1_only):
             self._stg_sf_fc1(rmem_sf, real_fc1_output_sf, work_tile_info, tidx)
 
         # TMA store: 4 stores (one per warp group) after all subtiles
@@ -844,6 +850,16 @@ class GluMxfp8Epilogue:
                     c_pipeline=c_pipeline,
                 )
 
+        if cutlass.const_expr(self._fc1_only):
+            # The preactivation is complete. Replay has no SwiGLU or FC2 reader.
+            if warp_idx == 0:
+                iket.range_pop()
+            return
+
+        # Match the BF16 preactivations saved for backward, without a GMEM round trip.
+        if cutlass.const_expr(self._bf16_swiglu_io):
+            r_gate.store(r_gate.load().to(cutlass.BFloat16).to(self.acc_dtype))
+            r_up.store(r_up.load().to(cutlass.BFloat16).to(self.acc_dtype))
         if cutlass.const_expr(self.glu_clamp is not None):
             for i in cutlass.range_constexpr(cute.size(r_up)):
                 r_gate[i] = cute.arch.fmin(r_gate[i], self.glu_clamp)
@@ -863,6 +879,9 @@ class GluMxfp8Epilogue:
         if cutlass.const_expr(self._act_func == "swiglu"):
             self._swiglu_act(swiglu, r_up, r_gate, topk)
 
+        # Apply the requested rounding before selecting MXFP8 block scales.
+        if cutlass.const_expr(self._bf16_swiglu_io):
+            swiglu.store(swiglu.load().to(cutlass.BFloat16).to(self.acc_dtype))
         c = cute.make_rmem_tensor(r_layout.shape, self.fc1_output_dtype)
         if cutlass.const_expr(self.fc1_output_dtype.width == 8):
             # Quantized hand-off: fp8 data + E8M0 block scale.
@@ -885,8 +904,11 @@ class GluMxfp8Epilogue:
             # Direct STG.256 to GMEM — no SMEM staging or TMA store needed.
             token_in_tile = cutlass.Int32(warp_idx * EpilogueTileN) + thread_in_warp
             if token_in_tile < work_tile_info.valid_tokens_in_cta_tile:
+                tile_m = work_tile_info.tile_m_idx
+                if cutlass.const_expr(self._ring_enabled):
+                    tile_m = tile_m % cutlass.Int32(self._atom_thr_size)
                 abs_token = (
-                    work_tile_info.tile_m_idx * cutlass.Int32(self._cta_tile_m)
+                    tile_m * cutlass.Int32(self._cta_tile_m)
                     + cutlass.Int32(warp_idx * EpilogueTileN) + thread_in_warp
                 )
                 # absolute column start (element index in the intermediate axis)
@@ -1580,10 +1602,10 @@ class GluMxfp8Epilogue:
         """Compute gmem SF tile coords and store fc1 scale factors to gmem."""
         bx, _, _ = cute.arch.block_idx()
         sf_idx = work_tile_info.tile_n_idx
-        token_idx = (
-            work_tile_info.tile_m_idx * self._cta_tile_m
-            + tidx
-        )
+        tile_m = work_tile_info.tile_m_idx
+        if cutlass.const_expr(self._ring_enabled):
+            tile_m = tile_m % cutlass.Int32(self._atom_thr_size)
+        token_idx = tile_m * self._cta_tile_m + tidx
         if tidx < work_tile_info.valid_tokens_in_cta_tile:
             sf_base = cute.local_tile(
                 real_fc1_output_sf,
@@ -1684,6 +1706,8 @@ class GluMxfp8Epilogue:
                     _smem_c_buf = smem_fc1_output_buffer
                     _tma_atom_c  = tma_atom_fc1_output
                     _gmem_c      = gmem_fc1_output
+                if cutlass.const_expr(sched_ext.ring_slots > 0 and not self._fc1_only):
+                    sched_ext.acquire_slot(work_tile_info)
                 self._run_fc1_task_tile(
                     work_tile_info=work_tile_info,
                     tmem_acc_tensor=tmem_acc_stage_tesnor,
@@ -1750,7 +1774,9 @@ class GluMxfp8Epilogue:
 
                 task_tile_boundary_bar.arrive_and_wait()
 
-                if cur_was_linear1:
+                # The same monotonic counter publishes FC1 readiness and then
+                # retires each FC2 reader before a future FC1 reuses the slot.
+                if cur_was_linear1 or cutlass.const_expr(sched_ext.ring_slots > 0):
                     if tidx == cutlass.Int32(0):
                         red_add_release_gpu_s32(
                             gmem_fc1_done_counter.iterator + cur_fc1_counter_slot,
