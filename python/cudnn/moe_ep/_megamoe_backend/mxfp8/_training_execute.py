@@ -121,20 +121,6 @@ def _stage_input(
     routing_topk_weights[:token_count].copy_(topk_weights)
 
 
-def _write_expert_offsets(
-    execution: Mxfp8TrainingExecutionViews,
-    padding: int,
-    counts: torch.Tensor,
-    offsets: torch.Tensor,
-) -> None:
-    snapshot = execution.forward_expert_size_snapshot
-    counts.copy_(snapshot)
-    torch.add(counts, padding - 1, out=offsets)
-    torch.div(offsets, padding, rounding_mode="floor", out=offsets)
-    offsets.mul_(padding)
-    torch.cumsum(offsets, dim=0, out=offsets)
-
-
 def launch_training_forward(
     state: _Mxfp8TrainingState,
     execution: Mxfp8TrainingExecutionViews,

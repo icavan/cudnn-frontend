@@ -166,9 +166,6 @@ class W4A8QuantizeKernel:
 
         for cb in cutlass.range_constexpr(4):
             col_start = bx * 128 + cb * 32 + c_grp * 8
-            if cutlass.const_expr(self.is_bf16):
-                for k in cutlass.range_constexpr(4):
-                    col_bf16_max[k] = Uint32(0)
             for i in cutlass.range_constexpr(4):
                 row_elem_off = base + Int64(src_row_base + i) * cols + col_start
                 if cutlass.const_expr(self.is_bf16):
@@ -273,7 +270,8 @@ class W4A8QuantizeKernel:
                 r_in_strip = r_grp * 4 + i
                 s_sf[r_in_strip * 4 + warp] = Uint32(sf_words[i])
 
-        # Flush warp-local w rows immediately without waiting for CTA barrier.
+        # Synchronize intra-warp s_w writes before cross-lane coalesced flush.
+        cute.arch.sync_warp()
         w_base_u32 = base // 8
         w_row_stride_u32 = Int64(cols // 8)
         wt_row_stride_u32 = Int64(rows // 8)
