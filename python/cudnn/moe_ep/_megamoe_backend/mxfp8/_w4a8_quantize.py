@@ -63,10 +63,10 @@ def _bind(x, forward, backward, interleave):
 
     args = (
         ptr(cutlass.BFloat16 if x.dtype == torch.bfloat16 else cutlass.Float32, x),
-        ptr(cutlass.Uint16, forward.payload),
-        ptr(cutlass.Uint8, forward.scale),
-        ptr(cutlass.Uint16, backward.payload),
-        ptr(cutlass.Uint8, backward.scale),
+        ptr(cutlass.Uint32, forward.payload),
+        ptr(cutlass.Uint32, forward.scale),
+        ptr(cutlass.Uint32, backward.payload),
+        ptr(cutlass.Uint32, backward.scale),
         *(cutlass.Int32(n) for n in x.shape),
         cuda.CUstream(torch.cuda.current_stream().cuda_stream),
     )
@@ -75,7 +75,7 @@ def _bind(x, forward, backward, interleave):
         if kernel is None:
             from ._w4a8_quantize_kernel import W4A8QuantizeKernel
 
-            kernel = cute.compile(W4A8QuantizeKernel(interleave), *args)
+            kernel = cute.compile(W4A8QuantizeKernel(interleave, is_bf16=(x.dtype == torch.bfloat16)), *args)
             _KERNELS[key] = kernel
     return kernel, args
 
