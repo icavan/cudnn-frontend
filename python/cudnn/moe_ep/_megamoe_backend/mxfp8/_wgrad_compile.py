@@ -128,6 +128,7 @@ class CompiledMxfp8Wgrad:
     callable: Any
     backend: str = "rubin"
     workspace_bytes: int = 0
+    transpose_ab: bool = False
 
 
 _COMPILE_LOCK = threading.RLock()
@@ -261,6 +262,24 @@ def wgrad_unavailable_reason(architecture: tuple[int, int] | MegaMoeArchitecture
     return rubin_wgrad_cutedsl_error()
 
 
+def _should_transpose_blackwell_wgrad(
+    gemm: Mxfp8WgradGemm,
+    variant: Mxfp8WgradVariant,
+) -> bool:
+    """Swap D = A @ B to D^T = B^T @ A^T so M-contiguous BF16 dense outputs
+    become N-contiguous (stride[-1] == 1) and unlock the Blackwell global-descriptor
+    dense/A-reuse WGrad kernels."""
+    return (
+        variant.storage == "dense"
+        and not variant.n_major
+        and not variant.accumulate
+        and variant.output_dtype is torch.bfloat16
+        and gemm.mma_tiler_mnk[:2] == (256, 256)
+        and gemm.cluster_shape_mn == (2, 1)
+        and gemm.input_order == "tensor2d"
+    )
+
+
 def _build_blackwell_wgrad_api(
     prepared: PreparedMxfp8Wgrad,
     gemm: Mxfp8WgradGemm,
@@ -271,12 +290,18 @@ def _build_blackwell_wgrad_api(
     scale_a: torch.Tensor,
     scale_b: torch.Tensor,
     output: torch.Tensor,
+    transpose_ab: bool = False,
 ):
     from ....gemm.cutedsl.grouped.wgrad._blockscaled_api import GroupedGemmWgradBlockScaledAPI
 
     experts = prepared.experts
     m = gemm.m
     n = gemm.n
+    if transpose_ab:
+        mat_a, mat_b = mat_b.transpose(0, 1), mat_a.transpose(0, 1)
+        scale_a, scale_b = scale_b, scale_a
+        output = output.mT
+        m, n = n, m
     # FP8 samples supply only layout descriptors. Reuse the validated operands
     # instead of duplicating the entire receive pool and dense gradients on a miss.
     # Offset validation reads values on the host, so keep the sample synthetic.
@@ -421,7 +446,18 @@ def compile_wgrad_or_get(
             from ....gemm.cutedsl.grouped.wgrad.api import get_grouped_gemm_wgrad_workspace_size_sm100
 
             require_megamoe_cutedsl()
-            api = _build_blackwell_wgrad_api(prepared, gemm, variant, mat_a=mat_a, mat_b=mat_b, scale_a=scale_a, scale_b=scale_b, output=output)
+            transpose_ab = _should_transpose_blackwell_wgrad(gemm, variant)
+            api = _build_blackwell_wgrad_api(
+                prepared,
+                gemm,
+                variant,
+                mat_a=mat_a,
+                mat_b=mat_b,
+                scale_a=scale_a,
+                scale_b=scale_b,
+                output=output,
+                transpose_ab=transpose_ab,
+            )
             ws_bytes = int(
                 get_grouped_gemm_wgrad_workspace_size_sm100(
                     prepared.experts,
@@ -432,7 +468,7 @@ def compile_wgrad_or_get(
             )
             if ws_bytes > prepared.local_workspace_bytes:
                 raise RuntimeError(f"Blackwell WGrad requires {ws_bytes} bytes, prepared {prepared.local_workspace_bytes}")
-            compiled = CompiledMxfp8Wgrad(key=key, callable=api, backend="blackwell", workspace_bytes=ws_bytes)
+            compiled = CompiledMxfp8Wgrad(key=key, callable=api, backend="blackwell", workspace_bytes=ws_bytes, transpose_ab=transpose_ab)
         else:
             require_rubin_wgrad_cutedsl()
             kernel = _build_kernel(
@@ -496,6 +532,10 @@ def launch_wgrad(
     cu_stream = cuda.CUstream(stream.cuda_stream)
     if compiled.backend == "blackwell":
         ws_view = workspace.narrow(0, 0, compiled.workspace_bytes) if compiled.workspace_bytes > 0 else workspace
+        if compiled.transpose_ab:
+            mat_a, mat_b = mat_b.transpose(0, 1), mat_a.transpose(0, 1)
+            scale_a, scale_b = scale_b, scale_a
+            output = output.mT
         if discrete_pointers is not None:
             compiled.callable.execute(
                 mat_a,
