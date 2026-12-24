@@ -249,9 +249,11 @@ def prepare_kernel(
         use_rank_dedup = (
             not config.batch_invariant and config.flag_batch == 1 and config.max_recv_size_per_rank >= uncapped_recv and _fits_rank_dedup(padded_rows, sf_rows)
         )
-        # A ring needs a bounded producer lead. Extra opportunistic FC1
-        # claims during deferred admission would invalidate that bound.
-        from ..cutedsl_src.kernel_src.schedulers.fc12_scheduler import minimum_phase_interleave_hint, minimum_phase_interleave_ring_token_blocks
+        # A ring needs a bounded producer lead. Ring-bounded deferred admission
+        # gates FC1 claims against the live FC2 claim counter (falling back to
+        # FC2 when at the lead limit), preserving M16 + deferred admission
+        # without stalling the pipeline.
+        from ..cutedsl_src.kernel_src.schedulers.fc12_scheduler import minimum_phase_interleave_ring_token_blocks
 
         slots = 0
         if config.fc1_ring_slots != 0:
@@ -261,8 +263,8 @@ def prepare_kernel(
                 blocks_fc2=(config.hidden + tile_n - 1) // tile_n,
                 launch_cluster_cnt_merge_as_preferred=config.launch_cluster_count,
             )
-            minimum = minimum_phase_interleave_ring_token_blocks(**schedule, hint=minimum_phase_interleave_hint(**schedule))
-            candidate = max(32, minimum + 8) if config.fc1_ring_slots is None else max(minimum, config.fc1_ring_slots)
+            minimum = minimum_phase_interleave_ring_token_blocks(**schedule, hint=0, fc2_m_group=16)
+            candidate = max(64, minimum + 24) if config.fc1_ring_slots is None else max(minimum, config.fc1_ring_slots)
             if candidate * tile_m < config.physical_recv_pool_size:
                 slots = candidate
         # All requested floors resolving to one layout share the JIT key.
@@ -271,10 +273,10 @@ def prepare_kernel(
             ring_slots=slots,
             fc1_pass=config.fc1_pass,
             schedule_mode="phase_interleave",
-            phase_interleave_prologue_tiles=None if slots else 0,
-            phase_interleave_defer_consumers_until_full=not slots,
-            phase_interleave_fuse_ready_probe_and_producer_claim=not slots,
-            fc2_m_group=1 if slots else 16,
+            phase_interleave_prologue_tiles=0,
+            phase_interleave_defer_consumers_until_full=True,
+            phase_interleave_fuse_ready_probe_and_producer_claim=True,
+            fc2_m_group=16,
             use_stg_fc1=True,
             use_stg_fc1_c=config.generate_c,
             epi_reg_cnt=256,

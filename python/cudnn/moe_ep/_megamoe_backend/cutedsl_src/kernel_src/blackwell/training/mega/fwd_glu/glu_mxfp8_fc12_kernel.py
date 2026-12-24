@@ -295,11 +295,13 @@ class Sm100Mxfp8GluFc12Kernel:
         self.fc1_only = fc1_only
         self.ring_slots = ring_slots
         if ring_slots and (
-            schedule_mode != "phase_interleave" or phase_interleave_defer_consumers_until_full
-            or fc2_m_group != 1 or not use_2cta_instrs or tuple(cluster_shape_mnk[:2]) != (2, 1)
+            schedule_mode != "phase_interleave"
+            or (phase_interleave_defer_consumers_until_full and not phase_interleave_fuse_ready_probe_and_producer_claim)
+            or (fc2_m_group != 1 and not phase_interleave_defer_consumers_until_full)
+            or not use_2cta_instrs or tuple(cluster_shape_mnk[:2]) != (2, 1)
             or mma_tiler_mnk[0] % 128 or not use_stg_fc1
         ):
-            raise ValueError("FC1 ring requires ordered phase interleave, direct stores and one two-CTA cluster per token tile")
+            raise ValueError("FC1 ring requires ordered or ring-bounded phase interleave, direct stores and one two-CTA cluster per token tile")
         self.fc2_m_group = fc2_m_group
         self.epi_reg_cnt = epi_reg_cnt
         self.task_reg_cnt = task_reg_cnt
@@ -501,16 +503,20 @@ class Sm100Mxfp8GluFc12Kernel:
                     "phase_interleave_prologue_tiles is too small for the launch: "
                     f"got {prologue}, minimum is {minimum_prologue}."
                 )
-            if self.ring_slots and self.ring_slots < minimum_phase_interleave_ring_token_blocks(
-                blocks_fc1=blocks_fc1, blocks_fc2=blocks_fc2,
-                launch_cluster_cnt_merge_as_preferred=launch_cluster_count, hint=prologue,
-            ):
-                raise ValueError("FC1 ring cannot accommodate the scheduler producer lead")
+            if self.ring_slots:
+                min_ring = minimum_phase_interleave_ring_token_blocks(
+                    blocks_fc1=blocks_fc1, blocks_fc2=blocks_fc2,
+                    launch_cluster_cnt_merge_as_preferred=launch_cluster_count, hint=prologue,
+                    fc2_m_group=self.fc2_m_group,
+                )
+                if self.ring_slots < min_ring:
+                    raise ValueError("FC1 ring cannot accommodate the scheduler producer lead")
             self.resolved_phase_interleave_prologue_tiles = prologue
             impl_desc_dict.update(
                 hint=prologue,
                 defer_consumer_until_full_ready=self.phase_interleave_defer_consumers_until_full,
                 fuse_ready_probe_and_linear1_claim=self.phase_interleave_fuse_ready_probe_and_producer_claim,
+                ring_slots=self.ring_slots,
             )
             scheduler_type = PhaseInterleavedFc12Scheduler
         self.scheduler = scheduler_type(problem_desc, ImplDesc(impl_desc_dict))
@@ -2124,6 +2130,7 @@ class Sm100Mxfp8GluFc12Kernel:
                                 ready_is_mask=False,
                             )
                         while not consumer_ready:
+                            _consumer_block = consumer_counter_slot if cutlass.const_expr(self.ring_slots > 0) else None
                             if cutlass.const_expr(
                                 self.phase_interleave_fuse_ready_probe_and_producer_claim
                             ):
@@ -2132,17 +2139,22 @@ class Sm100Mxfp8GluFc12Kernel:
                                         consumer_counter_pointer,
                                         ext.fc2_spin_threshold,
                                         ready_is_mask=False,
+                                        consumer_block=_consumer_block,
                                     )
                                 )
                             else:
-                                producer_tile = scheduler.gen_next_linear1_work()
+                                producer_tile = scheduler.gen_next_linear1_work(
+                                    consumer_block=_consumer_block
+                                )
                             if not consumer_ready:
                                 if producer_tile.is_valid_tile:
                                     scheduler.publish_work(ext.prepare_work_tile(producer_tile))
                                     if cutlass.const_expr(
                                         self.phase_interleave_fuse_ready_probe_and_producer_claim
                                     ):
-                                        producer_tile = scheduler.gen_next_linear1_work()
+                                        producer_tile = scheduler.gen_next_linear1_work(
+                                            consumer_block=_consumer_block
+                                        )
                                         if producer_tile.is_valid_tile:
                                             scheduler.publish_work(
                                                 ext.prepare_work_tile(producer_tile)
