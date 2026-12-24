@@ -8,9 +8,10 @@ from __future__ import annotations
 import cuda.bindings.driver as cuda
 import cutlass
 import cutlass.cute as cute
-import cutlass.utils
 from cutlass import Float32, Int32, Int64, Uint8, Uint16, Uint32
 from cutlass.cute.arch.nvvm_wrappers import inline_ptx
+
+from ...._cutlass_compat import AddressSpace, SmemAllocator
 
 
 @cute.jit
@@ -142,7 +143,7 @@ class W4A8QuantizeKernel:
             src_block = (warp & 1) * half + by * 2 + (warp >> 1)
         src_row_base = src_block * 32 + r_grp * 4
 
-        smem = cutlass.utils.SmemAllocator()
+        smem = SmemAllocator()
         s_w = smem.allocate_tensor(Uint32, cute.make_layout((128, 16), stride=(17, 1)), 16)
         s_wt = smem.allocate_tensor(Uint32, cute.make_layout((128, 16), stride=(17, 1)), 16)
         s_sf = smem.allocate_tensor(Uint32, cute.make_layout(128), 16)
@@ -174,7 +175,7 @@ class W4A8QuantizeKernel:
                     x_u32_ptr = cute.make_ptr(
                         Uint32,
                         x.toint() + row_elem_off * Int64(2),
-                        cute.AddressSpace.gmem,
+                        AddressSpace.gmem,
                         assumed_align=16,
                     )
                     cute.copy(copy_128_u32, cute.make_tensor(x_u32_ptr, cute.make_layout(4)), r_u32)
@@ -192,7 +193,7 @@ class W4A8QuantizeKernel:
                         x_f32_ptr = cute.make_ptr(
                             Float32,
                             x.toint() + (row_elem_off + half_k * 4) * Int64(4),
-                            cute.AddressSpace.gmem,
+                            AddressSpace.gmem,
                             assumed_align=16,
                         )
                         cute.copy(copy_128_f32, cute.make_tensor(x_f32_ptr, cute.make_layout(4)), r_f32)
@@ -284,7 +285,7 @@ class W4A8QuantizeKernel:
             w_ptr = cute.make_ptr(
                 Uint32,
                 w.toint() + (w_base_u32 + Int64(by * 128 + r_idx) * w_row_stride_u32 + Int64(bx * 16 + c_grp * 4)) * Int64(4),
-                cute.AddressSpace.gmem,
+                AddressSpace.gmem,
                 assumed_align=16,
             )
             cute.copy(copy_128_u32, r_out, cute.make_tensor(w_ptr, cute.make_layout(4)))
@@ -300,7 +301,7 @@ class W4A8QuantizeKernel:
             wt_ptr = cute.make_ptr(
                 Uint32,
                 wt.toint() + (w_base_u32 + Int64(bx * 128 + c_idx) * wt_row_stride_u32 + Int64(by * 16 + chunk * 4)) * Int64(4),
-                cute.AddressSpace.gmem,
+                AddressSpace.gmem,
                 assumed_align=16,
             )
             cute.copy(copy_128_u32, r_out, cute.make_tensor(wt_ptr, cute.make_layout(4)))

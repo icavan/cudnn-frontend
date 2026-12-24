@@ -1262,6 +1262,7 @@ __all__ = [
     "stg_e8m0_from_f32",
     "stg_e8m0x8_from_f32",
     "stg_f32",
+    "stg_v2_b64",
     "stg_v4_b32",
     "tma_load_1d",
     "fence_acq_rel_gpu",

@@ -58,8 +58,10 @@ def _bind(x, forward, backward, interleave):
     import cutlass.cute as cute
     from cutlass.cute.runtime import make_ptr
 
+    from ...._cutlass_compat import AddressSpace
+
     def ptr(dtype, tensor):
-        return make_ptr(dtype, tensor.data_ptr(), cute.AddressSpace.gmem, assumed_align=16)
+        return make_ptr(dtype, tensor.data_ptr(), AddressSpace.gmem, assumed_align=16)
 
     args = (
         ptr(cutlass.BFloat16 if x.dtype == torch.bfloat16 else cutlass.Float32, x),
