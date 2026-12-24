@@ -133,7 +133,8 @@ class Mxfp8TrainingStager:
             raise ValueError("training staging routing inputs must either both alias " "their outputs or neither alias")
         # The forward and backward kernels read all capacity rows. A shorter
         # call must invalidate its tail even when the live routes are in place.
-        output_topk_idx[token_count:].fill_(-1)
+        if token_count < output.shape[0]:
+            output_topk_idx[token_count:].fill_(-1)
         if token_count == 0:
             return
 
@@ -141,8 +142,10 @@ class Mxfp8TrainingStager:
 
         stream = torch.cuda.current_stream(source.device)
         # CuTe reads storage directly. A contiguous PyTorch view can still carry a lazy negation.
+        resolved_source = source.resolve_neg()
+        source_aligned_16 = (resolved_source.data_ptr() % 16) == 0
         args = (
-            _stage_rows(source.resolve_neg(), source.element_size()),
+            _stage_rows(resolved_source, 16 if source_aligned_16 else resolved_source.element_size()),
             _stage_rows(topk_idx.resolve_neg(), 4),
             _stage_rows(topk_weights.resolve_neg(), 4),
             _stage_rows(output, 16),
@@ -158,6 +161,7 @@ class Mxfp8TrainingStager:
             self.hidden,
             self.top_k,
             output_sf.shape[1],
+            source_aligned_16,
         )
         with self._lock:
             compiled = self._compiled.get(key)
@@ -168,7 +172,7 @@ class Mxfp8TrainingStager:
 
                 from ._training_stage_kernel import Mxfp8TrainingStageKernel
 
-                kernel = Mxfp8TrainingStageKernel(self.hidden, self.top_k)
+                kernel = Mxfp8TrainingStageKernel(self.hidden, self.top_k, source_aligned_16=source_aligned_16)
                 compiled = cute.compile(kernel, *args)
                 self._compiled[key] = compiled
         compiled(*args)

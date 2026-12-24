@@ -110,7 +110,8 @@ def _stage_input(
     scale_in_place = value.scale.data_ptr() == activation_sf.data_ptr()
     if data_in_place != scale_in_place:
         raise ValueError("MXFP8 training input data and scale must either both use the " "instance's symmetric buffers or neither use them")
-    routing_topk_idx[token_count:].fill_(-1)
+    if token_count < routing_topk_idx.shape[0]:
+        routing_topk_idx[token_count:].fill_(-1)
     if token_count == 0:
         return
     if not data_in_place:
@@ -243,17 +244,9 @@ def launch_training_forward(
     )
     _runtime_debug("training-forward.launch.end")
     _runtime_debug("training-forward.offsets.begin")
-    if config.fc1_pass == "recompute":
-        # An implicit scan allocation on the conditional child stream can
-        # outlive its allocator block. Use a scratch-free warp scan instead.
+    if out is not None:
+        # Use the single-launch, scratch-free warp scan for both save and recompute paths.
         state.stager.scan_experts(execution.forward_expert_size_snapshot, valid_route_counts, expert_offsets, config.token_padding_block)
-    elif out is not None:
-        _write_expert_offsets(
-            execution,
-            config.token_padding_block,
-            valid_route_counts,
-            expert_offsets,
-        )
     _runtime_debug("training-forward.offsets.end")
     state.apply_overflow(phase="forward")
 
