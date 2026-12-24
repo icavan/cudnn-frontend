@@ -3135,7 +3135,14 @@ class Sm100Mxfp8DgluDfc21Kernel:
                     fc2_done_counter=self.token_comm.fc2_done_counter_tensor(self._mega_device_workspace),
                     fc2_output_workspace=self.token_comm.fc2_activation_tensor(self._mega_device_workspace),
                 )
-                self.epilogue.run(**_run_kwargs, token_comm_args=_epi_comm)
+                sD_coal = storage.sD.get_tensor(
+                    cute.make_layout((self.epilogue._cta_tile_m, 64), stride=(64, 1))
+                )
+                self.epilogue.run(
+                    **_run_kwargs,
+                    token_comm_args=_epi_comm,
+                    smem_dfc1_coal_buffer=sD_coal,
+                )
             elif cutlass.const_expr(token_comm_args is not None):
                 self.epilogue.run(**_run_kwargs, token_comm_args=token_comm_args)
             else:

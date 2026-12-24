@@ -632,6 +632,7 @@ class Sm100Mxfp8GluFc12Kernel:
             fc1_immediate_publish=self.phase_interleave_defer_consumers_until_full or bool(self.ring_slots),
             ring_enabled=bool(self.ring_slots),
             fc1_only=self.fc1_only,
+            enable_token_comm=self.enable_token_comm,
         )
         self.epilogue = GluMxfp8Epilogue(**_epi_common)
 
@@ -2819,8 +2820,8 @@ class Sm100Mxfp8GluFc12Kernel:
                 byte_alignment=128,
             )
 
-        # ── sRED SMEM (in-kernel reduce coalescing transpose; reduce_topk only) ──
-        if cutlass.const_expr(self.epilogue.fc2_reduce_coalesce):
+        # ── sRED SMEM (in-kernel reduce OR warp-coalesced peer-write transpose) ──
+        if cutlass.const_expr(self.epilogue.fc2_reduce_coalesce or self.epilogue.fc2_peer_coalesce):
             sRED = smem.allocate_tensor(
                 element_type=cutlass.BFloat16,
                 layout=self.epilogue.fc2_reduce_smem_layout(),
@@ -2895,7 +2896,7 @@ class Sm100Mxfp8GluFc12Kernel:
             if cutlass.const_expr(self.epilogue.fc2_use_tma):
                 _run_extra["tma_atom_fc2_output"] = tma_atom_fc2_output
                 _run_extra["gmem_fc2_tma_output"] = fc2_tma_output
-            if cutlass.const_expr(self.epilogue.fc2_reduce_coalesce):
+            if cutlass.const_expr(self.epilogue.fc2_reduce_coalesce or self.epilogue.fc2_peer_coalesce):
                 _run_extra["smem_fc2_reduce_buffer"] = sRED
             if cutlass.const_expr(self.enable_token_comm):
                 # MegaMoE (push model): bridge next's TokenComm accessors + peer mapper into

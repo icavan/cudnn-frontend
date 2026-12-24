@@ -26,6 +26,7 @@ from ......helpers.ptx_helpers import (
     red_add_release_gpu_s32,
     stg_e8m0_from_f32,
     stg_e8m0x8_from_f32,
+    stg_v2_b64,
 )
 from ..helpers.utils import swiglu_act, dswiglu_act, quant_sfd_row, quant_sfd_col
 from ......quant_def import CombineFormat
@@ -219,6 +220,12 @@ class DgluMxfp8Epilogue:
             and self._hidden_dfc1 > 0
             and (self._hidden_dfc1 % self._cta_tile_n == 0)
             and (self._cta_tile_n // EpilogueTileN == 8)
+        )
+        # Warp-coalesced 64B (4 x stg.v2.b64) peer-write transpose aliased onto sD (0 extra SMEM).
+        self._dfc1_peer_coalesce = (
+            (not self._token_back_by_dispatch)
+            and (not self._reduce_topk_in_epilogue)
+            and ((not self._combine_mxfp8) or (self._hidden_dfc1 > 0 and self._hidden_dfc1 % 64 == 0))
         )
 
         pass
@@ -1194,6 +1201,32 @@ class DgluMxfp8Epilogue:
             acc_pipeline.consumer_release(acc_consumer_state)
 
     @cute.jit
+    def _flush_peer_coalesced_64b(
+        self,
+        smem_64b_buf: cute.Tensor,
+        peer_lo: cutlass.Int32,
+        peer_hi: cutlass.Int32,
+        byte_col_start: Int64,
+        warp_idx: int,
+        thread_in_warp,
+    ) -> None:
+        """Re-partition 1 warp (32 rows x 64B in SMEM) so 4 adjacent lanes write 64B contiguous."""
+        s_u64 = cute.recast_tensor(smem_64b_buf, Int64)
+        grp = thread_in_warp >> cutlass.Int32(2)  # 0..7
+        sub = thread_in_warp & cutlass.Int32(3)   # 0..3 (16B chunk)
+        col_byte_off = byte_col_start + Int64(sub * cutlass.Int32(16))
+        for w in cutlass.range_constexpr(4):
+            src_lane = cutlass.Int32(w * 8) + grp
+            r_lo = cute.arch.shuffle_sync(peer_lo, src_lane)
+            r_hi = cute.arch.shuffle_sync(peer_hi, src_lane)
+            row_addr = (Int64(r_hi) << Int64(32)) | (Int64(r_lo) & Int64(0xFFFFFFFF))
+            if row_addr != Int64(0):
+                src_row = cutlass.Int32(warp_idx * WarpThreadCount) + src_lane
+                v0 = s_u64[src_row, sub * cutlass.Int32(2)]
+                v1 = s_u64[src_row, sub * cutlass.Int32(2) + cutlass.Int32(1)]
+                stg_v2_b64(row_addr + col_byte_off, v0, v1)
+
+    @cute.jit
     def _run_dfc1_subtile(
         self,
         subtile_idx,
@@ -1207,8 +1240,11 @@ class DgluMxfp8Epilogue:
         acc_pipeline,
         acc_consumer_state,
         peer_dest_row_addr,
+        peer_lo=cutlass.Int32(0),
+        peer_hi=cutlass.Int32(0),
         token_comm_args=None,
         rmem_sf_dfc1=None,
+        smem_dfc1_coal_buffer=None,
         *,
         preload_acc=None,
     ) -> None:
@@ -1250,21 +1286,48 @@ class DgluMxfp8Epilogue:
                 use_scaled_cvt=self._use_scaled_cvt,
             )
             r_fp8_flat = cute.make_tensor(r_fp8.iterator, cute.make_layout(32))
-            stg_fp8_atom = cute.make_copy_atom(
-                cute.nvgpu.CopyUniversalOp(), fp8_dtype, num_bits_per_copy=256,
-            )
-            dest_fp8_ptr = cute.make_ptr(
-                fp8_dtype,
-                peer_dest_row_addr + Int64(hidden_col_start),
-                cute.AddressSpace.gmem,
-                assumed_align=32,
-            )
-            if is_valid:
-                cute.copy(
-                    stg_fp8_atom, r_fp8_flat,
-                    cute.make_tensor(dest_fp8_ptr, cute.make_layout(32)),
+            if cutlass.const_expr(self._dfc1_peer_coalesce and smem_dfc1_coal_buffer is not None):
+                s_fp8 = cute.recast_tensor(smem_dfc1_coal_buffer, fp8_dtype)
+                half_slot = subtile_idx & cutlass.Int32(1)
+                if is_valid:
+                    smem_half = cute.local_tile(
+                        cute.slice_(s_fp8, (token_row_in_cta, None)),
+                        (EpilogueTileN,),
+                        (half_slot,),
+                    )
+                    sts_fp8_atom = cute.make_copy_atom(
+                        cute.nvgpu.CopyUniversalOp(), fp8_dtype, num_bits_per_copy=256,
+                    )
+                    cute.copy(sts_fp8_atom, r_fp8_flat, smem_half)
+                    self._write_sf_dfc1_buffer(rmem_sf_dfc1, subtile_idx, qpvscale)
+                if (subtile_i & cutlass.Int32(1)) == cutlass.Int32(1):
+                    cute.arch.sync_warp()
+                    pair_col_start = (
+                        work_tile_info.tile_n_idx * cutlass.Int32(self._cta_tile_n)
+                        + (subtile_idx >> cutlass.Int32(1)) * cutlass.Int32(64)
+                    )
+                    if pair_col_start < valid_hidden:
+                        self._flush_peer_coalesced_64b(
+                            smem_dfc1_coal_buffer, peer_lo, peer_hi,
+                            Int64(pair_col_start), warp_idx, thread_in_warp,
+                        )
+                    cute.arch.sync_warp()
+            else:
+                stg_fp8_atom = cute.make_copy_atom(
+                    cute.nvgpu.CopyUniversalOp(), fp8_dtype, num_bits_per_copy=256,
                 )
-                self._write_sf_dfc1_buffer(rmem_sf_dfc1, subtile_idx, qpvscale)
+                dest_fp8_ptr = cute.make_ptr(
+                    fp8_dtype,
+                    peer_dest_row_addr + Int64(hidden_col_start),
+                    cute.AddressSpace.gmem,
+                    assumed_align=32,
+                )
+                if is_valid:
+                    cute.copy(
+                        stg_fp8_atom, r_fp8_flat,
+                        cute.make_tensor(dest_fp8_ptr, cute.make_layout(32)),
+                    )
+                    self._write_sf_dfc1_buffer(rmem_sf_dfc1, subtile_idx, qpvscale)
         elif cutlass.const_expr(
             self._token_back_by_dispatch and self._combine_mxfp8
         ):
@@ -1302,74 +1365,93 @@ class DgluMxfp8Epilogue:
                 )
                 self._write_sf_dfc1_buffer(rmem_sf_dfc1, subtile_idx, qpvscale)
         else:
-            # BF16 path (default): fp32->bf16, two 256-bit STGs.
+            # BF16 path (default): fp32->bf16.
             r_bf16 = cute.make_rmem_tensor(r_acc_layout.shape, cutlass.BFloat16)
             r_bf16.store(r_acc.load().to(cutlass.BFloat16))
-            stg_atom = cute.make_copy_atom(
-                cute.nvgpu.CopyUniversalOp(), cutlass.BFloat16, num_bits_per_copy=256,
-            )
-            for stg_half in cutlass.range(EpilogueTileN // 16, unroll_full=True):
-                reg_view = cute.make_tensor(
-                    r_bf16.iterator + stg_half * 16,
-                    cute.make_layout(16),
+            if cutlass.const_expr(
+                token_comm_args is not None
+                and self._dfc1_peer_coalesce
+                and smem_dfc1_coal_buffer is not None
+            ):
+                s_bf16 = cute.recast_tensor(smem_dfc1_coal_buffer, cutlass.BFloat16)
+                if is_valid:
+                    cute.autovec_copy(
+                        cute.make_tensor(r_bf16.iterator, cute.make_layout(EpilogueTileN)),
+                        cute.slice_(s_bf16, (token_row_in_cta, None)),
+                    )
+                cute.arch.sync_warp()
+                if hidden_col_start < valid_hidden:
+                    self._flush_peer_coalesced_64b(
+                        smem_dfc1_coal_buffer, peer_lo, peer_hi,
+                        Int64(hidden_col_start) * Int64(2), warp_idx, thread_in_warp,
+                    )
+                cute.arch.sync_warp()
+            else:
+                stg_atom = cute.make_copy_atom(
+                    cute.nvgpu.CopyUniversalOp(), cutlass.BFloat16, num_bits_per_copy=256,
                 )
-                if cutlass.const_expr(
-                    token_comm_args is not None
-                    and not self._token_back_by_dispatch
-                ):
-                    # epi_warps: peer-write grad_x directly to combine_output
-                    # using the tile-hoisted peer_dest_row_addr.
-                    hidden_off = hidden_col_start + cutlass.Int32(stg_half * 16)
-                    if cutlass.const_expr(self._reduce_topk_in_epilogue):
-                        if is_valid:
-                            reg_u32 = cute.recast_tensor(reg_view, cutlass.Uint32)
-                            for redg_i in cutlass.range_constexpr(16 // 4):
-                                chunk_ptr = cute.make_ptr(
-                                    cutlass.BFloat16,
-                                    peer_dest_row_addr
-                                    + (hidden_off + cutlass.Int32(redg_i * 4))
-                                    * cutlass.Int64(2),
-                                    cute.AddressSpace.gmem,
-                                    assumed_align=8,
-                                )
-                                _red_add_relaxed_sys_v2_bf16x2(
-                                    chunk_ptr,
-                                    cutlass.Uint32(reg_u32[2 * redg_i]),
-                                    cutlass.Uint32(reg_u32[2 * redg_i + 1]),
+                for stg_half in cutlass.range(EpilogueTileN // 16, unroll_full=True):
+                    reg_view = cute.make_tensor(
+                        r_bf16.iterator + stg_half * 16,
+                        cute.make_layout(16),
+                    )
+                    if cutlass.const_expr(
+                        token_comm_args is not None
+                        and not self._token_back_by_dispatch
+                    ):
+                        # epi_warps: peer-write grad_x directly to combine_output
+                        # using the tile-hoisted peer_dest_row_addr.
+                        hidden_off = hidden_col_start + cutlass.Int32(stg_half * 16)
+                        if cutlass.const_expr(self._reduce_topk_in_epilogue):
+                            if is_valid:
+                                reg_u32 = cute.recast_tensor(reg_view, cutlass.Uint32)
+                                for redg_i in cutlass.range_constexpr(16 // 4):
+                                    chunk_ptr = cute.make_ptr(
+                                        cutlass.BFloat16,
+                                        peer_dest_row_addr
+                                        + (hidden_off + cutlass.Int32(redg_i * 4))
+                                        * cutlass.Int64(2),
+                                        cute.AddressSpace.gmem,
+                                        assumed_align=8,
+                                    )
+                                    _red_add_relaxed_sys_v2_bf16x2(
+                                        chunk_ptr,
+                                        cutlass.Uint32(reg_u32[2 * redg_i]),
+                                        cutlass.Uint32(reg_u32[2 * redg_i + 1]),
+                                    )
+                        else:
+                            dest_ptr = cute.make_ptr(
+                                cutlass.BFloat16,
+                                peer_dest_row_addr + hidden_off * cutlass.Int64(2),
+                                cute.AddressSpace.gmem,
+                                assumed_align=32,
+                            )
+                            if is_valid:
+                                cute.copy(
+                                    stg_atom, reg_view,
+                                    cute.make_tensor(dest_ptr, cute.make_layout(16)),
                                 )
                     else:
-                        dest_ptr = cute.make_ptr(
+                        # Lean path (token_comm_args is None) OR dispatch-push
+                        # (token_back_by_dispatch)
+                        g_fc2_output_tile = cute.local_tile(
+                            real_fc2_output,
+                            (self._cta_tile_m, EpilogueTileN, 1),
+                            (work_tile_info.tile_m_idx, hidden_group, 0),
+                        )
+                        g_fc2_slice = cute.slice_(g_fc2_output_tile, (None, None, 0))
+                        g_thread_row = cute.local_tile(
+                            g_fc2_slice, (1, 16), (token_row_in_cta, stg_half),
+                        )
+                        g_flat = cute.coalesce(g_thread_row)
+                        aligned_iter = cute.make_ptr(
                             cutlass.BFloat16,
-                            peer_dest_row_addr + hidden_off * cutlass.Int64(2),
+                            g_flat.iterator.toint(),
                             cute.AddressSpace.gmem,
                             assumed_align=32,
                         )
                         if is_valid:
-                            cute.copy(
-                                stg_atom, reg_view,
-                                cute.make_tensor(dest_ptr, cute.make_layout(16)),
-                            )
-                else:
-                    # Lean path (token_comm_args is None) OR dispatch-push
-                    # (token_back_by_dispatch)
-                    g_fc2_output_tile = cute.local_tile(
-                        real_fc2_output,
-                        (self._cta_tile_m, EpilogueTileN, 1),
-                        (work_tile_info.tile_m_idx, hidden_group, 0),
-                    )
-                    g_fc2_slice = cute.slice_(g_fc2_output_tile, (None, None, 0))
-                    g_thread_row = cute.local_tile(
-                        g_fc2_slice, (1, 16), (token_row_in_cta, stg_half),
-                    )
-                    g_flat = cute.coalesce(g_thread_row)
-                    aligned_iter = cute.make_ptr(
-                        cutlass.BFloat16,
-                        g_flat.iterator.toint(),
-                        cute.AddressSpace.gmem,
-                        assumed_align=32,
-                    )
-                    if is_valid:
-                        cute.copy(stg_atom, reg_view, cute.make_tensor(aligned_iter, g_flat.layout))
+                            cute.copy(stg_atom, reg_view, cute.make_tensor(aligned_iter, g_flat.layout))
 
         iket.range_pop()
 
@@ -1438,6 +1520,7 @@ class DgluMxfp8Epilogue:
         warp_idx: int,
         tidx,
         token_comm_args=None,
+        smem_dfc1_coal_buffer=None,
     ) -> None:
         """fc2 (Linear2) task-tile body following fc1 pattern exactly."""
         real_fc2_output, _ = sched_ext.get_gmem_tensor(
@@ -1445,6 +1528,8 @@ class DgluMxfp8Epilogue:
         )
 
         peer_dest_row_addr = Int64(0)
+        peer_lo = cutlass.Int32(0)
+        peer_hi = cutlass.Int32(0)
         if cutlass.const_expr(
             token_comm_args is not None
             and not self._token_back_by_dispatch
@@ -1453,25 +1538,28 @@ class DgluMxfp8Epilogue:
             token_row_in_cta = (
                 cutlass.Int32(warp_idx * WarpThreadCount) + thread_in_warp
             )
-            pool_token_global = (
-                work_tile_info.cumulative_data_physical_row
-                + work_tile_info.tile_m_idx * cutlass.Int32(self._cta_tile_m)
-                + token_row_in_cta
-            )
-            metadata_u32 = cute.recast_tensor(
-                token_comm_args.token_src_metadata, cutlass.Uint32,
-            )
-            fc2_output_dest = Fc2OutputDest(
-                tensor=token_comm_args.combine_output,
-                metadata=metadata_u32,
-                peer_rank_ptr_mapper=token_comm_args.peer_rank_ptr_mapper,
-                reduce_topk_in_kernel=self._reduce_topk_in_epilogue,
-            )
-            peer_dest_row_addr = (
-                fc2_output_dest.resolve_token_row(
-                    pool_token_global
-                ).iterator.toint()
-            )
+            if token_row_in_cta < work_tile_info.valid_tokens_in_cta_tile:
+                pool_token_global = (
+                    work_tile_info.cumulative_data_physical_row
+                    + work_tile_info.tile_m_idx * cutlass.Int32(self._cta_tile_m)
+                    + token_row_in_cta
+                )
+                metadata_u32 = cute.recast_tensor(
+                    token_comm_args.token_src_metadata, cutlass.Uint32,
+                )
+                fc2_output_dest = Fc2OutputDest(
+                    tensor=token_comm_args.combine_output,
+                    metadata=metadata_u32,
+                    peer_rank_ptr_mapper=token_comm_args.peer_rank_ptr_mapper,
+                    reduce_topk_in_kernel=self._reduce_topk_in_epilogue,
+                )
+                peer_dest_row_addr = (
+                    fc2_output_dest.resolve_token_row(
+                        pool_token_global
+                    ).iterator.toint()
+                )
+                peer_lo = cutlass.Int32(peer_dest_row_addr & Int64(0xFFFFFFFF))
+                peer_hi = cutlass.Int32((peer_dest_row_addr >> Int64(32)) & Int64(0xFFFFFFFF))
 
         acc_pipeline.consumer_wait(acc_consumer_state)
         iket.range_push("mxfp8_dfc1_epi_tile")
@@ -1511,8 +1599,11 @@ class DgluMxfp8Epilogue:
                 acc_pipeline=acc_pipeline,
                 acc_consumer_state=acc_consumer_state,
                 peer_dest_row_addr=peer_dest_row_addr,
+                peer_lo=peer_lo,
+                peer_hi=peer_hi,
                 token_comm_args=token_comm_args,
                 rmem_sf_dfc1=rmem_sf_dfc1,
+                smem_dfc1_coal_buffer=smem_dfc1_coal_buffer,
             )
 
             tmem_t = self._advance_fc2_tmem_tensor(tmem_t, tmem_forward_cols)
@@ -1567,6 +1658,7 @@ class DgluMxfp8Epilogue:
         gmem_beta: cute.Tensor,
         gmem_dprob: cute.Tensor,
         token_comm_args=None,
+        smem_dfc1_coal_buffer=None,
     ) -> None:
         """
         Run the full MXFP8 dfc2+dfc1-fused (backward) epilogue task-tile loop.
@@ -1646,6 +1738,7 @@ class DgluMxfp8Epilogue:
                     warp_idx=warp_idx,
                     tidx=tidx,
                     token_comm_args=token_comm_args,
+                    smem_dfc1_coal_buffer=smem_dfc1_coal_buffer,
                 )
 
             acc_consumer_state.advance()
