@@ -1,0 +1,25 @@
+test/python/linear_attention/test_kimi_cp_exchange.py
+  s_be2fbc17471cf8::t_c65553fb0ad9fe 989-995
+python/cudnn/linear_attention/frost/engine.py
+  s_be2fbc17471cf8::t_bd0ec28abd6b5d 28-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "d6898e9e1840b3773a1b7bda66466c7f6a9c62ec",
+  "prompts": {},
+  "sessions": {
+    "s_be2fbc17471cf8": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "e4ec549b-a88f-41cd-a96d-74fe8c3aeb31",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_bd0ec28abd6b5d": 1,
+    "t_c65553fb0ad9fe": 1
+  }
+}

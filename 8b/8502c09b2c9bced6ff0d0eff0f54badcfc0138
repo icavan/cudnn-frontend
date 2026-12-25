@@ -1,0 +1,22 @@
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_indexer_forward_sync_sm90.py
+  s_3a0daadfdd8c38::t_8a0163187e1678 165-166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "8b8502c09b2c9bced6ff0d0eff0f54badcfc0138",
+  "prompts": {},
+  "sessions": {
+    "s_3a0daadfdd8c38": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2873f-8872-7001-8742-7f62233d1a27",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_8a0163187e1678": 17
+  }
+}

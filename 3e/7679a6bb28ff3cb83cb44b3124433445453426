@@ -1,0 +1,42 @@
+python/cudnn/deepseek_sparse_attention/score_recompute/api.py
+  s_6257da69414ed9::t_802578717106f1 227-230,427-430
+  s_6257da69414ed9::t_e8c452793b7320 123-125,275-293,304,311,324,477-495,507,515,529
+  s_6257da69414ed9::t_22e75f1b188adc 9-11,133-135
+python/cudnn/deepseek_sparse_attention/score_recompute/_interface_sm90.py
+  s_6257da69414ed9::t_d973742d9c11d3 39,72-73,108-121,123,125-127,129-138,146-147,153,155-157,159,162,165,170,172,180-198,200-239,242,251,267,281,291,305,316,326
+python/cudnn/deepseek_sparse_attention/score_recompute/sparse_score_recompute_sm90.py
+  s_6257da69414ed9::t_ac633b0a8912be 86,459,601,672,878,934-938,973,981,1015
+  s_6257da69414ed9::t_1e12e9e11e5325 213-214,216
+  s_6257da69414ed9::t_986a2a42363a36 904,906,989,991
+  s_6257da69414ed9::t_3cc38fc0f93517 178,181,208-210,276,290,317,397,555,642,688,730-731
+  s_6257da69414ed9::t_99b809e23d4e67 85,456-457,598-599
+  s_6257da69414ed9::t_e7e72a29b30fbb 403-420,469,484
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_score_recompute.py
+  s_6257da69414ed9::t_69915115077c2e 538,555
+  s_6257da69414ed9::t_802578717106f1 488-499
+  s_6257da69414ed9::t_0f371aec9bd96e 509,514
+  s_6257da69414ed9::t_bcab931a2844ef 522,524-525,528,534-537,539,554,556
+  s_6257da69414ed9::t_22e75f1b188adc 533
+  s_6257da69414ed9::t_149bcfad5e822f 419,458-486,500-508,510-513,515-521,523,526-527,529-532,540-553,557-560
+  s_6257da69414ed9::t_54e36da2575d28 487
+  s_6257da69414ed9::t_0eb7150ae05450 561-562
+docs/operations/sparse_attention/dsa.md
+  s_6257da69414ed9::t_247063c91d170f 754-761,780-784
+  s_6257da69414ed9::t_802578717106f1 775-778
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "3e7679a6bb28ff3cb83cb44b3124433445453426",
+  "prompts": {},
+  "sessions": {
+    "s_6257da69414ed9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a19b7a-bc9e-7233-bf21-32f8737c2d61",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

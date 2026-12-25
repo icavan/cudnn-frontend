@@ -1,0 +1,66 @@
+test/python/oblivious_uniform/cutedsl/test_oblivious_uniform.py
+  s_485db2a77ee018::t_45f13ecb382435 38-39,49,67,80,108,141-152,435,441,458-460,462-466,477,544-550
+  s_485db2a77ee018::t_aa3d533a16099b 4,14,160,164,171,175,179,181,183,185,187,189,191,193,195,199,203,244,270,294,298-299,311,314-315,325-330,337,339,345-346,357,380-381,407,421,431,439,453,478,484,495,580,586,588
+  s_485db2a77ee018::t_c8d2dbabb4fb5b 153-154,515,528
+docs/operations/pointwise/oblivious_uniform.md
+  s_485db2a77ee018::t_ee65776467187b 3,11,38,51,55-56,73
+  s_5a4591e9f509a9::t_7451ae60c829f0 28
+docs/operations/determinism.md
+  s_485db2a77ee018::t_2b6670b657a45a 96
+benchmark/oblivious_uniform/bench_oblivious_uniform.py
+  s_485db2a77ee018::t_027b0381187ba0 5,74
+python/cudnn/oblivious_uniform/__init__.py
+  s_5a4591e9f509a9::t_fcaab8bb231ae9 4
+docs/operations/overview.md
+  s_485db2a77ee018::t_62147c03647647 49
+python/cudnn/oblivious_uniform/kernel.py
+  s_485db2a77ee018::t_40093ace27d207 790,900,1018
+python/cudnn/utils.py
+  s_485db2a77ee018::t_1552e8f36d6de3 1-19
+test/python/core/test_import_boundaries.py
+  s_485db2a77ee018::t_1552e8f36d6de3 200-222
+python/cudnn/oblivious_uniform/api.py
+  s_485db2a77ee018::t_0198a1a26be07e 20,69-70,147,291-292,294-296
+  s_485db2a77ee018::t_45f13ecb382435 21,97-98
+  s_485db2a77ee018::t_d765964a9d0c4b 159,168-172,176-177,180-181,191,193-195
+test/python/determinism_goldens/README.md
+  s_485db2a77ee018::t_c0918948ae2a6d 7-9,12-16,21-22,24-25
+  s_485db2a77ee018::t_1552e8f36d6de3 10-11
+  s_485db2a77ee018::t_2b6670b657a45a 17-20,23
+python/cudnn/__init__.py
+  s_485db2a77ee018::t_cb0107b2ce7226 872
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c7c90b3523e8869cde3c691bd39c882a0f19eb5a",
+  "prompts": {},
+  "sessions": {
+    "s_485db2a77ee018": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28931-eb74-7783-91b4-3e06e93b7bc4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    },
+    "s_5a4591e9f509a9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2403b-3a62-70c1-a3bd-1363187b678a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0198a1a26be07e": 5,
+    "t_1552e8f36d6de3": 7,
+    "t_2b6670b657a45a": 5,
+    "t_40093ace27d207": 5,
+    "t_45f13ecb382435": 5,
+    "t_aa3d533a16099b": 5,
+    "t_c0918948ae2a6d": 5,
+    "t_d765964a9d0c4b": 5
+  }
+}

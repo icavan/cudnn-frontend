@@ -1,0 +1,21 @@
+benchmark/csa/selection_cp_planner.md
+  s_265c708da658f1::t_e33b17b46d8188 12
+python/cudnn/csa/selection_cp/_heuristic.py
+  s_265c708da658f1::t_6dc2b2cc98597e 339-351,371
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "40d4dc42c9f655b7e5f7d163e0f5890dffdca0b1",
+  "prompts": {},
+  "sessions": {
+    "s_265c708da658f1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298c5-8399-7570-a573-9b9d58fb3e4c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

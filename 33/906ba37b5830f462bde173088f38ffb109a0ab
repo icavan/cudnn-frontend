@@ -1,0 +1,24 @@
+docs/operations/moe_ep.md
+  s_117251176880b6::t_d4a6ba7b2ca57f 1198-1201
+python/cudnn/moe_ep/api.py
+  s_117251176880b6::t_50aeb80d6d99d5 1621-1624
+  s_117251176880b6::t_dc3e13f9663d8b 565-568,629-656
+test/python/moe_ep/test_nvfp4_megamoe_forward.py
+  s_117251176880b6::t_109c9e8aa1bbdb 696-789
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "33906ba37b5830f462bde173088f38ffb109a0ab",
+  "prompts": {},
+  "sessions": {
+    "s_117251176880b6": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "ff983775-917e-4479-a6ee-0cda2e4a98de",
+        "model": "gemini-4-hydrogen-tiered-high"
+      },
+      "human_author": null
+    }
+  }
+}

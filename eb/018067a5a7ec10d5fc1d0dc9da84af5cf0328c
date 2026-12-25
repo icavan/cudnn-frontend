@@ -1,0 +1,26 @@
+python/cudnn/sdpa/fwd/prepared.py
+  s_4555da39a615fa::t_0881003ecb7f6e 279-281
+  s_4555da39a615fa::t_9de0a71b550730 268-272,1123
+test/python/sdpa/frost/test_sdpa_fwd_d128_sm90_routing.py
+  s_4555da39a615fa::t_9de0a71b550730 677,681
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "eb018067a5a7ec10d5fc1d0dc9da84af5cf0328c",
+  "prompts": {},
+  "sessions": {
+    "s_4555da39a615fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28514-b2ed-79b1-8d49-1d3e628e2ea4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0881003ecb7f6e": 2,
+    "t_9de0a71b550730": 2
+  }
+}

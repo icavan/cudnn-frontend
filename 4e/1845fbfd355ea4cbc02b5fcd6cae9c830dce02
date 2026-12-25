@@ -1,0 +1,27 @@
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_w4a8_quantize_kernel.py
+  s_f2d75390bf7fd4::t_84dfc352b602fd 11-12,38-48,52,54-62,64,79-83,86-95,98,100-104,106,108-111,114-119,121-259
+  s_f2d75390bf7fd4::t_bf131583805bde 112-113
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_w4a8_quantize.py
+  s_f2d75390bf7fd4::t_3ac1e59eda9bbb 66-69,78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "4e1845fbfd355ea4cbc02b5fcd6cae9c830dce02",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3ac1e59eda9bbb": 11,
+    "t_84dfc352b602fd": 11,
+    "t_bf131583805bde": 11
+  }
+}

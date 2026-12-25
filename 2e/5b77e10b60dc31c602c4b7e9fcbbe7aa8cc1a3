@@ -1,0 +1,123 @@
+benchmark/bench_w4a8_megamoe_training.py
+  s_c4d6d12eb6f646::t_7958c369b5529a 1-201
+benchmark/bench_w4a8_megamoe_vs_te.py
+  s_c4d6d12eb6f646::t_404edff3ab85e2 1-650
+docs/operations/determinism.md
+  s_c4d6d12eb6f646::t_36465a9b4bc992 156-161
+docs/operations/moe_ep.md
+  s_c4d6d12eb6f646::t_c88afaa49642ff 15,29,164-166,168,173-175,192-193,196,204,210,222-223,284-288,363-370,516,525,557-1089,1246,1278-1302,1337-1339,1367,1372,1380-1382,1386-1388,1392,1394-1396,1400,1475,1487-1490,1511,1527-1529,1544-1545,1602,1633-1639
+python/cudnn/__init__.py
+  s_c4d6d12eb6f646::t_a5b781d621e235 385-389,551-555
+python/cudnn/gemm/cutedsl/grouped/wgrad/_blockscaled_api.py
+  s_c4d6d12eb6f646::t_3cf84bd56d892e 107-108,140,237-241,479-480,514-516
+python/cudnn/moe_ep/__init__.py
+  s_c4d6d12eb6f646::t_2540ab8174e3b5 35-36,42-43,72-76
+python/cudnn/moe_ep/_config.py
+  s_c4d6d12eb6f646::t_6cb5eea6a660d9 9,66,69-70,97-103,111-114,131-146,177,180-247,264-265,270-271,328-333
+python/cudnn/moe_ep/_megamoe_backend/_comm.py
+  s_c4d6d12eb6f646::t_e136c4b8bcad35 46-81
+python/cudnn/moe_ep/_megamoe_backend/_runtime.py
+  s_c4d6d12eb6f646::t_ab388b55429374 421,438-442,445,463-464
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/VENDOR.md
+  s_c4d6d12eb6f646::t_96b1918cfdf184 27,118-124,151-156
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/helpers/topk_reduce.py
+  s_c4d6d12eb6f646::t_3591342fa302b9 319,330-332,521-522,1014-1044
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_fc12_epilogue.py
+  s_c4d6d12eb6f646::t_90d0c8b45eb737 26,102,118,447-450,549,554,610,761-763,772-775,788-790,896,901,1604-1605,1695-1704,1712
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_fc12_extension.py
+  s_c4d6d12eb6f646::t_fb18a9be3ab466 69-71
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_fc12_kernel.py
+  s_c4d6d12eb6f646::t_63347cc66d2c8d 110,312-313,612,1239,1543,1871-1873,2470-2473
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_mega_moe_kernel.py
+  s_c4d6d12eb6f646::t_1297cfca49fad2 80-81,127,156-158,362-364,400-401,431,592,669,728-733,758-762,871-873,878,886,1239-1240
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_schedule.py
+  s_c4d6d12eb6f646::t_acd8bb49544290 12,63-67
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_epilogue.py
+  s_c4d6d12eb6f646::t_5354a6f17aab55 143-145,150-151,153,752,853-862,882-884,907-909,911,1605-1608,1709-1710,1777-1779
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_extension.py
+  s_c4d6d12eb6f646::t_be9fc1f9be5840 55-57,118-120,199-208,220-225
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_kernel.py
+  s_c4d6d12eb6f646::t_cf4a7d30bd5b4f 36,130-132,255,295-302,504-508,608,632-634,1233,1532,1857-1859,2104-2107,2160-2163,2360-2363
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_mega_moe_kernel.py
+  s_c4d6d12eb6f646::t_867a78a5e9a680 44,72-73,118-120,137-141,286,371-375,418-419,482-484,537-540,542,612,628-629,657,729-733,737-739,848-850,853-863,867,980-982,1074,1174,1176,1181
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/schedulers/fc12_scheduler.py
+  s_c4d6d12eb6f646::t_d964431c7e4c25 1359,1361-1363
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_arch.py
+  s_c4d6d12eb6f646::t_da8311841d8aba 76
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_backend.py
+  s_c4d6d12eb6f646::t_d8503057de09fe 287-369,383
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_backward_compile.py
+  s_c4d6d12eb6f646::t_4bc9daa425aa96 10,198-225,261-265
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_compile.py
+  s_c4d6d12eb6f646::t_b9df0d7f70cf3f 9,14,52,163,217-221,229-232,247-269,271-272,274-277,293-294,378
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_config.py
+  s_c4d6d12eb6f646::t_05243bc8489fa8 139-143,208,245-246,250,276
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_execute.py
+  s_c4d6d12eb6f646::t_7335f54c42a118 33,37,145-148,152,166-176,179-198,219,233-234,246-256,260,280-282,293,311-321,385-386,440-441,473,476-481,485,487-488
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_resources.py
+  s_c4d6d12eb6f646::t_7bbcb1947540c2 24,52,154-178,191,205,432,453,460-461,543,567,584-585,598-602,659-663,675-678,680-681,726,739,746-749
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_stage.py
+  s_c4d6d12eb6f646::t_535735494f4fed 90-109
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_stage_kernel.py
+  s_c4d6d12eb6f646::t_977ece55043ef8 19,23-24,55,72,74-78,80-100,105-138
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_weights.py
+  s_c4d6d12eb6f646::t_3c47072272920e 8,261-333,453-461,564-572
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_w4a8_pack_kernel.py
+  s_c4d6d12eb6f646::t_94aa908144b775 1-90
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_w4a8_quantize.py
+  s_c4d6d12eb6f646::t_2919e7891255a4 1-124
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_w4a8_quantize_kernel.py
+  s_c4d6d12eb6f646::t_0f06d7ef0ed497 1-112
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_wgrad_compile.py
+  s_c4d6d12eb6f646::t_a3ec512dc2a250 85,268-273,275,280-282,284-288,293-296,300,303-304,355-362,397-402,424,430,433-434
+python/cudnn/moe_ep/_route_conditions.py
+  s_c4d6d12eb6f646::t_97c5ad6565227a 1-160
+python/cudnn/moe_ep/_tuning.py
+  s_c4d6d12eb6f646::t_f9501b835b27cc 49,91-97,101-102,105,134,171,174,176,178,180,182,185-189,194
+python/cudnn/moe_ep/_types.py
+  s_c4d6d12eb6f646::t_c846313a66b035 11,327-334,401-410,422-427,431-435
+python/cudnn/moe_ep/_validation.py
+  s_c4d6d12eb6f646::t_8cfeb2e3750479 133-135,250,681
+python/cudnn/moe_ep/_w4a8_checkpoint.py
+  s_c4d6d12eb6f646::t_4dec23bd9156d1 1-196
+python/cudnn/moe_ep/_w4a8_memory.py
+  s_c4d6d12eb6f646::t_ac863542edc36b 1-216
+python/cudnn/moe_ep/_w4a8_windows.py
+  s_c4d6d12eb6f646::t_89966e5bcee3aa 1-500
+python/cudnn/moe_ep/api.py
+  s_c4d6d12eb6f646::t_346ef74f6fc41f 51-52,129-132,153,243-244,247-249,268,327-331,389,438,449,456,552-553,656,884,895,1213,1228-1232,1251-1254,1263,1268,1292-1300,1311-1337,1353-1369,1431,1498,1504,1512-1517,1545,1547,1549-1552,1570,1588,1594-1599,1614,1631-1634,1689,1701,1714,1716-1722,1827,1880-1881
+python/cudnn/moe_ep/w4a8.py
+  s_c4d6d12eb6f646::t_6bab6090c79cee 1-669
+test/python/moe_ep/moe_ep_test_support.py
+  s_c4d6d12eb6f646::t_28ce2ad975583d 497
+test/python/moe_ep/test_moe_ep_autotune.py
+  s_c4d6d12eb6f646::t_0ce9aa95a638fb 229-230,237
+test/python/moe_ep/test_moe_ep_backward.py
+  s_c4d6d12eb6f646::t_5e7e3a9337ed66 706-713,719,736,738,741,766,1393,1420,2060-2061,2068,2074,2077,2080-2081,2095-2097,2435-2436,2464-2465,2541,3953-3988
+test/python/moe_ep/test_moe_ep_forward.py
+  s_c4d6d12eb6f646::t_c5a9549cf76644 464
+test/python/moe_ep/test_moe_ep_multinode.py
+  s_c4d6d12eb6f646::t_4ff48e53627e3a 58,86,113,560-858
+test/python/moe_ep/test_moe_ep_w4a8_backward.py
+  s_c4d6d12eb6f646::t_3c899a65524fcc 774-841
+test/python/moe_ep/test_moe_ep_w4a8_training.py
+  s_c4d6d12eb6f646::t_41e69ab28183e1 1-1032
+test/python/moe_ep/test_moe_ep_wgrad.py
+  s_c4d6d12eb6f646::t_f940e69e82006c 389
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "2e5b77e10b60dc31c602c4b7e9fcbbe7aa8cc1a3",
+  "prompts": {},
+  "sessions": {
+    "s_c4d6d12eb6f646": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28e63-97e0-7890-8f0a-e795a6e461c4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

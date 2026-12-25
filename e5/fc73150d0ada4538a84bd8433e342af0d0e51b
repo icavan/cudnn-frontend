@@ -1,0 +1,31 @@
+test/python/sdpa/frost/test_sdpa_native_sm90_binding.py
+  s_d99475ed628d99::t_01710a08c07a1d 52-71
+  s_d99475ed628d99::t_abe73a58e14bd1 51
+python/cudnn/sdpa/fwd/prepared.py
+  s_d99475ed628d99::t_953c418f641c3f 1848-1849
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "e5fc73150d0ada4538a84bd8433e342af0d0e51b",
+  "prompts": {},
+  "sessions": {
+    "s_d99475ed628d99": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a291d1-1c86-7422-b7ba-3b44dc16f240",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_01710a08c07a1d": 5,
+    "t_152f8e9954c66c": 5,
+    "t_1f15708c941420": 5,
+    "t_54b747efb7ab2e": 5,
+    "t_953c418f641c3f": 5,
+    "t_ac054dd8d0480e": 5,
+    "t_e98497eefd2dd1": 5
+  }
+}

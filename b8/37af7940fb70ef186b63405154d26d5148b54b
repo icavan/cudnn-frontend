@@ -1,0 +1,24 @@
+docs/operations/sparse_attention/csa.md
+  h_4fcb07cc3ccaae 621,625,630-631,634-635,637-638,644,681-683
+python/cudnn/csa/selection_cp/__init__.py
+  h_4fcb07cc3ccaae 15,17,25-30,56-79,82-83,86-87,90-103,107-108,110-112,114-128,324,330-331,338-340,342-343,350-354,390,431-448,462,464,495-496,502-503,505-506,512-513,546-547,554-555,582-594,600-603,606-612,614,618,621-627,632-634,638,641-643,648,687-688,696,699-700,703,706,709-714
+python/cudnn/csa/selection_cp/_layout.py
+  h_4fcb07cc3ccaae 63,97-102
+python/cudnn/ops/dsa/__init__.py
+  h_4fcb07cc3ccaae 9
+test/python/api_index/api_index.txt
+  h_4fcb07cc3ccaae 1674-1684
+test/python/compressed_sparse_attention/cutedsl/test_selection_cp.py
+  h_4fcb07cc3ccaae 444,517,565-569,577,581-583,599,610-614,712,724-732,738-739,878-879,912,932-989
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "b837af7940fb70ef186b63405154d26d5148b54b",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
