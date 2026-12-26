@@ -1,0 +1,18 @@
+python/cudnn/moe_ep/_nvfp4_fused.py
+  h_4fcb07cc3ccaae 21-22,124-128,227,491,535-536,539,541-544,549-550,552-554,556,558,592,1065-1073,1076,1078,1080-1081,1088-1096
+python/cudnn/moe_ep/_trt_blackwell/helpers/ptx_helpers.py
+  h_4fcb07cc3ccaae 726
+test/python/moe_ep/test_nvfp4_megamoe_forward.py
+  h_4fcb07cc3ccaae 563-575
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "70bd4152b5421bef373febf8a0706d0311bfb7a3",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

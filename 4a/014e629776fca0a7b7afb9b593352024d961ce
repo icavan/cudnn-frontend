@@ -1,0 +1,18 @@
+docs/operations/block_scaling/nvfp4_fused_training_ops.md
+  h_4fcb07cc3ccaae 8
+python/cudnn/quantize/nvfp4_training/fused_api.py
+  h_4fcb07cc3ccaae 100,189,201,205,225,359,396,462,467,504,593-594,702-703,720-723
+test/python/quantize/cutedsl/test_nvfp4_fused_training_ops.py
+  h_4fcb07cc3ccaae 21,27,469-470,473-474,546-577
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4a014e629776fca0a7b7afb9b593352024d961ce",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}
