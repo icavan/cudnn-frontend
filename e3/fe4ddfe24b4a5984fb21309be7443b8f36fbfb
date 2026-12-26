@@ -1,0 +1,33 @@
+python/cudnn/sdpa/fwd/engines.py
+  s_d99475ed628d99::t_36eb12af7ee2bb 3348-3352
+python/cudnn/sdpa/fwd/kernels/sm90/d128_f16_multi_q/kernel.py
+  s_d99475ed628d99::t_36eb12af7ee2bb 3219-3231
+python/cudnn/sdpa/fwd/kernels/sm90/f16_three_wg/contract.py
+  s_d99475ed628d99::t_36eb12af7ee2bb 113
+test/python/sdpa/frost/test_sdpa_fwd_score_stats.py
+  s_d99475ed628d99::t_36eb12af7ee2bb 142
+  s_d99475ed628d99::t_6d12b2fb3f5de6 27,132-141
+  s_d99475ed628d99::t_853439c0319d28 143-144
+python/cudnn/sdpa/frost/support/sm90.md
+  s_d99475ed628d99::t_36eb12af7ee2bb 126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "e3fe4ddfe24b4a5984fb21309be7443b8f36fbfb",
+  "prompts": {},
+  "sessions": {
+    "s_d99475ed628d99": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a291d1-1c86-7422-b7ba-3b44dc16f240",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_36eb12af7ee2bb": 1,
+    "t_6d12b2fb3f5de6": 1
+  }
+}

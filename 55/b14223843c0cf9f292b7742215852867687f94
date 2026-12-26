@@ -1,0 +1,25 @@
+python/cudnn/moe_ep/_nvfp4_pack.py
+  s_4555da39a615fa::t_a9a8d98d097e07 229-231
+  s_4555da39a615fa::t_380aabbeb033dd 44,465
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "55b14223843c0cf9f292b7742215852867687f94",
+  "prompts": {},
+  "sessions": {
+    "s_4555da39a615fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28514-b2ed-79b1-8d49-1d3e628e2ea4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_380aabbeb033dd": 10,
+    "t_418bdbc2446486": 10,
+    "t_a9a8d98d097e07": 10
+  }
+}

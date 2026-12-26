@@ -1,0 +1,30 @@
+python/cudnn/csa/selection_cp/_heuristic.py
+  s_265c708da658f1::t_c8490ccc506ae4 108-138,141-145,152-153,180-194,233-255,303,308-309,312-316,318-319
+  s_265c708da658f1::t_35ad128b0ece02 9-10,139-140,146-151,317,320,355-356,360-362
+python/cudnn/csa/selection_cp/_routing.py
+  s_265c708da658f1::t_c8490ccc506ae4 193-219,222,225,228-240
+  s_265c708da658f1::t_912ad58537e62b 6,12,245-248
+benchmark/csa/selection_cp_planner.md
+  s_265c708da658f1::t_949901a842f6a5 12-13,16-17
+test/python/compressed_sparse_attention/cutedsl/test_selection_cp.py
+  s_265c708da658f1::t_5de9aaf233511d 589-633
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "8c5860c63bb7b1de84835f674f5df68246105ba2",
+  "prompts": {},
+  "sessions": {
+    "s_265c708da658f1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298c5-8399-7570-a573-9b9d58fb3e4c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_c8490ccc506ae4": 9
+  }
+}

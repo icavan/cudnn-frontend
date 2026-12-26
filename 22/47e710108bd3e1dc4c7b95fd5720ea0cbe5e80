@@ -1,0 +1,25 @@
+benchmark/csa/selection_cp_training.py
+  s_265c708da658f1::t_b81a575293bcce 6,35-39,49-52,70-74,98,122,146
+python/cudnn/csa/selection_cp/__init__.py
+  s_265c708da658f1::t_591467ca2893d9 300-304,310
+python/cudnn/csa/selection_cp/_heuristic.py
+  s_265c708da658f1::t_3a2a78dab43d03 8,51-62
+test/python/compressed_sparse_attention/cutedsl/test_selection_cp.py
+  s_265c708da658f1::t_fde8caf67fbec3 649-687
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "2247e710108bd3e1dc4c7b95fd5720ea0cbe5e80",
+  "prompts": {},
+  "sessions": {
+    "s_265c708da658f1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298c5-8399-7570-a573-9b9d58fb3e4c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

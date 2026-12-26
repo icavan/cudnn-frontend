@@ -1,0 +1,32 @@
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_epilogue.py
+  h_4fcb07cc3ccaae 34,142,146,1738-1749,1751-1771,1773,1776-1789
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_extension.py
+  h_4fcb07cc3ccaae 126-135
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_kernel.py
+  h_4fcb07cc3ccaae 27,32-36,122-128,174-200,284-292,457-498,529-537,613,894,896,1604-1612,1726,1807,1991-1994,2074-2075,2082-2131,2148-2149,2283,2379-2380,2623-2624,2807-2808,2904-2905
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_mega_moe_kernel.py
+  h_4fcb07cc3ccaae 106-114,139-150,351-359,445-464,526-538,545-552,598-604,670-671
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_arch.py
+  h_4fcb07cc3ccaae 33-34,60-61,63-66,99
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_compile.py
+  h_4fcb07cc3ccaae 225-251
+python/cudnn/moe_ep/_tuning.py
+  h_4fcb07cc3ccaae 122-127
+test/python/moe_ep/probe_moe_ep_training_graph.py
+  h_4fcb07cc3ccaae 286-287
+test/python/moe_ep/test_moe_ep_forward.py
+  h_4fcb07cc3ccaae 1856-1857,1862-1870
+test/python/moe_ep/test_moe_ep_w4a8_backward.py
+  h_4fcb07cc3ccaae 623-773
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4f2296dc77c639a4ac9a5f40cac3aa70b643faed",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+python/cudnn/linear_attention/frost/kda_jax.py
+  h_68893c29d2db26 12,84,109,116-122,151-152,177-181,194,246,262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "b0872d959ca142a8270dcc895f7d25f8e845331b",
+  "prompts": {},
+  "humans": {
+    "h_68893c29d2db26": {
+      "author": "huanxian <yz262713@antgroup.com>"
+    }
+  }
+}

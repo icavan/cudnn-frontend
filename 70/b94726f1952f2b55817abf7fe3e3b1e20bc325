@@ -1,0 +1,24 @@
+test/python/sdpa/frost/test_sdpa_fwd_d128_sm90_routing.py
+  s_4555da39a615fa::t_2137840aa1a3e9 31-35,38,204,320-322,345-346,484,518,535,589,597
+  s_4555da39a615fa::t_74f0fd9800a080 503-505,571-573
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "70b94726f1952f2b55817abf7fe3e3b1e20bc325",
+  "prompts": {},
+  "sessions": {
+    "s_4555da39a615fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28514-b2ed-79b1-8d49-1d3e628e2ea4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2137840aa1a3e9": 7,
+    "t_74f0fd9800a080": 7
+  }
+}

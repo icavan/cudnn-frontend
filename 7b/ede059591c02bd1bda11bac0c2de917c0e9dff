@@ -1,0 +1,25 @@
+test/python/quantize/cutedsl/test_nvfp4_fused_training_ops.py
+  s_3da0513f158ede::t_f20f0dbefff0bf 26,32,734-735
+python/cudnn/quantize/nvfp4_training/fused_api.py
+  s_3da0513f158ede::t_665aaece337639 500-501
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "7bede059591c02bd1bda11bac0c2de917c0e9dff",
+  "prompts": {},
+  "sessions": {
+    "s_3da0513f158ede": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "e35ef5ec-b02d-4b1d-8f38-daf484ab25e2",
+        "model": "gemini-4-hydrogen-tiered-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_665aaece337639": 1,
+    "t_f20f0dbefff0bf": 1
+  }
+}

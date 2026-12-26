@@ -1,0 +1,86 @@
+docs/fe-oss-apis/dsa.md
+  s_4888f9eed93ecb::t_a34a2fc221fd85 236,238-256,479-485
+  s_4888f9eed93ecb::t_dca479860bbf0d 486
+test/python/determinism_goldens/README.md
+  s_4888f9eed93ecb::t_4aeca69d649439 423-478,483-529
+  s_4888f9eed93ecb::t_122c3e1b4c2538 479-482
+  s_4888f9eed93ecb::t_a34a2fc221fd85 408-422
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100_d576.py
+  s_4888f9eed93ecb::t_2dde331fb7c947 34-37,43,45-52,77-78,88-90,130-131,136,150,193,222,232,236,297,322-323,334,353
+  s_4888f9eed93ecb::t_414e86a94a5641 40-42
+  s_4888f9eed93ecb::t_c360fca1692e1e 114,209,287-288
+  s_4888f9eed93ecb::t_c0edaf26e97d5e 289
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100.py
+  s_4888f9eed93ecb::t_2dde331fb7c947 19,253-254,257-258,342,383,621-622,634-635,663-664
+  s_4888f9eed93ecb::t_c360fca1692e1e 67,90-91,269,287-288,321,400-401,421-422,467,552,680,687
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100.py
+  s_4888f9eed93ecb::t_c360fca1692e1e 388
+  s_4888f9eed93ecb::t_2dde331fb7c947 11-12
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_qcluster_sm100.py
+  s_4888f9eed93ecb::t_c360fca1692e1e 92,100,206,243,253,282,287,307,328,332-333,337-338
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h128_2cta.py
+  s_4888f9eed93ecb::t_f2a4879a0806c8 1179-1182
+  s_4888f9eed93ecb::t_c360fca1692e1e 1049,1054,1298-1301,1478,1519,1573-1592,1594-1614,3591,3631,3676
+  s_4888f9eed93ecb::t_2dde331fb7c947 14-15
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/api.py
+  s_4888f9eed93ecb::t_f2a4879a0806c8 717-718
+  s_4888f9eed93ecb::t_c360fca1692e1e 67-69,365,437-440,516-518,542-543,654-656,729
+  s_4888f9eed93ecb::t_2dde331fb7c947 86,300-304,385-388,419,482-483,492-493,563
+  s_4888f9eed93ecb::t_3529d812a8032e 657
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100_common.py
+  s_4888f9eed93ecb::t_2dde331fb7c947 37-38,60-61,150-151,167-170,180-181
+  s_4888f9eed93ecb::t_c360fca1692e1e 24-28
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h16.py
+  s_4888f9eed93ecb::t_2dde331fb7c947 9-10
+  s_4888f9eed93ecb::t_c360fca1692e1e 289
+docs/operations/determinism.md
+  s_4888f9eed93ecb::t_a34a2fc221fd85 37-41
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_deterministic.py
+  s_4888f9eed93ecb::t_c360fca1692e1e 265,276,663,674
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_dkv_writeback_sm100.py
+  s_4888f9eed93ecb::t_c360fca1692e1e 1-74
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_4888f9eed93ecb::t_f2a4879a0806c8 166,3063,3068,3076,3079-3080,3082,3084
+  s_4888f9eed93ecb::t_4bab38dd40db4b 3090-3091
+  s_4888f9eed93ecb::t_c360fca1692e1e 180,189,203,964-975,2059-2060,2075-2086,2090,3057-3062,3066-3067,3069-3075,3081,3083,3085-3089,3092-3095,3100-3114,3116-3120,3124-3295
+  s_4888f9eed93ecb::t_3f7d321549e251 36-42
+  s_4888f9eed93ecb::t_2e962e72e3e99d 3064-3065,3077-3078,3115,3122-3123
+  s_4888f9eed93ecb::t_468dab5724ed44 3096-3099
+  s_4888f9eed93ecb::t_376ac6a2f8906f 3121
+  s_4888f9eed93ecb::t_af4ac1903d3973 3296-3297
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h128_d576_2cta.py
+  s_4888f9eed93ecb::t_c360fca1692e1e 545-546,1065,1360,1362-1367,1374,1472,1526,1625,1670-1705,2026,4485-4493,4516,4549-4552
+  s_4888f9eed93ecb::t_f2a4879a0806c8 1072-1074,1291-1294,1551,1554-1574,4570-4573
+  s_4888f9eed93ecb::t_2dde331fb7c947 19-20
+  s_4888f9eed93ecb::t_fba198441880ea 1575
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "025d2ab919a753182c19a71ecea82ff31033f210",
+  "prompts": {},
+  "sessions": {
+    "s_4888f9eed93ecb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26096-128e-7b71-887e-0ba2ab5e81fa",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_122c3e1b4c2538": 2,
+    "t_24f3af63f32666": 2,
+    "t_2dde331fb7c947": 2,
+    "t_2e962e72e3e99d": 2,
+    "t_3f7d321549e251": 2,
+    "t_414e86a94a5641": 2,
+    "t_468dab5724ed44": 2,
+    "t_4aeca69d649439": 2,
+    "t_4bab38dd40db4b": 2,
+    "t_a34a2fc221fd85": 2,
+    "t_c360fca1692e1e": 2,
+    "t_f2a4879a0806c8": 2
+  }
+}
