@@ -48,6 +48,28 @@ def _bind(s, facts, thd, workspace=0x30000, stream=17):
     return s.native.bind(_pack(facts), prep._NATIVE_DENSE_INDICES, stream)
 
 
+@pytest.mark.cpu_only_test
+def test_dense_bias_null_score_max_rejected_before_launch():
+    # An integer address carries no observed span. Use the Python frame and a recorder, never a device launch.
+    spec, facts, frames = _spec(False)
+    spec.native = None
+    spec.has_score_max = spec.has_bias = True
+    spec.bias_expect = "bfloat16"
+    for name in ("bias_ptr", "bias_strides", "bias_extents", "score_max_ptr", "score_max_strides"):
+        spec.index[name] = len(spec.template)
+        spec.template.append(None)
+    sq, sk = spec.s_q_max, spec.s_k_max
+    facts["bias"] = prep.BufferFacts(0x30000, spec.bias_expect, (2, 0), sq * sk, (1, 1, sq, sk), (sq * sk, sq * sk, sk, 1))
+    facts["score_max"] = facts["lse"]._replace(ptr=0x40000, span=-1)
+    spec.fn(*prep.bind_dense(spec, facts, 17, 17))
+    assert frames[0][spec.index["score_max_ptr"]] == 0x40000
+    facts["score_max"] = facts["score_max"]._replace(ptr=0)
+    with pytest.raises(ValueError, match="score_max_tensor.*non-null"):
+        spec.fn(*prep.bind_dense(spec, facts, 17, 17))
+    assert len(frames) == 1
+
+
+@pytest.mark.cpu_only_test
 @pytest.mark.parametrize("dtype", ["float16", "bfloat16"])
 @pytest.mark.parametrize("permutation", list(itertools.permutations(range(3))))
 @pytest.mark.parametrize("wide", [False, True])
@@ -70,6 +92,7 @@ def test_dense_permutation_frames_match_python(dtype, permutation, wide):
         assert frames[-1][s.index["scale_softmax"]] == -0.25
 
 
+@pytest.mark.cpu_only_test
 @pytest.mark.parametrize("dtype", ["float16", "bfloat16"])
 @pytest.mark.parametrize("layout", [None, "NH", "HN"])
 @pytest.mark.parametrize("lens_form", [0, 1, 2, 3])
@@ -89,6 +112,7 @@ def test_thd_frames_preserve_lengths_and_natural_scale(dtype, layout, lens_form)
         assert frames[-1][s.index["scale_softmax"]] == scale
 
 
+@pytest.mark.cpu_only_test
 @pytest.mark.parametrize("thd", [False, True])
 @pytest.mark.parametrize("role", ["q", "k", "v", "o", "lse"])
 @pytest.mark.parametrize("bad", ["device", "dtype", "pointer", "span"])
@@ -103,6 +127,7 @@ def test_current_storage_still_rejects_after_warmup(thd, role, bad):
     assert not frames
 
 
+@pytest.mark.cpu_only_test
 def test_thd_fixed_batch_and_tensor_map_alignment():
     s, facts, frames = _spec(True)
     _bind(s, facts, True)
@@ -117,6 +142,7 @@ def test_thd_fixed_batch_and_tensor_map_alignment():
     assert not frames
 
 
+@pytest.mark.cpu_only_test
 @pytest.mark.parametrize("thd", [False, True])
 @pytest.mark.parametrize("slot", ["scale_softmax", "q_strides", "stream"])
 def test_missing_actual_host_slot_rejects(thd, slot):
