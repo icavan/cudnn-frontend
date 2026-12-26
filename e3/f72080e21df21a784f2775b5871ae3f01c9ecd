@@ -1,0 +1,29 @@
+python/cudnn/deepseek_sparse_attention/indexer_backward/indexer_backward_sm100.py
+  s_3a0daadfdd8c38::t_3de0e2ae3601db 1231,1460,1465,1879-1887
+  s_3a0daadfdd8c38::t_3e7cfa0a8ed9ad 105,130-136,1090,2194-2200,2464,2521,2589,2640,2979,2984,2986,3199
+docs/operations/determinism.md
+  s_3a0daadfdd8c38::t_b507fdcc3eecfa 1266-1268
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_indexer_backward.py
+  s_3a0daadfdd8c38::t_4c8b5b344ea35b 1057-1059,1307-1358,1360,1368
+test/python/determinism_goldens/README.md
+  s_3a0daadfdd8c38::t_b6be68911ad957 10051-10059
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "e3f72080e21df21a784f2775b5871ae3f01c9ecd",
+  "prompts": {},
+  "sessions": {
+    "s_3a0daadfdd8c38": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2873f-8872-7001-8742-7f62233d1a27",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3de0e2ae3601db": 6
+  }
+}

@@ -1,0 +1,22 @@
+benchmark/csa/selection_cp_planner.md
+  h_4fcb07cc3ccaae 14
+benchmark/csa/selection_cp_training.py
+  h_4fcb07cc3ccaae 169-174,178-203,211,217-218
+python/cudnn/csa/selection_cp/_heuristic.py
+  h_4fcb07cc3ccaae 142-146,162-171,173-180,183
+python/cudnn/deepseek_sparse_attention/indexer_forward/_compressed_top_k_sm100.py
+  h_4fcb07cc3ccaae 36,1027-1117,1119-1120,1125,1128-1130,1135,1140,1157-1159,1161,1163-1164,1176-1177
+test/python/compressed_sparse_attention/cutedsl/test_selection_cp.py
+  h_4fcb07cc3ccaae 18,224-238,487-493,510,578,585-592,743-744,748-754,756-766,771-807
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "deb0f38ec840d65ccd3c36b49ebaa06d661ec0fd",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

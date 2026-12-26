@@ -1,0 +1,30 @@
+python/cudnn/moe_ep/api.py
+  s_117251176880b6::t_e666e8db77aa89 564-567,628-651
+  s_117251176880b6::t_b4c33cd01a311c 652-655
+test/python/moe_ep/test_nvfp4_megamoe_forward.py
+  s_117251176880b6::t_54e526c1f55d6f 747
+  s_117251176880b6::t_9d3c8cb08fbc2a 696-701,705-707,709-710,717-722,724-746,748-749,754-757,766-774,785-789
+  s_117251176880b6::t_1c84bb6197c413 702-704,708,711-716,723,750-753,758-765,775-784
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "f93646e3f6cbec51f993703806105a7e99baa4e6",
+  "prompts": {},
+  "sessions": {
+    "s_117251176880b6": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "ff983775-917e-4479-a6ee-0cda2e4a98de",
+        "model": "gemini-4-hydrogen-tiered-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1c84bb6197c413": 1,
+    "t_54e526c1f55d6f": 1,
+    "t_9d3c8cb08fbc2a": 1,
+    "t_e666e8db77aa89": 1
+  }
+}

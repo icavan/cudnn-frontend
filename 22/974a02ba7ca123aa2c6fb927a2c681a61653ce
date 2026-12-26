@@ -1,0 +1,19 @@
+test/python/api_index/api_index.txt
+  s_8c73bad44dbe9c::t_af9a9b84cba5c7 364-372,415
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "22974a02ba7ca123aa2c6fb927a2c681a61653ce",
+  "prompts": {},
+  "sessions": {
+    "s_8c73bad44dbe9c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1b16d-9da3-7922-803a-edf2a6ceebb1",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

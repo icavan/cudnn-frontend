@@ -1,0 +1,35 @@
+python/cudnn/sdpa/fwd/config_sm90.py
+  s_d99475ed628d99::t_152f8e9954c66c 953-954
+python/cudnn/sdpa/fwd/engines.py
+  s_d99475ed628d99::t_152f8e9954c66c 1551
+test/python/sdpa/frost/test_sdpa_fwd_thd_sm90_offsets.py
+  s_d99475ed628d99::t_e98497eefd2dd1 82,92,184,575-576,578-594,598-606,608-609,613-625,627,630,635,642,646,651-652,672-673
+  s_d99475ed628d99::t_54b747efb7ab2e 659-663,669,671,674
+python/cudnn/sdpa/fwd/api_dsl.py
+  s_d99475ed628d99::t_953c418f641c3f 6384-6385
+  s_d99475ed628d99::t_152f8e9954c66c 6505,6824
+test/python/sdpa/frost/test_sdpa_fwd_score_stats.py
+  s_d99475ed628d99::t_01710a08c07a1d 107-115,120-122,188
+docs/operations/determinism.md
+  s_d99475ed628d99::t_953c418f641c3f 221-222
+test/python/determinism_goldens/README.md
+  s_d99475ed628d99::t_54b747efb7ab2e 15625,15627,15629-15631,15634,15640
+python/cudnn/sdpa/frost/support/sm90.md
+  s_d99475ed628d99::t_953c418f641c3f 92,135-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "60ed8b7b6f4d45731d28f9caa9d2b89a65019fd2",
+  "prompts": {},
+  "sessions": {
+    "s_d99475ed628d99": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a291d1-1c86-7422-b7ba-3b44dc16f240",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

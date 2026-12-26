@@ -1,0 +1,39 @@
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_deterministic.py
+  s_0438aaaf8074fd::t_b475ea2b55e12b 879
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_2cta_rank_shard.py
+  s_0438aaaf8074fd::t_61172844a0068e 247-248,604-606,858-859,866-870,899-910,914-917,1074-1078,1082-1087,1248,1304,1368-1370,1377-1385,1387,1480,1493,1502-1514,1518
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h128_d576_2cta.py
+  s_0438aaaf8074fd::t_a00f78efdc8db3 498-539,745-759,6395,6398,6402,6420,6433,6435,6440,6454
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h128_d576_2cta_rank_shard.py
+  s_0438aaaf8074fd::t_9e649685b1dd3f 274-280,283-284,319-323
+  s_0438aaaf8074fd::t_f3daeaac99b0f0 324
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_rank_shard_m64.py
+  s_0438aaaf8074fd::t_10a3bdaf669d52 98-99,127-129,221,223-230,271-307,450,492,617,626-627,662,667,762,855,861-873,931,937-942,945,948-950,953-954,966,977-987,992,995-996,1001,1005-1009,1012-1023,1043-1047,1166-1167,1493-1497
+  s_0438aaaf8074fd::t_4cb03f813bcf51 101,944,951-952,955,1156,1161,1168-1231,1234-1268,1272,1275,1278-1279,1282-1284,1289,1291-1292
+  s_0438aaaf8074fd::t_939374b04bfa94 246-247,457-459,946-947,968
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "3e9ac89aa86059654815cb847ef486c848c86b85",
+  "prompts": {},
+  "sessions": {
+    "s_0438aaaf8074fd": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "668df7e9-12de-408e-aa59-4abc5de15973",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_10a3bdaf669d52": 5,
+    "t_4cb03f813bcf51": 5,
+    "t_61172844a0068e": 5,
+    "t_939374b04bfa94": 5,
+    "t_9e649685b1dd3f": 5,
+    "t_a00f78efdc8db3": 5,
+    "t_b475ea2b55e12b": 5
+  }
+}

@@ -1,0 +1,28 @@
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_execute.py
+  s_f2d75390bf7fd4::t_64551820098934 113-114,247-248
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_stage_kernel.py
+  s_f2d75390bf7fd4::t_5f6d4fa2d11db4 12-13,16-49,57,60,63,111-113,115-116,121-142,148-157
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_stage.py
+  s_f2d75390bf7fd4::t_091948ce0f53c4 136-137,145-146,148,164,175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "98c91711cef7141c8d8a20943e80fa14173742d7",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_091948ce0f53c4": 11,
+    "t_5f6d4fa2d11db4": 11,
+    "t_64551820098934": 11
+  }
+}

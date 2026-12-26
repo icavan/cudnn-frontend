@@ -1,0 +1,53 @@
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/schedulers/work_id_claim.py
+  s_f2d75390bf7fd4::t_5b51e29ba34397 4,666-668,686-688,690-698
+  s_f2d75390bf7fd4::t_80cc8fec7c1acb 605-606,609-611
+  s_f2d75390bf7fd4::t_58c40091ef1087 536-544,546-548
+  s_f2d75390bf7fd4::t_9aedca5c45e67c 530-535,545,549-604,607-608,612-613,621-622,629-633,680-685,689,1018
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/schedulers/fc12_scheduler.py
+  s_f2d75390bf7fd4::t_d9324f6469d689 73,85,88-89,91-92,1352
+  s_f2d75390bf7fd4::t_9a7caddcea0441 1075,1080
+  s_f2d75390bf7fd4::t_258fe66e96fbfc 98-102,1072-1073,1076,1079
+  s_f2d75390bf7fd4::t_6bb9d830e73f20 1495
+  s_f2d75390bf7fd4::t_e6b1b8a3f17faa 96-97,103,992,1020,1069-1071,1074,1077-1078,1081-1086,1315,1348-1349,1376-1379,1393,1396-1399,1408-1412,1414-1432,1496-1505,1613-1615
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_kernel.py
+  s_f2d75390bf7fd4::t_f5858f20d7d3f9 519,2133,2142,2146-2148,2155-2157
+  s_f2d75390bf7fd4::t_fbf5e4d2076743 298-301,304,506-513
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/schedulers/non_clc_mixed_cga.py
+  s_f2d75390bf7fd4::t_c7b5c882be0238 21,415-435,443-444,464-465
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_compile.py
+  s_f2d75390bf7fd4::t_4a745dd59c64a9 253-255
+  s_f2d75390bf7fd4::t_4089c29f19a473 252,256,266-267,276-279
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "af30ead4638d852e23ad6ea6f681249ecb12eb9d",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_258fe66e96fbfc": 11,
+    "t_4089c29f19a473": 11,
+    "t_4a745dd59c64a9": 11,
+    "t_58c40091ef1087": 11,
+    "t_5b51e29ba34397": 11,
+    "t_6bb9d830e73f20": 11,
+    "t_80cc8fec7c1acb": 11,
+    "t_9a7caddcea0441": 11,
+    "t_9aedca5c45e67c": 11,
+    "t_a84d92dcd423dc": 11,
+    "t_c7b5c882be0238": 11,
+    "t_d9324f6469d689": 11,
+    "t_e6b1b8a3f17faa": 11,
+    "t_f5858f20d7d3f9": 11,
+    "t_fbf5e4d2076743": 11
+  }
+}

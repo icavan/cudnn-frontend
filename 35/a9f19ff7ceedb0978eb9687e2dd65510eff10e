@@ -1,0 +1,27 @@
+python/cudnn/linear_attention/frost/kernel/kda_chain_forward_f16.py
+  s_257a3847fdd99d::t_1556ca5cc55380 149-151
+python/cudnn/linear_attention/jax_api.py
+  s_257a3847fdd99d::t_37855d82031ea9 501-504,553-555
+python/cudnn/linear_attention/ops/kda.py
+  s_257a3847fdd99d::t_c47c6ee259647e 1664-1668
+test/python/linear_attention/frost/test_kda_decay_probe.py
+  s_257a3847fdd99d::t_ec5e6f009287e8 24-33,82-85,90-108,134,150,160
+test/python/linear_attention/jax/test_kda_jax.py
+  s_257a3847fdd99d::t_f5a870d7f5404c 544,552-553,564-572
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "35a9f19ff7ceedb0978eb9687e2dd65510eff10e",
+  "prompts": {},
+  "sessions": {
+    "s_257a3847fdd99d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a291d9-faca-7df2-9188-7b95b4ed08fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

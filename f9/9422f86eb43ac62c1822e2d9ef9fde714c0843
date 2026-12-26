@@ -1,0 +1,21 @@
+python/cudnn/linear_attention/frost/kernel/kda_chain_forward_f16.py
+  s_257a3847fdd99d::t_1c985f538fb9b2 103-105,118-119,136,139,143
+test/python/linear_attention/frost/test_kda_decay_probe.py
+  s_257a3847fdd99d::t_af06b9b1a1edb7 81-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "f99422f86eb43ac62c1822e2d9ef9fde714c0843",
+  "prompts": {},
+  "sessions": {
+    "s_257a3847fdd99d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a291d9-faca-7df2-9188-7b95b4ed08fa",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

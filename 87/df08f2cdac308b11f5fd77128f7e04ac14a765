@@ -1,0 +1,23 @@
+python/cudnn/deepseek_sparse_attention/indexer_backward/indexer_backward_sm100.py
+  s_407d55e9834d57::t_d7ccca118671a4 188-199,1036,1442-1446,1515-1519,1522-1523,1980,2623,2674,3029
+  s_407d55e9834d57::t_7abb3d618ed316 1159,1198-1199,1646,1679,1759-1760,2058,2096-2097,2262,2708-2709
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_indexer_backward.py
+  s_407d55e9834d57::t_32685cf9e6c407 3753
+  s_407d55e9834d57::t_fd08d392c0ad30 3746,3748-3752
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "87df08f2cdac308b11f5fd77128f7e04ac14a765",
+  "prompts": {},
+  "sessions": {
+    "s_407d55e9834d57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1d43c-9577-7b03-8559-4a90388a6113",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  }
+}

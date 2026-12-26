@@ -1,0 +1,14 @@
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_dense_indexer_backward.py
+  h_4fcb07cc3ccaae 538
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c0a7d6d351480566d97e3dbc26c2124799de133c",
+  "prompts": {},
+  "humans": {
+    "h_4fcb07cc3ccaae": {
+      "author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

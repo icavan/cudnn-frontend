@@ -1,0 +1,24 @@
+python/cudnn/deepseek_sparse_attention/score_recompute/indexer_score_unified_sm100.py
+  s_3a0daadfdd8c38::t_4a1617a88513c4 111-113,704,857
+python/cudnn/deepseek_sparse_attention/score_recompute/indexer_score_unified_sm100_mxfp8.py
+  s_3a0daadfdd8c38::t_4a1617a88513c4 834,998
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "2f75dda3feab8e69a3f999b2a0d2da3eef250371",
+  "prompts": {},
+  "sessions": {
+    "s_3a0daadfdd8c38": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2873f-8872-7001-8742-7f62233d1a27",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4a1617a88513c4": 15
+  }
+}

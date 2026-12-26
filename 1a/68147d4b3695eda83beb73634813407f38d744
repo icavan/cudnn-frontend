@@ -1,0 +1,35 @@
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_fc12_kernel.py
+  s_f2d75390bf7fd4::t_d93e7237278a1c 3138-3145
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_kernel.py
+  s_f2d75390bf7fd4::t_a6ffc98f24e266 635,2823-2824,2899
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/helpers/ptx_helpers.py
+  s_f2d75390bf7fd4::t_99e916a96b8b52 521-534
+  s_f2d75390bf7fd4::t_3db34b37aa4ca7 520
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_epilogue.py
+  s_f2d75390bf7fd4::t_892245840d99ab 37,147,278-292,295,437-440,1021-1046,1051,1061-1063,1121-1140,1161-1166,1277-1278,1283-1287,1289-1298,1303-1334,1336-1344,1572-1599,1633,1643-1645
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_fc12_epilogue.py
+  s_f2d75390bf7fd4::t_b7a12824c21a4b 29,224-229,1203-1228,1243-1244,1247,1289-1317,1319-1330,1368,1371-1391,1393-1432,1435-1447,1449,1454,1523,1531-1532,1541-1562,1602-1603,1606,1661,1741
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "1a68147d4b3695eda83beb73634813407f38d744",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_892245840d99ab": 11,
+    "t_99e916a96b8b52": 11,
+    "t_a6ffc98f24e266": 11,
+    "t_b7a12824c21a4b": 11,
+    "t_d93e7237278a1c": 11
+  }
+}

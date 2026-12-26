@@ -1,0 +1,28 @@
+test/python/moe_ep/test_moe_ep_backward.py
+  s_4555da39a615fa::t_45054bdbb9bd92 1428-1429
+  s_4555da39a615fa::t_e4927a7ebed861 1438
+  s_4555da39a615fa::t_711ef32da29891 1409-1410,1423,1425-1426,1439-1445,1447
+docs/operations/moe_ep.md
+  s_4555da39a615fa::t_45054bdbb9bd92 929-931,999-1003
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "3c63fcd43d6919ae3a6fea7c994e301dd967a98a",
+  "prompts": {},
+  "sessions": {
+    "s_4555da39a615fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28514-b2ed-79b1-8d49-1d3e628e2ea4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_45054bdbb9bd92": 2,
+    "t_711ef32da29891": 2,
+    "t_e4927a7ebed861": 2
+  }
+}

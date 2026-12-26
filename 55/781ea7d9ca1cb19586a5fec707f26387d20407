@@ -1,0 +1,22 @@
+docs/operations/pointwise/oblivious_uniform.md
+  s_3a0daadfdd8c38::t_ee36d50f8395b3 86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "55781ea7d9ca1cb19586a5fec707f26387d20407",
+  "prompts": {},
+  "sessions": {
+    "s_3a0daadfdd8c38": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2873f-8872-7001-8742-7f62233d1a27",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_ee36d50f8395b3": 25
+  }
+}
