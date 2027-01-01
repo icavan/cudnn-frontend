@@ -393,27 +393,30 @@ def compile_or_get(
             prepared.architecture,
             signature,
         ),
+        prepared.backward_state_offset,
+        int(getattr(prepared.kernel, "backward_state_bytes", 0)),
     )
     with _COMPILE_LOCK:
         cached = _COMPILE_CACHE.get(key)
         if cached is not None:
             return cached
-        if torch.cuda.is_current_stream_capturing():
-            raise RuntimeError("MXFP8 kernel must be compiled before CUDA graph capture")
+        with torch.cuda.device(prepared.device):
+            if torch.cuda.is_current_stream_capturing():
+                raise RuntimeError("MXFP8 kernel must be compiled before CUDA graph capture")
 
-        compile_kwargs = build_runtime_kwargs(
-            inputs,
-            resources,
-            weight_storage_mode=prepared.config.weight_storage_mode,
-        )
-        compiled = CompiledMxfp8Kernel(
-            key=key,
-            callable=_compile_kernel(prepared.kernel, compile_kwargs),
-            fingerprint=build_kernel_fingerprint(
-                prepared,
-                signature,
-            ),
-        )
+            compile_kwargs = build_runtime_kwargs(
+                inputs,
+                resources,
+                weight_storage_mode=prepared.config.weight_storage_mode,
+            )
+            compiled = CompiledMxfp8Kernel(
+                key=key,
+                callable=_compile_kernel(prepared.kernel, compile_kwargs),
+                fingerprint=build_kernel_fingerprint(
+                    prepared,
+                    signature,
+                ),
+            )
         _COMPILE_CACHE[key] = compiled
         return compiled
 

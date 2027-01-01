@@ -432,7 +432,8 @@ class GroupedGemmWgradBlockScaledAPI(APIBase):
 
         if not torch.cuda.is_available():
             raise RuntimeError("CUDA is not available")
-        device = torch.cuda.current_device()
+        a_device = self.a_desc.device
+        device = torch.cuda.current_device() if a_device.type != "cuda" or a_device.index is None else int(a_device.index)
         from cudnn.tensor_adapter import has_tcgen05
 
         major, minor = torch.cuda.get_device_capability(device)
@@ -474,19 +475,22 @@ class GroupedGemmWgradBlockScaledAPI(APIBase):
             **options,
         )
 
-        hardware_info = cutlass.utils.HardwareInfo()
-        max_active_clusters = hardware_info.get_max_active_clusters(self.cluster_shape_mn[0] * self.cluster_shape_mn[1])
-        if self.persistent_grid_divisor > 1:
-            max_active_clusters = max(1, max_active_clusters // self.persistent_grid_divisor)
-        self._workspace_bytes = max(kernel.get_workspace_bytes(), 1)
-        self._workspace = torch.empty(self._workspace_bytes, dtype=torch.uint8, device=self.a_desc.device)
-        self._scratch_nbytes = self._workspace_bytes if self.atomic_counter_claim else 0
-        fake_stream = make_fake_stream(use_tvm_ffi_env_stream=False)
+        a_device = self.a_desc.device
+        dev_idx = torch.cuda.current_device() if a_device.type != "cuda" or a_device.index is None else int(a_device.index)
+        with torch.cuda.device(dev_idx):
+            hardware_info = cutlass.utils.HardwareInfo(device_id=dev_idx)
+            max_active_clusters = hardware_info.get_max_active_clusters(self.cluster_shape_mn[0] * self.cluster_shape_mn[1])
+            if self.persistent_grid_divisor > 1:
+                max_active_clusters = max(1, max_active_clusters // self.persistent_grid_divisor)
+            self._workspace_bytes = max(kernel.get_workspace_bytes(), 1)
+            self._workspace = torch.empty(self._workspace_bytes, dtype=torch.uint8, device=self.a_desc.device)
+            self._scratch_nbytes = self._workspace_bytes if self.atomic_counter_claim else 0
+            fake_stream = make_fake_stream(use_tvm_ffi_env_stream=False)
 
-        if self.weight_mode == MoEWeightMode.DENSE:
-            self._compile_dense(kernel, max_active_clusters, fake_stream)
-        else:
-            self._compile_discrete(kernel, max_active_clusters, fake_stream)
+            if self.weight_mode == MoEWeightMode.DENSE:
+                self._compile_dense(kernel, max_active_clusters, fake_stream)
+            else:
+                self._compile_discrete(kernel, max_active_clusters, fake_stream)
 
         if self.sample_a_tensor is not None:
             del self.sample_a_tensor

@@ -15,9 +15,18 @@ from ...._cutlass_compat import AddressSpace, SmemAllocator
 
 
 @cute.jit
+def _fmax_nan(a: Float32, b: Float32) -> Float32:
+    return inline_ptx(
+        "max.NaN.f32 $0, $1, $2;",
+        write_only_types=[Float32],
+        read_only_args=[a, b],
+    )
+
+
+@cute.jit
 def _fmax_abs(acc: Float32, v: Float32) -> Float32:
     return inline_ptx(
-        "{ .reg .f32 a; abs.f32 a, $2; max.f32 $0, $1, a; }",
+        "{ .reg .f32 a; abs.f32 a, $2; max.NaN.f32 $0, $1, a; }",
         write_only_types=[Float32],
         read_only_args=[acc, v],
     )
@@ -26,7 +35,7 @@ def _fmax_abs(acc: Float32, v: Float32) -> Float32:
 @cute.jit
 def _bf16x2_max(a: Uint32, b: Uint32) -> Uint32:
     return inline_ptx(
-        "max.bf16x2 $0, $1, $2;",
+        "max.NaN.bf16x2 $0, $1, $2;",
         write_only_types=[Uint32],
         read_only_args=[a, b],
     )
@@ -34,19 +43,19 @@ def _bf16x2_max(a: Uint32, b: Uint32) -> Uint32:
 
 @cute.jit
 def _bf16x2_absmax4(u0: Uint32, u1: Uint32, u2: Uint32, u3: Uint32) -> Float32:
-    # Exact absmax over 8 BF16 elements packed in 4 Uint32 (4 x bf16x2) -> Float32.
+    # Exact NaN-propagating absmax over 8 BF16 elements packed in 4 Uint32 -> Float32.
     return inline_ptx(
         "{ .reg .b32 m0, m1, m2, hi, lo; "
         "and.b32 m0, $1, 0x7FFF7FFF; "
         "and.b32 m1, $2, 0x7FFF7FFF; "
-        "max.bf16x2 m0, m0, m1; "
+        "max.NaN.bf16x2 m0, m0, m1; "
         "and.b32 m1, $3, 0x7FFF7FFF; "
         "and.b32 m2, $4, 0x7FFF7FFF; "
-        "max.bf16x2 m1, m1, m2; "
-        "max.bf16x2 m0, m0, m1; "
+        "max.NaN.bf16x2 m1, m1, m2; "
+        "max.NaN.bf16x2 m0, m0, m1; "
         "shl.b32 lo, m0, 16; "
         "and.b32 hi, m0, 0xFFFF0000; "
-        "max.f32 $0, lo, hi; }",
+        "max.NaN.f32 $0, lo, hi; }",
         write_only_types=[Float32],
         read_only_args=[u0, u1, u2, u3],
     )
@@ -55,6 +64,7 @@ def _bf16x2_absmax4(u0: Uint32, u1: Uint32, u2: Uint32, u3: Uint32) -> Float32:
 @cute.jit
 def _scale2(amax0: Float32, amax1: Float32):
     # Compute two MXFP4 upward E8M0 scales in one cvt.rp.satfinite.ue8m0x2.f32.
+    # For NaN (e == 255), preserve 0xFF scale and use 0.0 reciprocal instead of -Inf.
     raw0 = amax0 * Float32(1.0 / 6.0)
     raw1 = amax1 * Float32(1.0 / 6.0)
     bits = inline_ptx(
@@ -65,8 +75,8 @@ def _scale2(amax0: Float32, amax1: Float32):
     b = Int32(bits)
     e0 = b & 255
     e1 = (b >> 8) & 255
-    r0_bits = cutlass.select_(e0 == 254, Int32(0x00400000), (254 - e0) << 23)
-    r1_bits = cutlass.select_(e1 == 254, Int32(0x00400000), (254 - e1) << 23)
+    r0_bits = cutlass.select_(e0 == 254, Int32(0x00400000), cutlass.select_(e0 == 255, Int32(0), (254 - e0) << 23))
+    r1_bits = cutlass.select_(e1 == 254, Int32(0x00400000), cutlass.select_(e1 == 255, Int32(0), (254 - e1) << 23))
     return e0.to(Uint8), r0_bits.bitcast(Float32), e1.to(Uint8), r1_bits.bitcast(Float32)
 
 
@@ -177,7 +187,9 @@ class W4A8QuantizeKernel:
                     )
                     cute.copy(copy_128_u32, cute.make_tensor(x_u32_ptr, cute.make_layout(4)), r_u32)
                     amax = _bf16x2_absmax4(r_u32[0], r_u32[1], r_u32[2], r_u32[3])
-                    row_amaxes[i] = cute.arch.warp_reduction_max(amax, threads_in_group=4)
+                    amax = _fmax_nan(amax, cute.arch.shuffle_sync(amax, lane ^ 1))
+                    amax = _fmax_nan(amax, cute.arch.shuffle_sync(amax, lane ^ 2))
+                    row_amaxes[i] = amax
                     for k in cutlass.range_constexpr(4):
                         pair = Int32(r_u32[k])
                         abs_pair = Uint32(pair & Int32(0x7FFF7FFF))
@@ -198,7 +210,9 @@ class W4A8QuantizeKernel:
                             v = r_f32[k]
                             values[i, half_k * 4 + k] = v
                             amax = _fmax_abs(amax, v)
-                    row_amaxes[i] = cute.arch.warp_reduction_max(amax, threads_in_group=4)
+                    amax = _fmax_nan(amax, cute.arch.shuffle_sync(amax, lane ^ 1))
+                    amax = _fmax_nan(amax, cute.arch.shuffle_sync(amax, lane ^ 2))
+                    row_amaxes[i] = amax
 
             for p in cutlass.range_constexpr(2):
                 i0 = p * 2
@@ -243,7 +257,7 @@ class W4A8QuantizeKernel:
                     for i in cutlass.range_constexpr(4):
                         amax = _fmax_abs(amax, values[i, j])
                     for delta in cutlass.range_constexpr(3):
-                        amax = cute.arch.fmax(amax, cute.arch.shuffle_sync(amax, lane ^ (4 << delta)))
+                        amax = _fmax_nan(amax, cute.arch.shuffle_sync(amax, lane ^ (4 << delta)))
                     col_amaxes[j] = amax
             for p in cutlass.range_constexpr(4):
                 j0 = p * 2
@@ -310,3 +324,5 @@ class W4A8QuantizeKernel:
         (sf + sf_base_u32 + atom_sf * 128 + tid).store(s_sf[tid])
         s_sft_u32 = cute.recast_tensor(s_sft_b, Uint32)
         (sft + sf_base_u32 + atom_sft * 128 + tid).store(s_sft_u32[tid])
+
+    _kernel.set_name_prefix("cudnn")

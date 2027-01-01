@@ -587,8 +587,9 @@ class _Mxfp8TrainingState:
                 raise RuntimeError("private training state is closed")
             if self._runtime is not None and self._workspace is not None and self._workspace.allocated:
                 return
-            if torch.cuda.is_current_stream_capturing():
-                raise RuntimeError("private training state must be prepared before CUDA graph capture")
+            with torch.cuda.device(self.device):
+                if torch.cuda.is_current_stream_capturing():
+                    raise RuntimeError("private training state must be prepared before CUDA graph capture")
             _runtime_debug(
                 "training-state.prepare.begin",
                 local_bytes=sum(region.nbytes for region in self.requirements.local_regions),
@@ -707,7 +708,7 @@ class _Mxfp8TrainingState:
                     finally:
                         barrier_watchdog.close()
                     _runtime_debug("training-state.rank-barrier.end")
-            except Exception:
+            except BaseException:
                 self.combine_buffers = None
                 if self._workspace is not None:
                     self._workspace.close()

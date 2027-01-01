@@ -419,17 +419,18 @@ def compile_backward_or_get(
         cached = _COMPILE_CACHE.get(key)
         if cached is not None:
             return cached
-        if torch.cuda.is_current_stream_capturing():
-            raise RuntimeError("MXFP8 backward kernel must be compiled before capture")
-        runtime_kwargs = build_backward_runtime_kwargs(
-            inputs,
-            resources,
-            weight_storage_mode=prepared.config.weight_storage_mode,
-        )
-        compiled = CompiledMxfp8BackwardKernel(
-            key=key,
-            callable=_compile_kernel(prepared.kernel, runtime_kwargs),
-        )
+        with torch.cuda.device(prepared.device):
+            if torch.cuda.is_current_stream_capturing():
+                raise RuntimeError("MXFP8 backward kernel must be compiled before capture")
+            runtime_kwargs = build_backward_runtime_kwargs(
+                inputs,
+                resources,
+                weight_storage_mode=prepared.config.weight_storage_mode,
+            )
+            compiled = CompiledMxfp8BackwardKernel(
+                key=key,
+                callable=_compile_kernel(prepared.kernel, runtime_kwargs),
+            )
         _COMPILE_CACHE[key] = compiled
         return compiled
 

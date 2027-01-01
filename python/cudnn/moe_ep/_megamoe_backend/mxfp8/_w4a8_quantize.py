@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 
 import torch
@@ -19,6 +20,7 @@ from ..._types import (
     MoeFormat,
 )
 from ..._validation import validate_native_backward_weights, validate_native_forward_weights, validate_training_non_aliasing
+from ._arch import architecture_for
 from ._cutedsl import require_megamoe_cutedsl
 
 _KERNELS = {}
@@ -47,33 +49,44 @@ def _allocate(e, h, i, device):
 
 
 def _bind(x, forward, backward, interleave):
-    key = x.device.index, x.dtype, interleave
-    if key not in _KERNELS:
-        if torch.cuda.is_current_stream_capturing():
-            raise RuntimeError("warm up quantize_weights with the same dtype and layout before capture")
-        require_megamoe_cutedsl()
-
-    import cuda.bindings.driver as cuda
-    import cutlass
-    import cutlass.cute as cute
-    from cutlass.cute.runtime import make_ptr
-
-    from ...._cutlass_compat import AddressSpace
-
-    def ptr(dtype, tensor):
-        return make_ptr(dtype, tensor.data_ptr(), AddressSpace.gmem, assumed_align=16)
-
-    args = (
-        ptr(cutlass.BFloat16 if x.dtype == torch.bfloat16 else cutlass.Float32, x),
-        ptr(cutlass.Uint32, forward.payload),
-        ptr(cutlass.Uint32, forward.scale),
-        ptr(cutlass.Uint32, backward.payload),
-        ptr(cutlass.Uint32, backward.scale),
-        *(cutlass.Int32(n) for n in x.shape),
-        cuda.CUstream(torch.cuda.current_stream().cuda_stream),
-    )
+    device = x.device
+    dev_idx = torch.cuda.current_device() if device.index is None else int(device.index)
+    key = dev_idx, x.dtype, interleave
     with _LOCK:
         kernel = _KERNELS.get(key)
+        if kernel is None:
+            if torch.cuda.is_current_stream_capturing():
+                raise RuntimeError("warm up quantize_weights with the same dtype and layout before capture")
+            require_megamoe_cutedsl()
+            capability = torch.cuda.get_device_capability(device)
+            architecture = architecture_for(capability)
+            if not architecture.supports_w4a8:
+                raise NotImplementedError(f"quantize_weights requires Blackwell SM100/SM103, got {architecture.name}")
+            configured = os.environ.get("CUTE_DSL_ARCH")
+            if configured is None:
+                os.environ["CUTE_DSL_ARCH"] = architecture.cute_dsl_arch
+            elif configured not in architecture.cute_dsl_arch_spellings:
+                raise RuntimeError(f"CUTE_DSL_ARCH must target {architecture.cute_dsl_arch} for {architecture.name} W4A8 quantize, got {configured!r}")
+
+        import cuda.bindings.driver as cuda
+        import cutlass
+        import cutlass.cute as cute
+        from cutlass.cute.runtime import make_ptr
+
+        from ...._cutlass_compat import AddressSpace
+
+        def ptr(dtype, tensor):
+            return make_ptr(dtype, tensor.data_ptr(), AddressSpace.gmem, assumed_align=16)
+
+        args = (
+            ptr(cutlass.BFloat16 if x.dtype == torch.bfloat16 else cutlass.Float32, x),
+            ptr(cutlass.Uint32, forward.payload),
+            ptr(cutlass.Uint32, forward.scale),
+            ptr(cutlass.Uint32, backward.payload),
+            ptr(cutlass.Uint32, backward.scale),
+            *(cutlass.Int32(n) for n in x.shape),
+            cuda.CUstream(torch.cuda.current_stream(device).cuda_stream),
+        )
         if kernel is None:
             from ._w4a8_quantize_kernel import W4A8QuantizeKernel
 

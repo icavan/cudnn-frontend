@@ -378,8 +378,9 @@ class Mxfp8Backend:
                         raise RuntimeError("MoeEp MXFP8 backend is closed")
                     if self._training_state is not None:
                         raise RuntimeError("MoeEp training is already prepared")
-                    if torch.cuda.is_current_stream_capturing():
-                        raise RuntimeError("private training state must be prepared before CUDA graph capture")
+                    with torch.cuda.device(self.device):
+                        if torch.cuda.is_current_stream_capturing():
+                            raise RuntimeError("private training state must be prepared before CUDA graph capture")
                     state = self._build_training_state(enable_combine_wgrad=enable_combine_wgrad, plan_only=False)
                     if enable_combine_wgrad:
                         state.public_requirements()

@@ -8,8 +8,9 @@ from __future__ import annotations
 import cuda.bindings.driver as cuda
 import cutlass
 import cutlass.cute as cute
-import cutlass.utils
 from cutlass import Int32, Int64
+
+from ...._cutlass_compat import SmemAllocator
 
 
 class W4A8PackKernel:
@@ -32,7 +33,7 @@ class W4A8PackKernel:
         # Both operands are compact, word-addressed matrices. The host admits
         # whole tiles only. Use 64-bit offsets across the expert batch.
         base = Int64(expert) * rows * (cols // 4)
-        smem = cutlass.utils.SmemAllocator()
+        smem = SmemAllocator()
         # Padding the transposed dimension by one word avoids bank
         # conflicts. Each CTA fills the tile once and never refills it.
         tile = smem.allocate_tensor(Int32, cute.make_layout((32, 32, 4), stride=(33, 1, 1056)), 16)
@@ -88,3 +89,5 @@ class W4A8PackKernel:
                     word = Int32(cute.arch.prmt(ab, cd, Int32(0x5410 + j * 0x2222)))
                     addr = base + Int64(row + pair * 2 + j) * (rows // 4) + by * 32 + lane
                     (dst + addr).store(word)
+
+    _kernel.set_name_prefix("cudnn")

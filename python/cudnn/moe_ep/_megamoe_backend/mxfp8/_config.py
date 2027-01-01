@@ -368,9 +368,10 @@ class Mxfp8KernelConfig:
         """Return a pointer/stream-independent in-process JIT cache key."""
 
         canonical_device = torch.device(device)
+        dev_idx = torch.cuda.current_device() if canonical_device.type == "cuda" and canonical_device.index is None else canonical_device.index
         return (
             self,
-            canonical_device.index,
+            dev_idx,
             architecture,
             layout_signature,
         )

@@ -168,6 +168,8 @@ def launch_training_forward(
             raise ValueError("only a checkpoint forward may omit saved outputs")
         fc1_preact = col_quant_data = col_quant_sf = None
     else:
+        if config.fc1_pass == "checkpoint":
+            raise ValueError("checkpoint forward must not pass saved outputs")
         assert out.output is not None
         assert out.fc1_a is not None
         assert out.fc1_sfa is not None
@@ -175,7 +177,7 @@ def launch_training_forward(
         assert out.expert_offsets is not None
         fc1_preact = out.fc1_preact
         col_quant_data = out.fc1_a
-        col_quant_sf = out.fc1_sfa.view(torch.uint8).reshape(-1)
+        col_quant_sf = out.fc1_sfa.view(torch.uint8).view(-1)
         expected_elements = int(prepared.col_quant_sf_elements)
         if col_quant_sf.numel() != expected_elements:
             raise ValueError("out.fc1_sfa storage does not match the forward producer ABI: " f"{col_quant_sf.numel()} != {expected_elements}")
@@ -317,7 +319,7 @@ def launch_training_backward(
     fc1_col_output = out.fc1_b
     fc1_col_output_sf = out.fc1_sfb
     grad_y2 = out.fc2_b
-    grad_y2_sf = out.fc2_sfb.view(torch.uint8).reshape(-1)
+    grad_y2_sf = out.fc2_sfb.view(torch.uint8).view(-1)
     scratch.backward_overflow.zero_()
     scratch.dprob.zero_()
     _runtime_debug("training-backward.reset.end")

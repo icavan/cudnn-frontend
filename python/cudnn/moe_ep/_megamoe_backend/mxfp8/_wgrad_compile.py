@@ -382,7 +382,7 @@ def prepare_wgrad(
                         experts,
                         output_mode=mode,
                         input_order="tensor2d",
-                        atomic_counter_claim=resolved_config.public_config.data_path.operand_format._is_w4a8 and mode == "discrete",
+                        atomic_counter_claim=True,
                     )
                 ),
             )
@@ -402,8 +402,11 @@ def prepare_wgrad(
             )
             workspace_bytes = max(workspace_bytes, int(kernel.get_workspace_size()))
             zero_bytes = max(zero_bytes, int(kernel.require_zero_workspace_leading_bytes))
+    canonical_device = torch.device(device)
+    if canonical_device.type == "cuda" and canonical_device.index is None:
+        canonical_device = torch.device("cuda", torch.cuda.current_device())
     return PreparedMxfp8Wgrad(
-        device=torch.device(device),
+        device=canonical_device,
         architecture=architecture,
         experts=experts,
         pool_rows=int(pool_rows),
@@ -428,11 +431,16 @@ def compile_wgrad_or_get(
 ) -> CompiledMxfp8Wgrad:
     """Return the cached callable; compiling during capture is an error."""
 
+    # On Blackwell dense mode, _select_kernel picks DenseKernel vs ReuseKernel
+    # from (m, n, pool_rows, experts), so distinguish short vs long pools in the key.
+    dense_token_bucket = (prepared.pool_rows // max(prepared.experts, 1)) if (variant.storage == "dense" and _is_blackwell_arch(prepared.architecture)) else 0
     key = (
         gemm,
         variant,
+        mat_a.dtype,
         prepared.experts,
         prepared.token_padding,
+        dense_token_bucket,
         prepared.device.index,
         prepared.architecture,
     )
@@ -440,48 +448,53 @@ def compile_wgrad_or_get(
         cached = _COMPILE_CACHE.get(key)
         if cached is not None:
             return cached
-        if torch.cuda.is_current_stream_capturing():
-            raise RuntimeError("MoeEp WGrad kernel must be compiled before CUDA graph capture; " "run training_wgrad eagerly once with the same outputs first")
-        if _is_blackwell_arch(prepared.architecture):
-            from ....gemm.cutedsl.grouped.wgrad.api import get_grouped_gemm_wgrad_workspace_size_sm100
-
-            require_megamoe_cutedsl()
-            transpose_ab = _should_transpose_blackwell_wgrad(gemm, variant)
-            api = _build_blackwell_wgrad_api(
-                prepared,
-                gemm,
-                variant,
-                mat_a=mat_a,
-                mat_b=mat_b,
-                scale_a=scale_a,
-                scale_b=scale_b,
-                output=output,
-                transpose_ab=transpose_ab,
-            )
-            ws_bytes = int(
-                get_grouped_gemm_wgrad_workspace_size_sm100(
-                    prepared.experts,
-                    output_mode=variant.storage,
-                    input_order=gemm.input_order,
-                    atomic_counter_claim=variant.concurrent,
+        with torch.cuda.device(prepared.device):
+            if torch.cuda.is_current_stream_capturing():
+                raise RuntimeError(
+                    "MoeEp WGrad kernel must be compiled before CUDA graph capture; " "run training_wgrad eagerly once with the same outputs first"
                 )
-            )
-            if ws_bytes > prepared.local_workspace_bytes:
-                raise RuntimeError(f"Blackwell WGrad requires {ws_bytes} bytes, prepared {prepared.local_workspace_bytes}")
-            compiled = CompiledMxfp8Wgrad(key=key, callable=api, backend="blackwell", workspace_bytes=ws_bytes, transpose_ab=transpose_ab)
-        else:
-            require_rubin_wgrad_cutedsl()
-            kernel = _build_kernel(
-                gemm,
-                experts=prepared.experts,
-                token_padding=prepared.token_padding,
-                variant=variant,
-            )
-            if int(kernel.get_workspace_size()) > prepared.local_workspace_bytes:
-                raise RuntimeError("Rubin WGrad workspace grew past the prepared region: " f"{kernel.get_workspace_size()} > {prepared.local_workspace_bytes}")
-            # Dynamic token extent divisible by the token padding; every other
-            # extent is static, so one artifact serves every routing distribution.
-            compiled = CompiledMxfp8Wgrad(key=key, callable=kernel.aot_compile(), backend="rubin")
+            if _is_blackwell_arch(prepared.architecture):
+                from ....gemm.cutedsl.grouped.wgrad.api import get_grouped_gemm_wgrad_workspace_size_sm100
+
+                require_megamoe_cutedsl()
+                transpose_ab = _should_transpose_blackwell_wgrad(gemm, variant)
+                api = _build_blackwell_wgrad_api(
+                    prepared,
+                    gemm,
+                    variant,
+                    mat_a=mat_a,
+                    mat_b=mat_b,
+                    scale_a=scale_a,
+                    scale_b=scale_b,
+                    output=output,
+                    transpose_ab=transpose_ab,
+                )
+                ws_bytes = int(
+                    get_grouped_gemm_wgrad_workspace_size_sm100(
+                        prepared.experts,
+                        output_mode=variant.storage,
+                        input_order=gemm.input_order,
+                        atomic_counter_claim=variant.concurrent,
+                    )
+                )
+                if ws_bytes > prepared.local_workspace_bytes:
+                    raise RuntimeError(f"Blackwell WGrad requires {ws_bytes} bytes, prepared {prepared.local_workspace_bytes}")
+                compiled = CompiledMxfp8Wgrad(key=key, callable=api, backend="blackwell", workspace_bytes=ws_bytes, transpose_ab=transpose_ab)
+            else:
+                require_rubin_wgrad_cutedsl()
+                kernel = _build_kernel(
+                    gemm,
+                    experts=prepared.experts,
+                    token_padding=prepared.token_padding,
+                    variant=variant,
+                )
+                if int(kernel.get_workspace_size()) > prepared.local_workspace_bytes:
+                    raise RuntimeError(
+                        "Rubin WGrad workspace grew past the prepared region: " f"{kernel.get_workspace_size()} > {prepared.local_workspace_bytes}"
+                    )
+                # Dynamic token extent divisible by the token padding; every other
+                # extent is static, so one artifact serves every routing distribution.
+                compiled = CompiledMxfp8Wgrad(key=key, callable=kernel.aot_compile(), backend="rubin")
         _COMPILE_CACHE[key] = compiled
         return compiled
 

@@ -22,19 +22,28 @@ from ..cutedsl_src.helpers.ptx_helpers import (
 
 
 @cute.jit
+def _fmax_nan(a: Float32, b: Float32) -> Float32:
+    return inline_ptx(
+        "max.NaN.f32 $0, $1, $2;",
+        write_only_types=[Float32],
+        read_only_args=[a, b],
+    )
+
+
+@cute.jit
 def _bf16x2_absmax4(u0: Int32, u1: Int32, u2: Int32, u3: Int32) -> Float32:
     return inline_ptx(
         "{ .reg .b32 m0, m1, m2, hi, lo; "
         "and.b32 m0, $1, 0x7FFF7FFF; "
         "and.b32 m1, $2, 0x7FFF7FFF; "
-        "max.bf16x2 m0, m0, m1; "
+        "max.NaN.bf16x2 m0, m0, m1; "
         "and.b32 m1, $3, 0x7FFF7FFF; "
         "and.b32 m2, $4, 0x7FFF7FFF; "
-        "max.bf16x2 m1, m1, m2; "
-        "max.bf16x2 m0, m0, m1; "
+        "max.NaN.bf16x2 m1, m1, m2; "
+        "max.NaN.bf16x2 m0, m0, m1; "
         "shl.b32 lo, m0, 16; "
         "and.b32 hi, m0, 0xFFFF0000; "
-        "max.f32 $0, lo, hi; }",
+        "max.NaN.f32 $0, lo, hi; }",
         write_only_types=[Float32],
         read_only_args=[u0, u1, u2, u3],
     )
@@ -43,7 +52,7 @@ def _bf16x2_absmax4(u0: Int32, u1: Int32, u2: Int32, u3: Int32) -> Float32:
 @cute.jit
 def _fmax_abs(acc: Float32, value: Float32) -> Float32:
     return inline_ptx(
-        "{ .reg .f32 a; abs.f32 a, $2; max.f32 $0, $1, a; }",
+        "{ .reg .f32 a; abs.f32 a, $2; max.NaN.f32 $0, $1, a; }",
         write_only_types=[Float32],
         read_only_args=[acc, value],
     )
@@ -140,11 +149,16 @@ class Mxfp8TrainingStageKernel:
                     value = Float32(source[token, col + j])
                     values[j] = value
                     absmax = _fmax_abs(absmax, value)
-        absmax = cute.arch.warp_reduction_max(absmax, threads_in_group=lanes)
+        lane_in_warp = tid & 31
+        absmax = _fmax_nan(absmax, cute.arch.shuffle_sync(absmax, lane_in_warp ^ 1))
+        absmax = _fmax_nan(absmax, cute.arch.shuffle_sync(absmax, lane_in_warp ^ 2))
         if valid:
             scale_f32 = Float32(cvt_f32_to_fp8_to_f32(absmax * Float32(rcp_limit), cutlass.Float8E8M0FNU))
-            reciprocal = cute.arch.fmin(cute.arch.rcp_approx(scale_f32), Float32(Fp32Max))
-            reciprocal = reciprocal * cute.arch.fmin(scale_f32 * Float32(1.0e30), Float32(1.0))
+            reciprocal = cutlass.select_(
+                scale_f32 > Float32(0.0),
+                cute.arch.fmin(cute.arch.rcp_approx(scale_f32), Float32(Fp32Max)),
+                Float32(0.0),
+            )
             lo4 = cute.make_rmem_tensor((4,), Float32)
             hi4 = cute.make_rmem_tensor((4,), Float32)
             for j in cutlass.range_constexpr(4):
@@ -161,6 +175,8 @@ class Mxfp8TrainingStageKernel:
         if (tile == 0) & (tid < Int32(self.top_k)):
             output_topk_idx[token, tid] = Int32(topk_idx[token, tid])
             output_topk_weights[token, tid] = Float32(topk_weights[token, tid])
+
+    _kernel.set_name_prefix("cudnn")
 
 
 class PaddedExpertScan:
@@ -194,6 +210,8 @@ class PaddedExpertScan:
             if expert < self.experts:
                 ends[expert] = total
             carry = Int32(cute.arch.shuffle_sync(total, offset=31, mask=0xFFFFFFFF, mask_and_clamp=31))
+
+    _scan.set_name_prefix("cudnn")
 
 
 __all__ = ["Mxfp8TrainingStageKernel", "PaddedExpertScan"]

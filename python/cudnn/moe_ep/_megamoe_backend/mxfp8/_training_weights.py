@@ -303,6 +303,8 @@ def _pack_w4a8(target: torch.Tensor, target_sf: torch.Tensor, weight: BlockScale
 
                 if not _cutlass_installed():
                     return False
+                if torch.cuda.get_device_capability(source.device)[0] < 9:
+                    return False
                 try:
                     require_megamoe_cutedsl()
                 except RuntimeError:
@@ -312,15 +314,17 @@ def _pack_w4a8(target: torch.Tensor, target_sf: torch.Tensor, weight: BlockScale
             import cutlass.cute as cute
             from cutlass.cute.runtime import make_ptr
 
+            from ...._cutlass_compat import AddressSpace
+
             args = (
-                make_ptr(cutlass.Int32, source.data_ptr(), cute.AddressSpace.gmem, assumed_align=4),
-                make_ptr(cutlass.Int32, target.data_ptr(), cute.AddressSpace.gmem, assumed_align=4),
-                make_ptr(cutlass.Uint8, weight.scale.data_ptr(), cute.AddressSpace.gmem, assumed_align=1),
-                make_ptr(cutlass.Int32, target_sf.data_ptr(), cute.AddressSpace.gmem, assumed_align=4),
+                make_ptr(cutlass.Int32, source.data_ptr(), AddressSpace.gmem, assumed_align=4),
+                make_ptr(cutlass.Int32, target.data_ptr(), AddressSpace.gmem, assumed_align=4),
+                make_ptr(cutlass.Uint8, weight.scale.data_ptr(), AddressSpace.gmem, assumed_align=1),
+                make_ptr(cutlass.Int32, target_sf.data_ptr(), AddressSpace.gmem, assumed_align=4),
                 cutlass.Int32(experts),
                 cutlass.Int32(rows),
                 cutlass.Int32(cols),
-                cuda.CUstream(torch.cuda.current_stream().cuda_stream),
+                cuda.CUstream(torch.cuda.current_stream(source.device).cuda_stream),
             )
             if kernel is None:
                 from ._w4a8_pack_kernel import W4A8PackKernel
@@ -420,6 +424,8 @@ def materialize_forward(
             dtype=fc2.data.dtype,
             device=fc1.device,
         )
+    if hidden % 128 or intermediate % 128:
+        raise ValueError(f"native weight packing requires hidden ({hidden}) and intermediate ({intermediate}) divisible by 128")
     _expect_scale_staging(
         "out.fc1_scale",
         out.fc1_scale,
@@ -540,6 +546,8 @@ def materialize_backward(
         dtype=sf_dtype,
         device=w2t.device,
     )
+    if hidden % 128 or intermediate % 128:
+        raise ValueError(f"native backward weight packing requires hidden ({hidden}) and intermediate ({intermediate}) divisible by 128")
     _expect_scale_staging(
         "out.w1_transpose_scale",
         out.w1_transpose_scale,
