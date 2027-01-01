@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Optional, Protocol
 
 import torch
+import torch.distributed as dist
 
 from ._runtime import (
     RuntimeHandle,
@@ -62,14 +63,23 @@ class TorchSymmetricMemoryProvider:
             if symm.get_backend(device) not in (None, "CUDA"):
                 raise RuntimeUnavailableError("torch symmetric memory requires the CUDA backend")
             root = symm.empty((nbytes,), dtype=torch.uint8, device=device)
-        with self.preflight("torch symmetric rendezvous"):
-            self.handle = symm.rendezvous(root, self.runtime.group)
-            if self.handle.rank != self.runtime.rank or self.handle.world_size != self.runtime.world_size:
+        handle = symm.rendezvous(root, self.runtime.group)
+        with self.preflight("torch symmetric rendezvous validation"):
+            if handle.rank != self.runtime.rank or handle.world_size != self.runtime.world_size:
                 raise RuntimeUnavailableError("torch symmetric mapping does not match the EP group")
+            self.handle = handle
         return root
 
-    def free(self, tensor: torch.Tensor) -> None:
-        self.handle = None
+    def free(self, tensor: torch.Tensor, *, collective: bool = True) -> None:
+        del tensor
+        if self.handle is None:
+            return
+        try:
+            if collective and self.runtime.world_size > 1 and self.runtime.group is not None and dist.is_available() and dist.is_initialized():
+                torch.cuda.synchronize(self.runtime.device)
+                dist.barrier(group=self.runtime.group)
+        finally:
+            self.handle = None
 
     def peer_address(self, tensor: torch.Tensor, peer: int) -> int:
         # The rendezvous object retains each mapping for the entire slab lifetime.
@@ -334,13 +344,16 @@ class SymmetricSlab:
             raise ValueError(f"byte view [{offset}, {offset + nbytes}) exceeds " f"symmetric slab size {self._nbytes}")
         return self.root.narrow(0, offset, nbytes)
 
-    def close(self) -> None:
+    def close(self, *, from_finalizer: bool = False) -> None:
         root = self._root
         if root is None:
             self._cleanup_required = False
             return
         try:
-            self._provider.free(root)
+            if from_finalizer and isinstance(self._provider, TorchSymmetricMemoryProvider):
+                self._provider.free(root, collective=False)
+            else:
+                self._provider.free(root)
         except Exception:
             self._cleanup_required = True
             raise

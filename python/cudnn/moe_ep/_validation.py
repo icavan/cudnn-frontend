@@ -76,6 +76,11 @@ def _validate_strided(name: str, tensor: torch.Tensor) -> None:
         raise ValueError(f"{name} must use torch.strided layout, got {tensor.layout}")
 
 
+def _reject_neg_or_conj(name: str, tensor: torch.Tensor) -> None:
+    if tensor.is_neg() or tensor.is_conj():
+        raise ValueError(f"{name} must not have negative or conjugate view flags")
+
+
 def _is_training_mxfp8_scale_layout(tensor: torch.Tensor) -> bool:
     """Accept compact scales or logical views into padded instance-scale storage."""
 
@@ -94,6 +99,7 @@ def _validate_tensor_representation(
         raise ValueError(f"{name} logical shape must be {expected_logical_shape}, " f"got {logical_shape}")
     if isinstance(tensor, torch.Tensor):
         _validate_strided(name, tensor)
+        _reject_neg_or_conj(name, tensor)
         if not tensor.is_floating_point():
             raise ValueError(f"{name} must be floating point, got {tensor.dtype}")
         return
@@ -102,7 +108,9 @@ def _validate_tensor_representation(
     if tensor.axis != 1:
         raise ValueError(f"{name} block-scaled axis must be 1, got {tensor.axis}")
     _validate_strided(f"{name}.data", tensor.data)
+    _reject_neg_or_conj(f"{name}.data", tensor.data)
     _validate_strided(f"{name}.scale", tensor.scale)
+    _reject_neg_or_conj(f"{name}.scale", tensor.scale)
 
     (
         expected_data_shape,
@@ -154,7 +162,9 @@ def _validate_routes(
     if not isinstance(topk_weights, torch.Tensor):
         raise ValueError("topk_weights must be a torch.Tensor, " f"got {type(topk_weights).__name__}")
     _validate_strided("topk_idx", topk_idx)
+    _reject_neg_or_conj("topk_idx", topk_idx)
     _validate_strided("topk_weights", topk_weights)
+    _reject_neg_or_conj("topk_weights", topk_weights)
     route_shape = (token_count, config.public_config.model.top_k)
     if tuple(topk_idx.shape) != route_shape:
         raise ValueError(f"topk_idx shape must be {route_shape}, got {tuple(topk_idx.shape)}")
@@ -345,7 +355,9 @@ def _validate_native_weight(
     if weight.layout_id is not layout_id:
         raise ValueError(f"{name}.layout_id must be {layout_id.value!r}, " f"got {weight.layout_id.value!r}")
     _validate_strided(f"{name}.payload", weight.payload)
+    _reject_neg_or_conj(f"{name}.payload", weight.payload)
     _validate_strided(f"{name}.scale", weight.scale)
+    _reject_neg_or_conj(f"{name}.scale", weight.scale)
     if tuple(weight.payload.shape) != payload_shape:
         raise ValueError(f"{name}.payload shape must be {payload_shape}, " f"got {tuple(weight.payload.shape)}")
     if tuple(weight.payload.stride()) != payload_stride:
@@ -537,6 +549,7 @@ def _validate_discrete_weight(
         ("scale_ptrs", weight.scale_ptrs),
     ):
         _validate_strided(f"{name}.{field_name}", table)
+        _reject_neg_or_conj(f"{name}.{field_name}", table)
         if tuple(table.shape) != (experts,):
             raise ValueError(f"{name}.{field_name} shape must be ({experts},), " f"got {tuple(table.shape)}")
         if table.dtype is not torch.int64:
@@ -727,6 +740,7 @@ def _validate_named_buffers(
         qualified_name = f"{prefix}.{name}"
         if not isinstance(tensor, torch.Tensor):
             raise TypeError(f"{qualified_name} must be a torch.Tensor")
+        _reject_neg_or_conj(qualified_name, tensor)
         shape, stride, dtype, alignment = requirement
         if tuple(tensor.shape) != tuple(shape):
             raise ValueError(f"{qualified_name} shape must be {tuple(shape)}, got {tuple(tensor.shape)}")
@@ -889,6 +903,7 @@ def validate_training_wgrad_outputs(
         tensor = getattr(out, name)
         if not isinstance(tensor, torch.Tensor):
             raise TypeError(f"out.{name} must be a torch.Tensor")
+        _reject_neg_or_conj(f"out.{name}", tensor)
         if tensor.dtype not in _WGRAD_OUTPUT_DTYPES:
             raise ValueError(f"out.{name} dtype must be one of {_WGRAD_OUTPUT_DTYPES}, got {tensor.dtype}")
         if tensor.device != device:
@@ -919,6 +934,7 @@ def validate_training_discrete_wgrad_outputs(
         if not isinstance(table, torch.Tensor):
             raise TypeError(f"out.{name} must be a torch.Tensor")
         _validate_strided(f"out.{name}", table)
+        _reject_neg_or_conj(f"out.{name}", table)
         if tuple(table.shape) != (experts,):
             raise ValueError(f"out.{name} shape must be ({experts},), got {tuple(table.shape)}")
         if table.dtype is not torch.int64:

@@ -206,6 +206,8 @@ class MoeEpConfig:
             physical_recv_pool_rows=physical_recv_pool_rows,
             training_symmetric_backend=symmetric_backend,
         )
+        if ep_group is not None and (not dist.is_available() or not dist.is_initialized()):
+            raise RuntimeError("ep_group requires an initialized torch.distributed process group")
         world = 1 if ep_group is None else dist.get_world_size(ep_group)
         if world < 1 or model.num_experts % world:
             raise ValueError("num_experts must be divisible by the EP group size")
@@ -224,9 +226,10 @@ class MoeEpConfig:
         # A nominal cap can cover the entire group after per-expert padding.
         # The ready mask has two bits per 256 columns and 30 usable bits.
         covers_all = parallel.physical_recv_pool_rows is None or parallel.physical_recv_pool_rows >= full_rows
+        effective_rows = full_rows if parallel.physical_recv_pool_rows is None else parallel.physical_recv_pool_rows
         if model.intermediate_size > 30 // 2 * 256:
             profile = "baseline"
-        elif covers_all and _fits_rank_dedup(full_rows, full_rows):
+        elif covers_all and _fits_rank_dedup(effective_rows, effective_rows):
             profile = "rank_dedup"
         else:
             profile = "rolling"

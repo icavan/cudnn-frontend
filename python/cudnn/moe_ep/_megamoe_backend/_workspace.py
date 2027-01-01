@@ -395,13 +395,13 @@ class WorkspaceOwner:
             with preflight("symmetric workspace initialization and peer mapping"):
                 self._symmetric.initialize_mapping()
 
-    def close(self) -> None:
+    def close(self, *, from_finalizer: bool = False) -> None:
         with self._lock:
             if self._closed:
                 return
             try:
                 if self._symmetric is not None:
-                    self._symmetric.close()
+                    self._symmetric.close(from_finalizer=from_finalizer)
                     self._symmetric = None
                 if self._local is not None:
                     self._local.close()

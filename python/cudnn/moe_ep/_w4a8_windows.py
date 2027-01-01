@@ -5,8 +5,10 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from copy import copy
 from dataclasses import dataclass, replace
+from weakref import finalize
 
 import torch
 import torch.distributed as dist
@@ -36,6 +38,8 @@ class RouteWindows:
 
     def __init__(self, config, capacity, device):
         group = config.parallel.ep_group
+        if group is not None and (not dist.is_available() or not dist.is_initialized()):
+            raise RuntimeError("ep_group requires an initialized torch.distributed process group")
         world = dist.get_world_size(group) if group is not None else 1
         k = config.model.top_k
         tokens = config.parallel.max_tokens_per_rank
@@ -130,6 +134,7 @@ class _WgradRing:
     def __init__(self, slots, device):
         from ._route_conditions import RouteConditions
 
+        self.device = torch.device(device)
         self.slots = slots
         self.ends = tuple(torch.empty(1, device=device, dtype=torch.long) for _ in slots)
         self.valid = tuple(torch.empty(1, device=device, dtype=torch.bool) for _ in slots)
@@ -158,7 +163,7 @@ class _WgradRing:
             # IF nodes may serialize even with no edges between them.
             full = self.valid[-1]
             with self.branch.if_true(full):
-                edges = CaptureDependencies()
+                edges = CaptureDependencies(self.device)
                 consumed = ()
                 for i, slot in enumerate(self.slots):
                     ready = edges.current()
@@ -181,7 +186,7 @@ class _WgradRing:
                 if i + 1 < depth:
                     torch.logical_and(self.partial, self.valid[i], out=self.drain)
                     with self.branch.if_true(self.drain):
-                        edges = CaptureDependencies()
+                        edges = CaptureDependencies(self.device)
                         ready = edges.current()
                         consume(slot, first and i == 0)
                         done = edges.current()
@@ -222,9 +227,29 @@ def _concurrent_producers(resolved, replay, backward):
     shared_replay = prepare_kernel(
         resolved, partition(replay), replay.device, architecture=replay.architecture, backward_state_bytes=backward.local_workspace_zero_bytes
     )
-    if shared_replay.workspace_requirements != replay.workspace_requirements or shared_replay.col_quant_sizes_offset != replay.col_quant_sizes_offset:
+    if (
+        shared_replay.workspace_requirements != replay.workspace_requirements
+        or shared_replay.col_quant_sizes_offset != replay.col_quant_sizes_offset
+        or shared_replay.backward_state_offset != replay.backward_state_offset
+        or shared_replay.local_workspace_zero_bytes != replay.local_workspace_zero_bytes
+    ):
         shared_replay = replay
     return shared_replay, shared_bwd
+
+
+class _NonPoolStreamHandle:
+    """Single shared owner for one non-pool stream so bound layers never double-release."""
+
+    def __init__(self, device, raw_stream, torch_stream):
+        from ._route_conditions import release_non_pool_stream
+
+        self.raw = raw_stream
+        self.stream = torch_stream
+        self._release = finalize(self, release_non_pool_stream, device, raw_stream)
+        self._release.atexit = False
+
+    def close(self):
+        self._release()
 
 
 class TrainingPlan:
@@ -250,7 +275,12 @@ class TrainingPlan:
                 architecture=base.architecture,
                 backward_state_bytes=state.backward_prepared.local_workspace_zero_bytes,
             )
-            if plan.workspace_requirements != base.workspace_requirements or plan.col_quant_sizes_offset != base.col_quant_sizes_offset:
+            if (
+                plan.workspace_requirements != base.workspace_requirements
+                or plan.col_quant_sizes_offset != base.col_quant_sizes_offset
+                or plan.backward_state_offset != base.backward_state_offset
+                or plan.local_workspace_zero_bytes != base.local_workspace_zero_bytes
+            ):
                 raise RuntimeError("checkpoint passes must share the training workspace ABI")
             return plan
 
@@ -271,7 +301,9 @@ class TrainingPlan:
             self.expert = torch.arange(experts, dtype=torch.int64, device=device)
             self.tables = tuple(torch.empty_like(self.expert) for _ in range(2))
             self.conditions = RouteConditions(device)
-            self.raw, self.stream = acquire_non_pool_stream(device)
+            raw_stream, torch_stream = acquire_non_pool_stream(device)
+            self._stream_handle = _NonPoolStreamHandle(device, raw_stream, torch_stream)
+            self.raw, self.stream = self._stream_handle.raw, self._stream_handle.stream
 
             depth = min(wgrad_ring_slots, self.windows.chunks)
             if depth > 1:
@@ -314,16 +346,16 @@ class TrainingPlan:
 
     def close(self):
         if self.windows is not None:
-            from ._route_conditions import release_non_pool_stream
-
             self.release_graphs()
             if self.ring is not None:
                 self.ring.close()
             self.conditions.close()
-            release_non_pool_stream(self.state.device, self.raw)
+            self._stream_handle.close()
             self.windows = None
 
     def _stage(self, value, idx, probs, *, backward=False):
+        if not isinstance(value, torch.Tensor):
+            raise TypeError(f"MoeEpW4A8 requires a plain BF16 or FP32 torch.Tensor, got {type(value).__name__}")
         prefix = "backward" if backward else "forward"
         validate_training_input(
             self.state.resolved_config,
@@ -394,12 +426,23 @@ class TrainingPlan:
         graph = self.graphs.get(key)
         if graph is None:
             graph = torch.cuda.CUDAGraph()
+            exc_raised = False
             with torch.cuda.stream(self.stream):
                 graph.capture_begin(capture_error_mode="thread_local")
                 try:
                     capture()
+                except BaseException:
+                    exc_raised = True
+                    raise
                 finally:
-                    graph.capture_end()
+                    try:
+                        graph.capture_end()
+                    except Exception:
+                        if not exc_raised:
+                            raise
+                    if exc_raised:
+                        with suppress(Exception):
+                            graph.reset()
             self.graphs[key] = graph
         graph.replay()
 
@@ -409,66 +452,70 @@ class TrainingPlan:
         self.windows.advance(self.ids)
 
     def forward(self, x, idx, probs, weights):
-        self._stage(x, idx, probs)
-        if not self.recompute:
-            record = self._record()
-            return self._run_forward(weights, record)[: len(x)], tuple(record.saved_state())
-        if self.windows is None:
-            return self._run_forward(weights)[: len(x)], (x,)
-        schedule = self.windows.schedule(self.ids)
-        self._begin()
-        self.result.copy_(self._run_forward(weights))
+        with torch.cuda.device(self.state.device):
+            self._stage(x, idx, probs)
+            if not self.recompute:
+                record = self._record()
+                return self._run_forward(weights, record)[: len(x)], tuple(record.saved_state())
+            if self.windows is None:
+                return self._run_forward(weights)[: len(x)], (x,)
+            schedule = self.windows.schedule(self.ids)
+            self._begin()
+            self.result.copy_(self._run_forward(weights))
 
-        def body():
-            torch.where(self.windows.active, self._run_forward(weights), self.result, out=self.result)
+            def body():
+                torch.where(self.windows.active, self._run_forward(weights), self.result, out=self.result)
 
-        self._tail("forward", body)
-        return self.result[: len(x)], (x, schedule)
+            self._tail("forward", body)
+            return self.result[: len(x)], (x, schedule)
 
     def backward(self, idx, probs, dy, tensors, weights, gradients, accumulate):
-        saved = None if self.recompute else MoeEpTrainingSavedState(*tensors)
-        dest = layouts = None
-        if gradients is not None:
-            dest = MoeEpTrainingWgradOutputs(gradients[0].mT, gradients[1].mT)
-            layouts = validate_training_wgrad_outputs(self.state.resolved_config, dest, device=self.state.device)
-            validate_training_non_aliasing(dict(idx=idx, probs=probs, dw1=dest.fc1, dw2=dest.fc2, **({"x": tensors[0]} if self.recompute else saved._asdict())))
-            validate_training_non_aliasing(dict(dy=dy, dw1=dest.fc1, dw2=dest.fc2))
-        if self.recompute:
-            self._stage(tensors[0], idx, probs)
-        self._stage(dy, idx, probs, backward=True)
-        if self.windows is None:
-            dx, dp, _ = self._run_backward(weights, dest, layouts, accumulate, saved)
-            return dx[: len(idx)], dp[: len(idx)]
-        self.windows.prefix.copy_(tensors[1])
-        self._begin()
-        pipeline = self.ring is not None and dest is not None
-        # Compile both grids with the same stable operand layouts before
-        # capturing conditional branches, even for a one-window warmup.
-        warm = pipeline and ("pipeline", dest.fc1.dtype, accumulate) not in self.graphs and not torch.cuda.is_current_stream_capturing()
-        dx, dp, operands = self._run_backward(weights, None if pipeline else dest, layouts, accumulate, warm=warm)
-        self.result.copy_(dx)
-        self.dp.copy_(dp)
-        tail_dest = None
-        dtype = None
-        if dest is not None:
-            dtype = dest.fc1.dtype
-            for g, ptrs in zip(gradients, self.tables):
-                torch.mul(self.expert, g.stride(0) * g.element_size(), out=ptrs)
-                ptrs.add_(g.data_ptr())
-            tail_dest = MoeEpTrainingDiscreteWgradOutputs(*self.tables, dtype)
-            if pipeline:
-                self._pipeline(weights, tail_dest, accumulate)
-                return self.result[: len(idx)], self.dp[: len(idx)]
-            if ("backward", dtype) not in self.graphs and not torch.cuda.is_current_stream_capturing():
-                launch_training_wgrad(self.state, self.execution, operands, out=tail_dest, dense_layouts=None, accumulate=True, compile_only=True)
+        with torch.cuda.device(self.state.device):
+            saved = None if self.recompute else MoeEpTrainingSavedState(*tensors)
+            dest = layouts = None
+            if gradients is not None:
+                dest = MoeEpTrainingWgradOutputs(gradients[0].mT, gradients[1].mT)
+                layouts = validate_training_wgrad_outputs(self.state.resolved_config, dest, device=self.state.device)
+                validate_training_non_aliasing(
+                    dict(idx=idx, probs=probs, dw1=dest.fc1, dw2=dest.fc2, **({"x": tensors[0]} if self.recompute else saved._asdict()))
+                )
+                validate_training_non_aliasing(dict(dy=dy, dw1=dest.fc1, dw2=dest.fc2))
+            if self.recompute:
+                self._stage(tensors[0], idx, probs)
+            self._stage(dy, idx, probs, backward=True)
+            if self.windows is None:
+                dx, dp, _ = self._run_backward(weights, dest, layouts, accumulate, saved)
+                return dx[: len(idx)], dp[: len(idx)]
+            self.windows.prefix.copy_(tensors[1])
+            self._begin()
+            pipeline = self.ring is not None and dest is not None
+            # Compile both grids with the same stable operand layouts before
+            # capturing conditional branches, even for a one-window warmup.
+            warm = pipeline and ("pipeline", dest.fc1.dtype, accumulate) not in self.graphs and not torch.cuda.is_current_stream_capturing()
+            dx, dp, operands = self._run_backward(weights, None if pipeline else dest, layouts, accumulate, warm=warm)
+            self.result.copy_(dx)
+            self.dp.copy_(dp)
+            tail_dest = None
+            dtype = None
+            if dest is not None:
+                dtype = dest.fc1.dtype
+                for g, ptrs in zip(gradients, self.tables):
+                    torch.mul(self.expert, g.stride(0) * g.element_size(), out=ptrs)
+                    ptrs.add_(g.data_ptr())
+                tail_dest = MoeEpTrainingDiscreteWgradOutputs(*self.tables, dtype)
+                if pipeline:
+                    self._pipeline(weights, tail_dest, accumulate)
+                    return self.result[: len(idx)], self.dp[: len(idx)]
+                if ("backward", dtype) not in self.graphs and not torch.cuda.is_current_stream_capturing():
+                    launch_training_wgrad(self.state, self.execution, operands, out=tail_dest, dense_layouts=None, accumulate=True, compile_only=True)
 
-        def body():
-            dx, dp, _ = self._run_backward(weights, tail_dest, None, True)
-            torch.where(self.windows.active, dx, self.result, out=self.result)
-            torch.where(self.windows.active, dp, self.dp, out=self.dp)
+            def body():
+                dx, dp, _ = self._run_backward(weights, tail_dest, None, True)
+                torch.where(self.windows.active, dx, self.result, out=self.result)
+                torch.where(self.windows.active, dp, self.dp, out=self.dp)
 
-        self._tail(("backward", dtype), body)
-        return self.result[: len(idx)], self.dp[: len(idx)]
+            self._tail(("backward", dtype), body)
+            return self.result[: len(idx)], self.dp[: len(idx)]
 
     def _pipeline(self, weights, dest, accumulate):
         key = ("pipeline", dest.dtype, accumulate)

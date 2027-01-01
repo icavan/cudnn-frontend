@@ -85,6 +85,8 @@ def _training_plan(config: MoeEpConfig, recompute: bool, window: int | None) -> 
         return plan, None
 
     group = config.parallel.ep_group
+    if group is not None and (not torch.distributed.is_available() or not torch.distributed.is_initialized()):
+        raise RuntimeError("ep_group requires an initialized torch.distributed process group")
     world = torch.distributed.get_world_size(group) if group is not None else 1
     tokens = config.parallel.max_tokens_per_rank
     if not tokens:
@@ -103,7 +105,10 @@ def _training_plan(config: MoeEpConfig, recompute: bool, window: int | None) -> 
     tuning = config.training_backward_tuning
     if tuning._effective_input_dedup_mode == "rank":
         # The deduplicated transport assumes a full physical receive pool.
-        tuning = replace(tuning, dgrad_optimization="rolling", input_dedup_mode="off")
+        if tuning._kernel_dgrad_optimization == "ds3_ep4_pattern":
+            tuning = replace(tuning, dgrad_optimization="rolling", input_dedup_mode="off")
+        else:
+            tuning = replace(tuning, input_dedup_mode="off")
     return replace(plan, parallel=replace(config.parallel, physical_recv_pool_rows=rows), training_backward_tuning=tuning), full
 
 
@@ -154,6 +159,7 @@ class MoeEpW4A8(torch.nn.Module):
         self._versions: tuple[_MasterVersion, _MasterVersion] | None = None
         self._capture_id = None
         self._generation = 0
+        self._captured_replays: weakref.WeakSet = weakref.WeakSet()
         e, h, i = self._op.experts_per_rank, config.model.hidden_size, config.model.intermediate_size
         self.fc1_weight = torch.nn.Parameter(torch.empty(e, 2 * i, h, device=device, dtype=dtype))
         self.fc2_weight = torch.nn.Parameter(torch.empty(e, h, i, device=device, dtype=dtype))
@@ -257,12 +263,13 @@ class MoeEpW4A8(torch.nn.Module):
         return upgrade_legacy(state_dict, fc1_layout, prefix)
 
     def _check_checkpoint_boundary(self):
-        if self._closed or self._accumulator is not None or self.fc1_weight.is_meta:
+        if self._closed or self._accumulator is not None or self.fc1_weight.is_meta or self.fc2_weight.is_meta:
             raise RuntimeError("training checkpoints require materialized parameters outside an accumulation scope")
         if self._device is not None:
             self._check_stream()
-        if self.fc1_weight.is_cuda and _capture_id(self.fc1_weight.device) is not None:
-            raise RuntimeError("training checkpoint I/O is unavailable during capture")
+        for weight in (self.fc1_weight, self.fc2_weight):
+            if weight.is_cuda and _capture_id(weight.device) is not None:
+                raise RuntimeError("training checkpoint I/O is unavailable during capture")
 
     def training_state_dict(self, optimizer) -> dict:
         """Snapshot local masters and unflattened optimizer slots on CPU.
@@ -288,7 +295,10 @@ class MoeEpW4A8(torch.nn.Module):
     def _save_to_state_dict(self, destination, prefix, keep_vars):
         super()._save_to_state_dict(destination, prefix, keep_vars)
         name = prefix + "fc1_weight"
-        destination[name] = convert_fc1(destination[name], self.config.data_path.fc1_weight_layout, CANONICAL)
+        layout = self.config.data_path.fc1_weight_layout
+        if layout is not CANONICAL:
+            with torch.no_grad():
+                destination[name] = convert_fc1(destination[name], layout, CANONICAL)
 
     def _load_from_state_dict(self, state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs):
         name = prefix + "fc1_weight"
@@ -298,9 +308,11 @@ class MoeEpW4A8(torch.nn.Module):
                 raise RuntimeError(f"{name} layout is ambiguous. Call MoeEpW4A8.upgrade_legacy_state_dict with the source fc1_layout before loading")
             if version != CHECKPOINT_VERSION:
                 raise RuntimeError(f"unsupported checkpoint version {version} for {name}")
-            # The input mapping can back another module's checkpoint.
-            state_dict = state_dict.copy()
-            state_dict[name] = convert_fc1(state_dict[name], CANONICAL, self.config.data_path.fc1_weight_layout)
+            # The input mapping can back another module's checkpoint or be read-only.
+            state_dict = dict(state_dict)
+            incoming = state_dict[name]
+            if isinstance(incoming, torch.Tensor) and incoming.shape == self.fc1_weight.shape:
+                state_dict[name] = convert_fc1(incoming, CANONICAL, self.config.data_path.fc1_weight_layout)
         self.invalidate_weights()
         super()._load_from_state_dict(state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs)
 
@@ -328,68 +340,81 @@ class MoeEpW4A8(torch.nn.Module):
         layers[0]._prepare(layers)
 
     def _prepare(self, shared):
-        if self._closed:
-            raise RuntimeError("MoeEpW4A8 is closed")
-        device = self.fc1_weight.device
-        if device.type != "cuda" or self.fc2_weight.device != device:
-            raise ValueError("place both parameters on the same CUDA device before prepare")
-        if shared and self._device is not None:
-            raise RuntimeError("prepare_shared requires unprepared layers")
-        if self._device is None:
+        if self._device is not None:
+            if self._closed:
+                raise RuntimeError("MoeEpW4A8 is closed")
+            if shared:
+                raise RuntimeError("prepare_shared requires unprepared layers")
+            device = self.fc1_weight.device
+            if device != self._device or self.fc2_weight.device != self._device:
+                raise RuntimeError("cannot move a prepared MoeEpW4A8 to another device")
+            if self.fc1_weight.dtype != self.fc2_weight.dtype or self.fc1_weight.dtype not in (torch.bfloat16, torch.float32):
+                raise TypeError("master weights must share BF16 or FP32 dtype")
+            self._check_stream()
+            return
+
+        from ._backend import gather_training_preflight, training_preflight
+
+        resolved = self._op._execution_state.resolved_config
+        device = None
+        error = None
+        try:
+            if self._closed:
+                raise RuntimeError("MoeEpW4A8 is closed")
+            weight_device = self.fc1_weight.device
+            if weight_device.type != "cuda" or self.fc2_weight.device != weight_device:
+                raise ValueError("place both parameters on the same CUDA device before prepare")
+            device = weight_device
+            if self.fc1_weight.dtype != self.fc2_weight.dtype or self.fc1_weight.dtype not in (torch.bfloat16, torch.float32):
+                raise TypeError("master weights must share BF16 or FP32 dtype")
             if _capture_id(device) is not None:
                 raise RuntimeError("prepare and warm up MoeEpW4A8 before graph capture")
-            from ._backend import gather_training_preflight, training_preflight
-
-            resolved = self._op._execution_state.resolved_config
-            error = None
-            try:
-                for layer in shared:
-                    if not isinstance(layer, MoeEpW4A8) or layer._closed or layer._device is not None:
-                        raise ValueError("workspace sharing requires open, unprepared W4A8 layers")
-                    if (
-                        layer._op.config != self._op.config
-                        or layer.config != self.config
-                        or layer._recycle_wgrad != self._recycle_wgrad
-                        or layer._wgrad_ring_slots != self._wgrad_ring_slots
-                        or layer.recompute_fc1 != self.recompute_fc1
-                        or layer.receive_capacity != self.receive_capacity
-                        or any(w.device != device or w.dtype != self.fc1_weight.dtype for w in (layer.fc1_weight, layer.fc2_weight))
-                    ):
-                        raise ValueError("shared layers must match in configuration, EP group, policy, device and dtype")
-                if len(set(shared)) != len(shared):
-                    raise ValueError("shared layers must be distinct")
-            except Exception as exc:
-                error = exc
-            policy = (self.recompute_fc1, self.receive_capacity, self.route_window_size, self._recycle_wgrad, self._wgrad_ring_slots, len(shared))
-            policies = gather_training_preflight(resolved, policy, device=device, stage="W4A8 memory policy", error=error)
-            if any(other != policy for other in policies):
-                raise RuntimeError("W4A8 checkpoint and route window policies must agree across the EP group")
-            self._op.prepare_training(device=device)
-            try:
-                with torch.cuda.device(device), training_preflight(resolved, device=device, stage="W4A8 execution plan"):
-                    self._executor = self._op._w4a8_executor(
-                        recompute=self.recompute_fc1,
-                        windowed=self.route_window_size < self.receive_capacity,
-                        recycle_wgrad=self._recycle_wgrad,
-                        wgrad_ring_slots=self._wgrad_ring_slots,
-                    )
-            except BaseException:
-                self.close()
-                raise
-            self._stream = torch.cuda.current_stream(device)
-            self._device = device
-            if shared:
-                peers = weakref.WeakSet(shared)
-                self._peers = peers
-                for layer in shared[1:]:
-                    layer._op.close()  # unused, has never acquired a backend
-                    layer._op = self._op
-                    layer._executor = self._executor.bind_layer()
-                    layer._stream = self._stream
-                    layer._device = device
-                    layer._peers = peers
-        elif device != self._device:
-            raise RuntimeError("cannot move a prepared MoeEpW4A8 to another device")
+            for layer in shared:
+                if not isinstance(layer, MoeEpW4A8) or layer._closed or layer._device is not None:
+                    raise ValueError("workspace sharing requires open, unprepared W4A8 layers")
+                if (
+                    layer._op.config != self._op.config
+                    or layer.config != self.config
+                    or layer._recycle_wgrad != self._recycle_wgrad
+                    or layer._wgrad_ring_slots != self._wgrad_ring_slots
+                    or layer.recompute_fc1 != self.recompute_fc1
+                    or layer.receive_capacity != self.receive_capacity
+                    or any(w.device != device or w.dtype != self.fc1_weight.dtype for w in (layer.fc1_weight, layer.fc2_weight))
+                ):
+                    raise ValueError("shared layers must match in configuration, EP group, policy, device and dtype")
+            if len(set(shared)) != len(shared):
+                raise ValueError("shared layers must be distinct")
+        except BaseException as exc:
+            error = exc
+        policy = (self.recompute_fc1, self.receive_capacity, self.route_window_size, self._recycle_wgrad, self._wgrad_ring_slots, len(shared))
+        policies = gather_training_preflight(resolved, policy, device=device, stage="W4A8 memory policy", error=error)
+        if any(other != policy for other in policies):
+            raise RuntimeError("W4A8 checkpoint and route window policies must agree across the EP group")
+        assert device is not None
+        self._op.prepare_training(device=device)
+        try:
+            with torch.cuda.device(device), training_preflight(resolved, device=device, stage="W4A8 execution plan"):
+                self._executor = self._op._w4a8_executor(
+                    recompute=self.recompute_fc1,
+                    windowed=self.route_window_size < self.receive_capacity,
+                    recycle_wgrad=self._recycle_wgrad,
+                    wgrad_ring_slots=self._wgrad_ring_slots,
+                )
+        except BaseException:
+            self.close()
+            raise
+        self._stream = torch.cuda.current_stream(device)
+        self._device = device
+        if shared:
+            peers = weakref.WeakSet(shared)
+            self._peers = peers
+            for layer in shared[1:]:
+                layer._op.close()  # unused, has never acquired a backend
+                layer._op = self._op
+                layer._executor = self._executor.bind_layer()
+                layer._stream = self._stream
+                layer._device = device
+                layer._peers = peers
         self._check_stream()
 
     def _check_stream(self) -> None:
@@ -456,18 +481,21 @@ class MoeEpW4A8(torch.nn.Module):
             raise ValueError("provide an explicit replica group and a boolean average")
         self.prepare()
         self._check_graph_boundary()
-        size = dist.get_world_size(group)
-        if size < 1:
-            raise ValueError("the current rank must belong to the replica group")
-        identity = (self._op.ep_rank, self._op.ep_size, self.config.model, self.config.data_path.fc1_weight_layout, self.fc1_weight.dtype, average)
-        facts = [None] * size
-        dist.all_gather_object(facts, identity, group=group)
-        if any(other != identity for other in facts):
-            raise ValueError("replica group must contain identical expert shards and reduction policies")
+        device = self._device
+        with torch.cuda.device(device):
+            size = dist.get_world_size(group)
+            if size < 1:
+                raise ValueError("the current rank must belong to the replica group")
+            identity = (self._op.ep_rank, self._op.ep_size, self.config.model, self.config.data_path.fc1_weight_layout, self.fc1_weight.dtype, average)
+            facts = [None] * size
+            dist.all_gather_object(facts, identity, group=group)
+            if any(other != identity for other in facts):
+                raise ValueError("replica group must contain identical expert shards and reduction policies")
 
         def reduce_gradients(buffers):
-            for tensor in buffers:
-                dist.all_reduce(tensor, op=dist.ReduceOp.AVG if average else dist.ReduceOp.SUM, group=group)
+            with torch.cuda.device(device):
+                for tensor in buffers:
+                    dist.all_reduce(tensor, op=dist.ReduceOp.AVG if average else dist.ReduceOp.SUM, group=group)
 
         return reduce_gradients
 
@@ -528,7 +556,7 @@ class MoeEpW4A8(torch.nn.Module):
                 raise RuntimeError("master weights changed during gradient accumulation")
             if window.written and reducer is not None:
                 self._check_stream()
-                with torch.no_grad():
+                with torch.cuda.device(self._device), torch.no_grad():
                     reducer(buffers)
             if out is None and window.written:
                 for param, grad in zip(masters, buffers):
@@ -541,12 +569,13 @@ class MoeEpW4A8(torch.nn.Module):
 
         Keep inputs and optimizer state at fixed addresses. Replay returns
         the same output objects each time. Copy results that must survive it.
+        Call ``replay.reset()`` to release the CUDA Graph before freeing tensors.
         """
         self.prepare()
-        if self._stream == torch.cuda.default_stream(self._device) or self._weights is None:
+        members = (self,) if self._peers is None else tuple(self._peers)
+        if self._stream == torch.cuda.default_stream(self._device) or any(member._weights is None for member in members):
             raise RuntimeError("warm up the step on a non-default CUDA stream before capture")
         self._check_graph_boundary()
-        members = (self,) if self._peers is None else tuple(self._peers)
         for member in members:
             member._check_graph_boundary()
         params = tuple(p for member in members for p in (member.fc1_weight, member.fc2_weight))
@@ -557,12 +586,19 @@ class MoeEpW4A8(torch.nn.Module):
                 outputs = step()
                 if self._capture_id != _capture_id(self._device):
                     raise RuntimeError("step must use this layer during capture")
+        except BaseException:
+            graph.reset()
+            raise
         finally:
             for member in members:
                 member.invalidate_weights()
 
+        reset_done = False
+
         @wraps(step)
         def replay():
+            if reset_done:
+                raise RuntimeError("captured step was reset")
             self.prepare()
             self._check_graph_boundary()
             for member in members:
@@ -579,6 +615,18 @@ class MoeEpW4A8(torch.nn.Module):
                 graph.replay()
             return outputs
 
+        def reset() -> None:
+            nonlocal reset_done
+            if reset_done:
+                return
+            reset_done = True
+            graph.reset()
+            for member in members:
+                member._captured_replays.discard(replay)
+
+        replay.reset = reset
+        for member in members:
+            member._captured_replays.add(replay)
         return replay
 
     def _check_graph_boundary(self) -> None:
@@ -594,6 +642,9 @@ class MoeEpW4A8(torch.nn.Module):
                 raise RuntimeError("cannot close MoeEpW4A8 during capture")
             self._check_graph_boundary()
             self._stream.synchronize()
+        for replay in list(self._captured_replays):
+            replay.reset()
+        self._captured_replays.clear()
         if self._peers is not None:
             self._peers.discard(self)
         if self._executor is not None:
@@ -643,27 +694,30 @@ class _W4A8Function(torch.autograd.Function):
         saved = ctx.saved_tensors
         if ctx.generation != layer._generation or not layer._current():
             raise RuntimeError("W4A8 weights were changed or refreshed before backward")
+        if any(dy is None for dy in grad_outputs):
+            raise ValueError("all MoeEpW4A8 forward outputs require a gradient during backward")
         layer._check_stream()
         window = ctx.accumulator
         if window is not layer._accumulator:
             raise RuntimeError("forward and backward must use the same accumulation scope")
         _, need_w1, need_w2, *needs = ctx.needs_input_grad
-        gradients = window.buffers if window is not None else None
-        if gradients is None and (need_w1 or need_w2):
-            gradients = torch.empty_like(layer.fc1_weight), torch.empty_like(layer.fc2_weight)
-        accumulate = window is not None and (window.accumulate or window.written)
-        width = len(saved) // len(grad_outputs)
-        inputs = []
-        for i, dy in enumerate(grad_outputs):
-            idx, probs, *tensors = saved[i * width : (i + 1) * width]
-            dx, dp = layer._executor.backward(idx, probs, dy.contiguous(), tensors, layer._weights, gradients, accumulate)
-            inputs.extend((dx.clone() if needs[3 * i] else None, None, dp.clone() if needs[3 * i + 2] else None))
-            accumulate = True
-        dw1 = dw2 = None
-        if window is not None:
-            window.written = True
-        elif gradients is not None:
-            dw1, dw2 = gradients
-            if need_w1:
-                dw1 = convert_fc1(dw1, NATIVE, layer.config.data_path.fc1_weight_layout)
+        with torch.cuda.device(layer._device):
+            gradients = window.buffers if window is not None else None
+            if gradients is None and (need_w1 or need_w2):
+                gradients = torch.empty_like(layer.fc1_weight), torch.empty_like(layer.fc2_weight)
+            accumulate = window is not None and (window.accumulate or window.written)
+            width = len(saved) // len(grad_outputs)
+            inputs = []
+            for i, dy in enumerate(grad_outputs):
+                idx, probs, *tensors = saved[i * width : (i + 1) * width]
+                dx, dp = layer._executor.backward(idx, probs, dy.contiguous(), tensors, layer._weights, gradients, accumulate)
+                inputs.extend((dx.clone() if needs[3 * i] else None, None, dp.clone() if needs[3 * i + 2] else None))
+                accumulate = True
+            dw1 = dw2 = None
+            if window is not None:
+                window.written = True
+            elif gradients is not None:
+                dw1, dw2 = gradients
+                if need_w1:
+                    dw1 = convert_fc1(dw1, NATIVE, layer.config.data_path.fc1_weight_layout)
         return None, dw1 if need_w1 else None, dw2 if need_w2 else None, *inputs

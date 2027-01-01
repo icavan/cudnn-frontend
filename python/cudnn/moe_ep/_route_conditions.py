@@ -45,6 +45,20 @@ _NON_POOL_STREAMS: dict[int, list[cuda.CUstream]] = {}
 _PREDICATE_MODULES: dict[int, tuple] = {}
 
 
+def _canonical_device_index(device) -> int:
+    if isinstance(device, int) and not isinstance(device, bool):
+        return device
+    dev = torch.device(device)
+    if dev.index is None:
+        return int(torch.cuda.current_device())
+    return int(dev.index)
+
+
+def _release_non_pool_stream_by_index(dev_idx: int, raw_stream: cuda.CUstream) -> None:
+    with _STREAM_LOCK:
+        _NON_POOL_STREAMS.setdefault(dev_idx, []).append(raw_stream)
+
+
 def acquire_non_pool_stream(device) -> tuple[cuda.CUstream, torch.cuda.Stream]:
     """Acquire a dedicated non-pool CUstream recycled across plan lifetimes.
 
@@ -52,31 +66,29 @@ def acquire_non_pool_stream(device) -> tuple[cuda.CUstream, torch.cuda.Stream]:
     and synchronizes them on ``torch.cuda.empty_cache()``. Recycling instead of
     calling ``cuStreamDestroy`` prevents dangling stream handles in the allocator.
     """
-    dev = torch.device(device)
-    dev_idx = torch.cuda.current_device() if dev.index is None else int(dev.index)
+    dev_idx = _canonical_device_index(device)
+    canonical_device = torch.device("cuda", dev_idx)
     with _STREAM_LOCK:
         free = _NON_POOL_STREAMS.get(dev_idx)
         if free:
             raw = free.pop()
-            return raw, as_torch_stream(int(raw), device)
-    with torch.cuda.device(device):
+            return raw, as_torch_stream(int(raw), canonical_device)
+    with torch.cuda.device(canonical_device):
         (raw,) = _result(cuda.cuStreamCreate(cuda.CUstream_flags.CU_STREAM_NON_BLOCKING))
-    return raw, as_torch_stream(int(raw), device)
+    return raw, as_torch_stream(int(raw), canonical_device)
 
 
 def release_non_pool_stream(device, raw_stream: cuda.CUstream) -> None:
     """Return a dedicated non-pool CUstream to the per-device free list."""
-    dev = torch.device(device)
-    dev_idx = torch.cuda.current_device() if dev.index is None else int(dev.index)
-    with _STREAM_LOCK:
-        _NON_POOL_STREAMS.setdefault(dev_idx, []).append(raw_stream)
+    _release_non_pool_stream_by_index(_canonical_device_index(device), raw_stream)
 
 
 class CaptureDependencies:
     """Capture independent branches in a single graph or conditional body."""
 
-    def __init__(self):
-        self.stream = cuda.CUstream(torch.cuda.current_stream().cuda_stream)
+    def __init__(self, device=None):
+        stream = torch.cuda.current_stream() if device is None else torch.cuda.current_stream(device)
+        self.stream = cuda.CUstream(stream.cuda_stream)
 
     def current(self):
         _, _, _, nodes, _, count = _result(cuda.cuStreamGetCaptureInfo(self.stream))
@@ -91,7 +103,9 @@ class CaptureDependencies:
 
 class RouteConditions:
     def __init__(self, device):
-        with torch.cuda.device(device):
+        dev_idx = _canonical_device_index(device)
+        self.device = torch.device("cuda", dev_idx)
+        with torch.cuda.device(self.device):
             (self.context,) = _result(cuda.cuCtxGetCurrent())
             ctx_key = int(self.context)
             with _STREAM_LOCK:
@@ -108,19 +122,19 @@ class RouteConditions:
                 if cached[0] is not module:
                     _result(cuda.cuModuleUnload(module))
             self.setter = cached[1]
-            self.raw_stream, self.stream = acquire_non_pool_stream(device)
-        self._release = finalize(self, release_non_pool_stream, device, self.raw_stream)
+            self.raw_stream, self.stream = acquire_non_pool_stream(self.device)
+        self._release = finalize(self, _release_non_pool_stream_by_index, dev_idx, self.raw_stream)
         self._release.atexit = False
 
     @contextmanager
     def _conditional(self, predicate, cond_type):
-        parent = cuda.CUstream(torch.cuda.current_stream().cuda_stream)
+        parent = cuda.CUstream(torch.cuda.current_stream(self.device).cuda_stream)
         _, _, graph, _, _, _ = _result(cuda.cuStreamGetCaptureInfo(parent))
         (handle,) = _result(cuda.cuGraphConditionalHandleCreate(graph, self.context, 0, 0))
         args = ((int(handle), predicate.data_ptr()), (c_uint64, c_uint64))
 
         def set_condition():
-            stream = cuda.CUstream(torch.cuda.current_stream().cuda_stream)
+            stream = cuda.CUstream(torch.cuda.current_stream(self.device).cuda_stream)
             _result(cuda.cuLaunchKernel(self.setter, 1, 1, 1, 1, 1, 1, 0, stream, args, 0))
 
         set_condition()
@@ -140,11 +154,17 @@ class RouteConditions:
                 self.raw_stream, params.conditional.phGraph_out[0], None, None, 0, cuda.CUstreamCaptureMode.CU_STREAM_CAPTURE_MODE_THREAD_LOCAL
             )
         )
+        exc_raised = False
         try:
             with torch.cuda.stream(self.stream):
                 yield set_condition
+        except BaseException:
+            exc_raised = True
+            raise
         finally:
-            _result(cuda.cuStreamEndCapture(self.raw_stream))
+            status, *_ = cuda.cuStreamEndCapture(self.raw_stream)
+            if status != cuda.CUresult.CUDA_SUCCESS and not exc_raised:
+                raise RuntimeError(f"MegaMoE route graph: {status.name}")
 
     @contextmanager
     def while_true(self, predicate):

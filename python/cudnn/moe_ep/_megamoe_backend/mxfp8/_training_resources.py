@@ -1042,13 +1042,13 @@ class _Mxfp8TrainingState:
                 wgrad_workspace=wgrad_workspace,
             )
 
-    def close(self) -> None:
+    def close(self, *, from_finalizer: bool = False) -> None:
         with self._lock:
             if self._closed:
                 return
             self.combine_buffers = None
             if self._workspace is not None:
-                self._workspace.close()
+                self._workspace.close(from_finalizer=from_finalizer)
                 self._workspace = None
             if self._runtime is not None:
                 self._runtime.close()

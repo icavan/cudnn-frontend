@@ -142,9 +142,14 @@ def validate_config(config: ResolvedMoeEpConfig) -> None:
 
 def validate_training_config(config: ResolvedMoeEpConfig) -> None:
     """Reject rank-deduplication capacities outside the packed route format."""
-    padded_rows = config.receive_capacity.training_required_padded_rows
-    if config.public_config.training_backward_tuning._effective_input_dedup_mode == "rank" and padded_rows >= 1 << 22:
-        raise NotImplementedError(f"MoeEp training backward rank input deduplication requires padded receive capacity < 2**22 rows, got {padded_rows}")
+    capacity = config.receive_capacity
+    if config.public_config.training_backward_tuning._effective_input_dedup_mode == "rank" and (
+        capacity.physical_recv_pool_rows >= 1 << 22 or capacity.training_required_padded_rows >= 1 << 22 or capacity.training_sf_pool_rows > 1 << 22
+    ):
+        raise NotImplementedError(
+            "MoeEp training backward rank input deduplication requires receive and SF pool capacities within 2**22 rows, "
+            f"got physical={capacity.physical_recv_pool_rows}, padded={capacity.training_required_padded_rows}, sf={capacity.training_sf_pool_rows}"
+        )
 
 
 def validate_request(

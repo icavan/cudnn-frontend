@@ -394,18 +394,28 @@ class Mxfp8Backend:
             self._training_state = state
             return state
 
-    def close(self) -> None:
+    def reset_training_state(self) -> None:
+        """Close and clear only the training state, keeping an inference backend intact."""
+
+        with self._lock:
+            if self._training_state is not None:
+                self._training_state.close()
+                self._training_state = None
+
+    def close(self, *, from_finalizer: bool = False) -> None:
         with self._lock:
             if self._closed:
                 return
             with torch.cuda.device(self.device):
                 if torch.cuda.is_current_stream_capturing():
+                    if from_finalizer:
+                        raise RuntimeError("deferred MoeEp MXFP8 backend cleanup skipped during CUDA graph capture")
                     raise RuntimeError("MoeEp MXFP8 backend cannot be closed during " "CUDA graph capture")
-                if self._inference_resources is not None or self._training_state is not None:
+                if not from_finalizer and (self._inference_resources is not None or self._training_state is not None):
                     torch.cuda.synchronize(self.device)
                 self._adapter.close()
                 if self._training_state is not None:
-                    self._training_state.close()
+                    self._training_state.close(from_finalizer=from_finalizer)
                     self._training_state = None
                 if self._inference_resources is not None:
                     self._inference_resources.close()

@@ -96,10 +96,10 @@ def _validate_training_assert_capability(
     """Fail before allocation when graph error-mode primitives are unavailable."""
 
     parallel = config.public_config.parallel
-    if parallel.drop_on_overflow:
+    if parallel.drop_on_overflow and config.public_config.validation_mode != "async":
         return
     if not callable(getattr(torch, "_assert_async", None)):
-        raise RuntimeError("drop_on_overflow=False training requires callable " "torch._assert_async before CUDA Graph capture")
+        raise RuntimeError("drop_on_overflow=False or validation_mode='async' training requires callable " "torch._assert_async before CUDA Graph capture")
 
 
 def _resolve_training_device(
@@ -1275,6 +1275,7 @@ class MoeEp:
 
             backend = execution_state.backend
             next_execution_state = execution_state
+            training_state = None
             try:
                 with _backend.training_preflight(resolved, device=resolved_device, stage="prepare_training backend creation"):
                     _validate_training_assert_capability(resolved)
@@ -1299,9 +1300,15 @@ class MoeEp:
                             for shape, stride, dtype, _ in (requirements[name],)
                         }
             except BaseException:
+                self._inline_operands = None
                 if backend is not None and backend is not execution_state.backend:
                     with contextlib.suppress(Exception):
                         backend.close()
+                elif backend is not None and training_state is not None:
+                    reset_training = getattr(backend, "reset_training_state", None)
+                    if reset_training is not None:
+                        with contextlib.suppress(Exception):
+                            reset_training()
                 raise
             self._execution_state = next_execution_state
             self._training_state = training_state
@@ -1317,6 +1324,8 @@ class MoeEp:
         from . import _backend
 
         resolved = self._execution_state.resolved_config
+        _backend.validate_training_device(resolved, device)
+        _backend.validate_config(resolved)
         _backend.validate_training_config(resolved)
         return _backend.create_backend(resolved, device).plan_training()
 
@@ -1363,9 +1372,14 @@ class MoeEp:
         fc1_layout describes the master. The native destination always uses
         interleaved 32-channel strips. Supply out to refresh stable addresses.
         """
-        from ._megamoe_backend.mxfp8._w4a8_quantize import quantize_weights
+        with self._lifecycle_lock:
+            if self._closed:
+                raise RuntimeError("MoeEp is closed")
+            if self._poisoned:
+                raise RuntimeError("MoeEp is unusable after an autotune runtime failure")
+            from ._megamoe_backend.mxfp8._w4a8_quantize import quantize_weights
 
-        return quantize_weights(self._execution_state.resolved_config, fc1, fc2, fc1_layout=fc1_layout, out=out)
+            return quantize_weights(self._execution_state.resolved_config, fc1, fc2, fc1_layout=fc1_layout, out=out)
 
     def pack_forward_weights(
         self,
@@ -1807,9 +1821,7 @@ class MoeEp:
                     accumulate=accumulate,
                 )
 
-    def close(self) -> None:
-        """Release compiled-backend instance resources; idempotent."""
-
+    def _close(self, *, from_finalizer: bool = False) -> None:
         with self._lifecycle_lock:
             if self._closed:
                 return
@@ -1817,7 +1829,13 @@ class MoeEp:
             if state.backend is not None:
                 close_backend = getattr(state.backend, "close", None)
                 if close_backend is not None:
-                    close_backend()
+                    if from_finalizer:
+                        try:
+                            close_backend(from_finalizer=True)
+                        except TypeError:
+                            close_backend()
+                    else:
+                        close_backend()
                 self._execution_state = replace(state, backend=None)
             self._validated_topk_idx = None
             self._validated_topk_version = None
@@ -1826,6 +1844,10 @@ class MoeEp:
             self._training_requirements = None
             self._inline_operands = None
             self._closed = True
+
+    def close(self) -> None:
+        """Release compiled-backend instance resources; idempotent."""
+        self._close(from_finalizer=False)
 
     def __enter__(self) -> "MoeEp":
         with self._lifecycle_lock:
@@ -1844,7 +1866,7 @@ class MoeEp:
         if not hasattr(self, "_closed"):
             return
         try:
-            self.close()
+            self._close(from_finalizer=True)
         except Exception as exc:
             # Explicit close propagates cleanup failures. During GC there is no
             # safe global point to retry CUDA/NVSHMEM teardown, so report the
