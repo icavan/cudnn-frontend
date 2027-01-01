@@ -76,8 +76,9 @@ class TorchSymmetricMemoryProvider:
             return
         try:
             if collective and self.runtime.world_size > 1 and self.runtime.group is not None and dist.is_available() and dist.is_initialized():
-                torch.cuda.synchronize(self.runtime.device)
-                dist.barrier(group=self.runtime.group)
+                with torch.cuda.device(self.runtime.device):
+                    torch.cuda.synchronize(self.runtime.device)
+                    dist.barrier(group=self.runtime.group)
         finally:
             self.handle = None
 

@@ -99,7 +99,6 @@ def _validate_tensor_representation(
         raise ValueError(f"{name} logical shape must be {expected_logical_shape}, " f"got {logical_shape}")
     if isinstance(tensor, torch.Tensor):
         _validate_strided(name, tensor)
-        _reject_neg_or_conj(name, tensor)
         if not tensor.is_floating_point():
             raise ValueError(f"{name} must be floating point, got {tensor.dtype}")
         return
@@ -162,9 +161,7 @@ def _validate_routes(
     if not isinstance(topk_weights, torch.Tensor):
         raise ValueError("topk_weights must be a torch.Tensor, " f"got {type(topk_weights).__name__}")
     _validate_strided("topk_idx", topk_idx)
-    _reject_neg_or_conj("topk_idx", topk_idx)
     _validate_strided("topk_weights", topk_weights)
-    _reject_neg_or_conj("topk_weights", topk_weights)
     route_shape = (token_count, config.public_config.model.top_k)
     if tuple(topk_idx.shape) != route_shape:
         raise ValueError(f"topk_idx shape must be {route_shape}, got {tuple(topk_idx.shape)}")

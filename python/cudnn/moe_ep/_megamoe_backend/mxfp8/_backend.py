@@ -415,7 +415,13 @@ class Mxfp8Backend:
                     torch.cuda.synchronize(self.device)
                 self._adapter.close()
                 if self._training_state is not None:
-                    self._training_state.close(from_finalizer=from_finalizer)
+                    if from_finalizer:
+                        try:
+                            self._training_state.close(from_finalizer=True)
+                        except TypeError:
+                            self._training_state.close()
+                    else:
+                        self._training_state.close()
                     self._training_state = None
                 if self._inference_resources is not None:
                     self._inference_resources.close()

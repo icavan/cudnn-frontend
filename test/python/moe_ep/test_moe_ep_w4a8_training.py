@@ -1130,7 +1130,7 @@ def test_w4a8_hardening_host_contracts(monkeypatch):
     with pytest.raises(RuntimeError, match="closed"):
         op.quantize_weights(torch.empty(4, 1024, 512), torch.empty(4, 512, 512))
 
-    # 8. Negative/conjugate views rejected by public validation
+    # 8. Direct-storage buffers reject negative/conjugate views while staged plain activations accept them
     from cudnn.moe_ep._validation import validate_training_input, validate_training_wgrad_outputs
     from cudnn import MoeEpTrainingWgradOutputs
 
@@ -1138,8 +1138,12 @@ def test_w4a8_hardening_host_contracts(monkeypatch):
     x = torch.randn(4, 512, dtype=torch.bfloat16)
     idx = torch.zeros(4, 2, dtype=torch.int32)
     probs = torch.full((4, 2), 0.5, dtype=torch.float32)
+    assert validate_training_input(resolved, "activation", torch._neg_view(x), idx, probs, device=torch.device("cpu")) == 4
+    bs_data = torch.zeros(4, 512, dtype=torch.float8_e4m3fn)
+    bs_scale = torch.full((4, 16), 127, dtype=torch.uint8).view(torch.float8_e8m0fnu)
+    neg_bs = BlockScaledTensor(torch._neg_view(bs_data), bs_scale, MoeFormat.MXFP8, (4, 512), axis=1)
     with pytest.raises(ValueError, match="negative or conjugate"):
-        validate_training_input(resolved, "activation", torch._neg_view(x), idx, probs, device=torch.device("cpu"))
+        validate_training_input(resolved, "activation", neg_bs, idx, probs, device=torch.device("cpu"))
     dw1 = torch.empty(4, 512, 1024, dtype=torch.bfloat16)
     dw2 = torch.empty(4, 512, 512, dtype=torch.bfloat16)
     with pytest.raises(ValueError, match="negative or conjugate"):

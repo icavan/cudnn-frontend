@@ -401,7 +401,13 @@ class WorkspaceOwner:
                 return
             try:
                 if self._symmetric is not None:
-                    self._symmetric.close(from_finalizer=from_finalizer)
+                    if from_finalizer:
+                        try:
+                            self._symmetric.close(from_finalizer=True)
+                        except TypeError:
+                            self._symmetric.close()
+                    else:
+                        self._symmetric.close()
                     self._symmetric = None
                 if self._local is not None:
                     self._local.close()

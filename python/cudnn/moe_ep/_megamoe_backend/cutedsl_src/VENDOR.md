@@ -153,9 +153,9 @@ The synchronized Python sources use BSD-3-Clause SPDX identifiers.
   [PR #3277 review](https://github.com/NVIDIA/cudnn-frontend/pull/3277#discussion_r4833904973)
 - Blackwell `training/mega/fwd_glu/glu_mxfp8_*` carries W4A8
   phase-interleaved FC1 ring-slot reuse, an `fc1_only` checkpoint/recompute
-  pass (skipping FC2 TMA stores when `fc1_only=True`), a separate unwrapped
-  `fc2_output` tensor role so FC2 epilogues do not alias ring-wrapped `"d"`,
-  `async.global` acquire/release fences around ring-slot reuse, and
+  pass (skipping FC1 post-SwiGLU TMA stores when `fc1_only=True`), a separate
+  unwrapped `fc2_output` tensor role so FC2 epilogues do not alias ring-wrapped
+  `"d"`, `async.global` acquire/release fences around ring-slot reuse, and
   FC2-weight-derived reader counts. Retain this overlay until upstream
   provides bounded FC1 ring reuse and checkpoint/recompute passes.
 - Blackwell `training/mega/bwd_dglu/dglu_mxfp8_*` reuses the FC12
