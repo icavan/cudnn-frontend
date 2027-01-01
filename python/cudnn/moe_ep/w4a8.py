@@ -597,14 +597,14 @@ class MoeEpW4A8(torch.nn.Module):
 
         @wraps(step)
         def replay():
-            if reset_done:
-                raise RuntimeError("captured step was reset")
             self.prepare()
             self._check_graph_boundary()
             for member in members:
                 if member._closed:
                     raise RuntimeError("a shared layer was closed since capture")
                 member._check_graph_boundary()
+            if reset_done:
+                raise RuntimeError("captured step was reset")
             current_params = (p for member in members for p in (member.fc1_weight, member.fc2_weight))
             for old, current, spec in zip(params, current_params, signature):
                 if old is not current or spec != (current.data_ptr(), current.shape, current.stride(), current.dtype):

@@ -8,8 +8,9 @@ Inference and training share one `MoeEp` object but use separate call
 surfaces:
 
 - `MoeEp.__call__` and `warmup` for inference;
-- `prepare_training`, `training_forward`, `training_backward`, and the opt-in Rubin
-  `training_backward_with_wgrad` for training.
+- `prepare_training`, `training_forward`, `training_backward`, and
+  `training_backward_with_wgrad` (Blackwell W4A8 inline WGrad and Rubin fused
+  combine-WGrad) for training.
 
 Training is stateless with respect to caller tensors. The operator retains
 compiled kernels, runtime state, and one instance-owned symmetric workspace, but it does not
@@ -967,10 +968,10 @@ and repartitioned weights. Use the same settings on every rank.
 
 - **FC1 ring.** `fc1_ring_slots=None` in the W4A8 factory selects a bounded
   post-SwiGLU data and scale pool when it saves space. The phase-interleaved
-  schedule bounds how far FC1 can advance. A slot holds a cluster token
-  tile. The producer waits until all FC2 readers of the previous block have
-  retired. A positive setting is a floor subject to the safe scheduler
-  minimum. Zero selects the unbounded pool and the deferred schedule.
+  schedule bounds how far FC1 can advance while preserving deferred consumer
+  admission. A slot holds a cluster token tile. The producer waits until all
+  FC2 readers of the previous block have retired. A positive setting is a floor
+  subject to the safe scheduler minimum. Zero selects the unbounded pool.
   Explicit `MoeEpDataPathConfig` defaults to zero for compatibility.
   The ring shrinks forward scratch. Backward can still determine peak
   allocation because the two phases share scratch.
@@ -1117,8 +1118,13 @@ native_fw = MoeEpNativeDiscreteForwardWeights(
 ```
 
 For E5M2, pass `operand_format=MoeFormat.MXFP8_E5M2` on each
-`MoeEpNativeDiscreteWeight`. The pointer tables themselves contain only
-addresses. The default format for discrete weights is E4M3.
+`MoeEpNativeDiscreteWeight`. For Blackwell W4A8, pass
+`operand_format=MoeFormat.MXFP4_MXFP8` with the W4A8 layout IDs
+(`FORWARD_FC1_W4A8_GATE_UP_INTERLEAVED_32_V1`, `FORWARD_FC2_W4A8_K_MAJOR_V1`,
+`BACKWARD_W2_W4A8_DGRAD_NK_ROW_MAJOR_V1`, and
+`BACKWARD_W1_W4A8_DGRAD_GATE_UP_INTERLEAVED_32_NK_ROW_MAJOR_V1`). The pointer
+tables themselves contain only addresses. The default format for discrete
+weights is E4M3.
 
 Build the backward bundle analogously with
 `MoeEpNativeDiscreteBackwardWeights` and the discrete-only

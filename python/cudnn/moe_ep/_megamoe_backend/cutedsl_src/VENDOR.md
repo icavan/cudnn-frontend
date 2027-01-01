@@ -24,7 +24,7 @@ documented in the parent backend `README.md`.
 - **Raw exported source files**: 71 (plus 22 generated package markers).
 - **Expected vendored Python files**: 93 after the local overlay.
 - **Expected vendored Python tree SHA256**:
-  `8e886b1d2bf4421301d99c4ac0e5fca25a1c0f9bfccdffe42758badf7ddf2649`.
+  `3cebcaff1f6ed451043c043f519458a6063fcaf34659c4fb1a579e42e975c83e`.
   This uses the same relative-path-and-content algorithm as
   `_megamoe_backend.mxfp8._fingerprint.source_tree_sha256`.
 
@@ -116,8 +116,11 @@ The synchronized Python sources use BSD-3-Clause SPDX identifiers.
   operands move to the upstream layout, or upstream offers a row-major
   option.
 - Blackwell W4A8 forward and backward pass expert ownership to
-  `helpers/topk_reduce.py` for optional BF16 rank partials. Remove this
-  overlay when upstream supports rank-local rounding before summation.
+  `helpers/topk_reduce.py` for optional BF16 rank partials, with explicit
+  guards rejecting unsupported `rank_bf16` transport/scalar/in-kernel paths,
+  `Int64` `topk_indices` range validation before `Int32` narrowing, and
+  register-budget accounting in `min_blocks_per_mp`. Remove this overlay
+  when upstream supports rank-local rounding before summation.
 - Blackwell W4A8 forward and backward accept an optional BF16 rounding
   boundary around SwiGLU. Both row and column quantization consume
   the rounded results. Remove this overlay when upstream exposes the
@@ -148,10 +151,21 @@ The synchronized Python sources use BSD-3-Clause SPDX identifiers.
   Remove the overlay when both upstream launchers enforce the same layout
   or account for the source strides.
   [PR #3277 review](https://github.com/NVIDIA/cudnn-frontend/pull/3277#discussion_r4833904973)
+- Blackwell `training/mega/fwd_glu/glu_mxfp8_*` carries W4A8
+  phase-interleaved FC1 ring-slot reuse, an `fc1_only` checkpoint/recompute
+  pass (skipping FC2 TMA stores when `fc1_only=True`), a separate unwrapped
+  `fc2_output` tensor role so FC2 epilogues do not alias ring-wrapped `"d"`,
+  `async.global` acquire/release fences around ring-slot reuse, and
+  FC2-weight-derived reader counts. Retain this overlay until upstream
+  provides bounded FC1 ring reuse and checkpoint/recompute passes.
 - Blackwell `training/mega/bwd_dglu/dglu_mxfp8_*` reuses the FC12
   scheduler's ring for the W4A8 rowwise dGLU output and scale planes.
   With M1 phase interleaving, each logical block publishes producer
-  completion and then retires every dFC1 reader on the same counter.
+  completion with `async` + `async.global` fences and retires every dFC1
+  reader (derived from `fc2_weight_gemm.shape[0]`) after `async.global`
+  fence before atomic release, while dFC1 epilogues write to the unwrapped
+  `fc2_output` role. The scheduler forwards `fc2_m_group` and `ring_slots`,
+  and lean `phase_interleave` validates `load_balance_counter.shape[0] >= 2`.
   WGrad column indices and dispatch metadata stay logical. Retain this
   overlay until upstream supplies bounded DGrad with reader retirement.
 - `communication/nvlink_domain/token_comm.py` rejects ring configurations

@@ -7,7 +7,8 @@ The torchrun world defines the EP group. Run each backend in a fresh process.
 torchrun --standalone --nproc-per-node=gpu benchmark/bench_w4a8_megamoe_vs_te.py --backend compare --tokens 512
 
 Use --backend replay to verify a captured MegaMoE step against eager execution.
-Requires nvidia-ml-py for per-rank device sampling. MegaMoE requires direct peer mappings across the EP group.
+Uses nvidia-ml-py when installed for per-rank device sampling, falling back to torch.cuda.mem_get_info.
+MegaMoE requires direct peer mappings across the EP group.
 The TE baseline uses the MXFP4 custom recipe with PyTorch collectives or native TE NCCL EP.
 """
 
@@ -384,28 +385,30 @@ def verify_replay(args, device, data):
         for _ in range(args.warmup):
             train()
         replay = layer.capture_step(train)
-        for j in range(args.steps):
-            with torch.no_grad():
-                for x, idx, _, _ in data:
-                    x.neg_()
-                    idx.copy_(idx.roll(1, 0))
-                before = [w.clone() for w in layer.parameters()]
-            captured = replay()
-            with torch.no_grad():
-                updated = [w.clone() for w in layer.parameters()]
-                for param, saved in zip(layer.parameters(), before):
-                    param.copy_(saved)
-                del before
-            eager = train()
-            # Compare the actual SGD result in addition to the tensors exposed by step.
-            captured = {**captured, "updated": updated}
-            eager["updated"] = list(layer.parameters())
-            metrics = {name: parity_metrics(captured[name], eager[name], device) for name in eager}
-            report(dict(replay=j, metrics=metrics))
-            if not all(v["max_relative_l2"] <= 1e-5 for v in metrics.values()):
-                raise AssertionError("graph replay differs from eager execution")
-            del eager, updated, captured
-        del replay
+        try:
+            for j in range(args.steps):
+                with torch.no_grad():
+                    for x, idx, _, _ in data:
+                        x.neg_()
+                        idx.copy_(idx.roll(1, 0))
+                    before = [w.clone() for w in layer.parameters()]
+                captured = replay()
+                with torch.no_grad():
+                    updated = [w.clone() for w in layer.parameters()]
+                    for param, saved in zip(layer.parameters(), before):
+                        param.copy_(saved)
+                    del before
+                eager = train()
+                # Compare the actual SGD result in addition to the tensors exposed by step.
+                captured = {**captured, "updated": updated}
+                eager["updated"] = list(layer.parameters())
+                metrics = {name: parity_metrics(captured[name], eager[name], device) for name in eager}
+                report(dict(replay=j, metrics=metrics))
+                if not all(v["max_relative_l2"] <= 1e-5 for v in metrics.values()):
+                    raise AssertionError("graph replay differs from eager execution")
+                del eager, updated, captured
+        finally:
+            replay.reset()
 
 
 class DevicePeak:
@@ -415,14 +418,24 @@ class DevicePeak:
         self.device = device
         self.stop = threading.Event()
         self.error = None
+        self._use_nvml = True
+
+    def _sample(self):
+        if self._use_nvml:
+            try:
+                return torch.cuda.device_memory_used(self.device)
+            except (ImportError, ModuleNotFoundError, RuntimeError):
+                self._use_nvml = False
+        free, total = torch.cuda.mem_get_info(self.device)
+        return total - free
 
     def __enter__(self):
-        self.peak = torch.cuda.device_memory_used(self.device)
+        self.peak = self._sample()
 
         def poll():
             try:
                 while not self.stop.wait(0.01):
-                    self.peak = max(self.peak, torch.cuda.device_memory_used(self.device))
+                    self.peak = max(self.peak, self._sample())
             except Exception as error:
                 self.error = error
 
@@ -515,7 +528,8 @@ def measure(args, device, data):
             stats = reduce_max([cold, torch.cuda.max_memory_allocated(), torch.cuda.max_memory_reserved(), *times], device)
             cold, steady, reserved, *times = stats
             values = [*layers.parameters(), *(w.grad for w in layers.parameters()), *(v.grad for x, _, p, _ in data for v in (x, p))]
-            assert all(torch.isfinite(torch.linalg.vector_norm(v, dtype=torch.float32)).item() for v in values)
+            if not all(torch.isfinite(torch.linalg.vector_norm(v, dtype=torch.float32)).item() for v in values):
+                raise RuntimeError("non-finite values detected in parameters or gradients")
             del values
             if args.profile_phases:
                 profile_phases(layer, opt, data, device, args.iters * args.rounds)
@@ -570,7 +584,6 @@ def main():
         help="Round MegaMoE SwiGLU inputs and outputs at BF16 module boundaries or retain FP32 intermediates.",
     )
     parser.add_argument("--standard", action="store_true", help="Use gate-then-up master parameters for MegaMoE.")
-    parser.add_argument("--native-fc1", action="store_true", help="Store MegaMoE master FC1 in 32-channel gate/up strips. TE keeps gate-then-up.")
     parser.add_argument("--recv-rows", type=int, help="Explicit MegaMoE padded capacity. Uses rolling DGrad and fails on overflow.")
     parser.add_argument("--symmetric-backend", choices=("nvshmem", "torch"), default="nvshmem")
     parser.add_argument("--combine-reduction", choices=("flat", "rank_bf16"), default="flat")
@@ -597,8 +610,8 @@ def main():
         parser.error("--grouped uses ordinary autograd, incompatible with --fused")
     if not 0 <= args.skew <= 1:
         parser.error("--skew must be in [0,1]")
-    if args.standard and (args.fused or args.native_fc1):
-        parser.error("standard FC1 layout is incompatible with native or fused mode")
+    if args.standard and args.fused:
+        parser.error("standard FC1 layout is incompatible with fused mode")
     if args.capacity_factor is not None and args.recv_rows is not None:
         parser.error("--capacity-factor and --recv-rows are mutually exclusive")
     if args.backend == "te" and (
@@ -608,7 +621,6 @@ def main():
         or args.fc1_ring_slots is not None
         or args.standard
         or args.capacity_factor is not None
-        or args.native_fc1
         or args.recv_rows is not None
         or args.swiglu_io_precision != "fp32"
         or args.symmetric_backend != "nvshmem"
@@ -626,7 +638,7 @@ def main():
             or min(args.tokens, args.steps, args.warmup, args.iters, args.rounds, args.microbatches) < 1
         ):
             raise ValueError("invalid expert, token or iteration counts")
-        report(dict(config=vars(args), ep=dist.get_world_size(), torch=torch.__version__, cudnn=cudnn.__file__))
+        report(dict(config=vars(args), ep=dist.get_world_size(), torch=torch.__version__, cudnn=cudnn.__version__))
         stream = torch.cuda.Stream()
         with torch.cuda.stream(stream):
             data = batches(args, device)
@@ -638,9 +650,11 @@ def main():
                 measure(args, device, data)
     finally:
         if args.te_routing == "nccl-ep" and args.backend in ("te", "compare"):
-            from transformer_engine.pytorch import ep
-
-            if ep.is_ep_bootstrapped():
+            try:
+                from transformer_engine.pytorch import ep
+            except ImportError:
+                ep = None
+            if ep is not None and ep.is_ep_bootstrapped():
                 torch.cuda.synchronize()
                 ep.ep_finalize()
         dist.destroy_process_group()

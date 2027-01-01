@@ -79,6 +79,7 @@ def _expected(w1, w2, monkeypatch):
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 def test_w4a8_dual_quantize(monkeypatch):
     import cutlass.cute as cute
     from determinism_utils import assert_bitwise, assert_replays
@@ -98,20 +99,23 @@ def test_w4a8_dual_quantize(monkeypatch):
                     pair = op.quantize_weights(w1, w2)
                     assert_bitwise(_tensors(pair), _expected(w1, w2, monkeypatch))
                     graph = torch.cuda.CUDAGraph()
-                    with torch.cuda.graph(graph):
-                        op.quantize_weights(w1, w2, out=pair)
-                    w1.normal_()
-                    w2.normal_()
-                    expected = _expected(w1, w2, monkeypatch)
-                    outputs = _tensors(pair)
+                    try:
+                        with torch.cuda.graph(graph):
+                            op.quantize_weights(w1, w2, out=pair)
+                        w1.normal_()
+                        w2.normal_()
+                        expected = _expected(w1, w2, monkeypatch)
+                        outputs = _tensors(pair)
 
-                    def replay():
-                        for buf in outputs.values():
-                            buf.fill_(255)
-                        graph.replay()
-                        return outputs
+                        def replay():
+                            for buf in outputs.values():
+                                buf.fill_(255)
+                            graph.replay()
+                            return outputs
 
-                    assert_bitwise(assert_replays(replay), expected)
+                        assert_bitwise(assert_replays(replay), expected)
+                    finally:
+                        graph.reset()
                     interleaved = w1.view(e, 2, i // 32, 32, h).transpose(1, 2).contiguous().view_as(w1)
                     op.quantize_weights(interleaved, w2, out=pair, fc1_layout=MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32)
                     assert_bitwise(outputs, expected)
@@ -130,6 +134,7 @@ def test_w4a8_dual_quantize(monkeypatch):
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 @pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float32])
 def test_w4a8_autograd_lifecycle(dtype, monkeypatch):
 
@@ -187,16 +192,19 @@ def test_w4a8_autograd_lifecycle(dtype, monkeypatch):
             hook_output = layer(x, idx, p)
             torch.autograd.grad(hook_output, inputs, dy)
         graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph, stream=stream):
-            captured = layer(x, idx, p)
-            captured_grads = torch.autograd.grad(captured, inputs, dy)
-        with torch.no_grad():
-            layer.fc1_weight.mul_(0.25)
-        graph.replay()
-        eager = layer(x, idx, p)
-        torch.testing.assert_close(eager, captured, atol=0, rtol=0)
-        for ref, g in zip(torch.autograd.grad(eager, inputs, dy), captured_grads):
-            torch.testing.assert_close(g, ref, atol=0, rtol=0)
+        try:
+            with torch.cuda.graph(graph, stream=stream):
+                captured = layer(x, idx, p)
+                captured_grads = torch.autograd.grad(captured, inputs, dy)
+            with torch.no_grad():
+                layer.fc1_weight.mul_(0.25)
+            graph.replay()
+            eager = layer(x, idx, p)
+            torch.testing.assert_close(eager, captured, atol=0, rtol=0)
+            for ref, g in zip(torch.autograd.grad(eager, inputs, dy), captured_grads):
+                torch.testing.assert_close(g, ref, atol=0, rtol=0)
+        finally:
+            graph.reset()
         layer.load_state_dict(layer.state_dict())
         with pytest.raises(RuntimeError, match="stale"):
             layer(x, idx, p, is_first_microbatch=False)
@@ -209,6 +217,7 @@ def test_w4a8_autograd_lifecycle(dtype, monkeypatch):
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 def test_w4a8_master_gradient_layouts():
     """Compare the 256x256 BF16 stores with an independent FP32 output specialization."""
 
@@ -434,6 +443,7 @@ def test_w4a8_accumulation_guards():
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 def test_w4a8_fused_accumulation_and_capture(monkeypatch):
     from determinism_utils import assert_bitwise, assert_replays
 
@@ -498,20 +508,23 @@ def test_w4a8_fused_accumulation_and_capture(monkeypatch):
         finally:
             torch.cuda.set_sync_debug_mode(mode)
         replay = layer.capture_step(step)
-        assert quantize.call_count == 1
-        names = ("y", "dx", "dprob", "dw1", "dw2")
-        assert_bitwise(assert_replays(lambda: dict(zip(names, replay(), strict=True))), dict(zip(names, expected, strict=True)))
-        with torch.no_grad():
-            layer.fc1_weight.mul_(0.5)
-            idx.copy_(idx.roll(1, 0))
-        replayed = replay()
-        with pytest.raises(RuntimeError, match="stale"):
-            layer(x, idx, p, is_first_microbatch=False)
-        for got, ref in zip(replayed, step()):
-            torch.testing.assert_close(got, ref, atol=0, rtol=0)
-        layer.fc1_weight = torch.nn.Parameter(layer.fc1_weight.detach().clone())
-        with pytest.raises(RuntimeError, match="storage changed"):
-            replay()
+        try:
+            assert quantize.call_count == 1
+            names = ("y", "dx", "dprob", "dw1", "dw2")
+            assert_bitwise(assert_replays(lambda: dict(zip(names, replay(), strict=True))), dict(zip(names, expected, strict=True)))
+            with torch.no_grad():
+                layer.fc1_weight.mul_(0.5)
+                idx.copy_(idx.roll(1, 0))
+            replayed = replay()
+            with pytest.raises(RuntimeError, match="stale"):
+                layer(x, idx, p, is_first_microbatch=False)
+            for got, ref in zip(replayed, step()):
+                torch.testing.assert_close(got, ref, atol=0, rtol=0)
+            layer.fc1_weight = torch.nn.Parameter(layer.fc1_weight.detach().clone())
+            with pytest.raises(RuntimeError, match="storage changed"):
+                replay()
+        finally:
+            replay.reset()
     layer.close()
     with pytest.raises(RuntimeError, match="closed"):
         replay()
@@ -570,6 +583,7 @@ def test_w4a8_route_window_partition(monkeypatch):
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 def test_w4a8_checkpoint_expert_scan():
     from cudnn.moe_ep._megamoe_backend.mxfp8._training_stage import Mxfp8TrainingStager
 
@@ -585,6 +599,7 @@ def test_w4a8_checkpoint_expert_scan():
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 def test_w4a8_inline_wgrad_requires_preparation():
     device = _mxfp8_test_device(1, architectures=((10, 0), (10, 3)))
     with MoeEp(_config(8)) as op:
@@ -606,6 +621,7 @@ def test_w4a8_inline_wgrad_requires_preparation():
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 def test_w4a8_checkpoint_replay_and_compile_cache(monkeypatch):
     """Vary live rows without recompiling, then replay a different number of windows."""
     from cudnn.moe_ep._megamoe_backend.mxfp8 import _compile
@@ -664,6 +680,7 @@ def test_w4a8_checkpoint_replay_and_compile_cache(monkeypatch):
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 def test_w4a8_ring_wrap_matches_unbounded():
     """Cross multiple ring boundaries inside an expert with a ragged last tile."""
     device = _mxfp8_test_device(1, architectures=((10, 0), (10, 3)))
@@ -693,6 +710,7 @@ def test_w4a8_ring_wrap_matches_unbounded():
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 @pytest.mark.parametrize("ep", [8, 16, 32, 64])
 def test_w4a8_memory_plan(monkeypatch, ep):
     from cudnn import MoeEpW4A8MemoryPlan, MoeEpW4A8MemoryPolicy
@@ -793,6 +811,7 @@ def test_w4a8_optimizer_reshard(monkeypatch, src_ep, dst_ep):
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 @pytest.mark.parametrize("policy,precision", [("balanced", "fp32"), ("full", "fp32"), ("balanced", "bf16")])
 def test_w4a8_grouped_autograd(monkeypatch, policy, precision):
     device = _mxfp8_test_device(1, architectures=((10, 0), (10, 3)))
@@ -850,6 +869,7 @@ def test_w4a8_grouped_autograd(monkeypatch, policy, precision):
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 def test_w4a8_swiglu_io_precision():
     """Choose a weighted SwiGLU just above an E4M3 tie that BF16 rounds to the tie."""
     device = _mxfp8_test_device(1, architectures=((10, 0), (10, 3)))
@@ -895,6 +915,7 @@ def test_w4a8_compact_policy_validation():
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 def test_w4a8_dgrad_ring_wrap(monkeypatch):
     """Wrap inside a single expert and cross a ragged expert boundary."""
     from cudnn.moe_ep._megamoe_backend.mxfp8 import _backward_compile
@@ -931,6 +952,7 @@ def test_w4a8_dgrad_ring_wrap(monkeypatch):
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 @pytest.mark.parametrize("depth", [1, 2, 3])
 def test_w4a8_shared_workspaces(monkeypatch, depth):
     from cudnn import MoeEpW4A8MemoryPolicy
@@ -1002,31 +1024,205 @@ def test_w4a8_shared_workspaces(monkeypatch, depth):
             warmed = set(cache)
             step()
             replay = a.capture_step(step)
-            for _ in range(2):
-                with torch.no_grad():
-                    x.normal_()
-                    ids.copy_(ids.roll(1, 0))
-                    b.fc1_weight.mul_(0.75)
-                    for slot in a._executor.ring.slots if depth > 1 else (a._executor.primary,):
-                        slot.record.fc1_preact.fill_(float("nan"))
-                for layer, result in zip((a, b), replay()):
-                    ref.load_state_dict(layer.state_dict())
-                    check(result, run(ref))
-            assert set(cache) == warmed
-            if depth > 1:
-                # Rebind the same captured pipeline to fresh output tables.
-                # Leave gradients live across calls and accumulate into FP32.
-                def accumulate(layer):
-                    out = tuple(torch.full_like(w, 0.5, dtype=torch.float32) for w in layer.parameters())
-                    with layer.accumulate_gradients(out=out, accumulate=True):
-                        for n in (len(x), 1):
-                            layer(x[:n], ids[:n], p[:n]).backward(dy[:n])
-                    return out
-
+            try:
                 for _ in range(2):
-                    check(accumulate(b), accumulate(ref))
-            a.close()
-            check(run(b), run(ref))
-            with pytest.raises(RuntimeError, match="closed"):
-                replay()
-            del replay
+                    with torch.no_grad():
+                        x.normal_()
+                        ids.copy_(ids.roll(1, 0))
+                        b.fc1_weight.mul_(0.75)
+                        for slot in a._executor.ring.slots if depth > 1 else (a._executor.primary,):
+                            slot.record.fc1_preact.fill_(float("nan"))
+                    for layer, result in zip((a, b), replay()):
+                        ref.load_state_dict(layer.state_dict())
+                        check(result, run(ref))
+                assert set(cache) == warmed
+                if depth > 1:
+                    # Rebind the same captured pipeline to fresh output tables.
+                    # Leave gradients live across calls and accumulate into FP32.
+                    def accumulate(layer):
+                        out = tuple(torch.full_like(w, 0.5, dtype=torch.float32) for w in layer.parameters())
+                        with layer.accumulate_gradients(out=out, accumulate=True):
+                            for n in (len(x), 1):
+                                layer(x[:n], ids[:n], p[:n]).backward(dy[:n])
+                        return out
+
+                    for _ in range(2):
+                        check(accumulate(b), accumulate(ref))
+                a.close()
+                check(run(b), run(ref))
+                with pytest.raises(RuntimeError, match="closed"):
+                    replay()
+            finally:
+                replay.reset()
+
+
+@pytest.mark.L0
+def test_w4a8_hardening_host_contracts(monkeypatch):
+    """Host-side regression checks for state_dict, training plans, validation, and VENDOR.md."""
+    import re
+    from pathlib import Path
+    from types import MappingProxyType
+
+    from cudnn import MoeEpTuningConfig
+    from cudnn.moe_ep import _types
+    from cudnn.moe_ep._config import resolve_moe_ep_config
+    from cudnn.moe_ep._megamoe_backend._capability import validate_training_config
+    from cudnn.moe_ep._megamoe_backend.mxfp8._fingerprint import source_tree_sha256
+    from cudnn.moe_ep.api import _validate_training_assert_capability
+    from cudnn.moe_ep.w4a8 import _training_plan
+
+    # 1. Public exports in _types.__all__
+    assert "MoeEpW4A8Weights" in _types.__all__
+    assert "MoeEpTrainingSavedState" in _types.__all__
+
+    # 2. VENDOR.md tree SHA256 stays synchronized with cutedsl_src
+    vendor_dir = Path(_types.__file__).resolve().parent / "_megamoe_backend" / "cutedsl_src"
+    vendor_text = (vendor_dir / "VENDOR.md").read_text(encoding="utf-8")
+    match = re.search(r"Expected vendored Python tree SHA256\*\*:\s*`([0-9a-f]{64})`", vendor_text)
+    assert match is not None
+    assert source_tree_sha256(vendor_dir) == match.group(1)
+
+    # 3. state_dict(keep_vars=True) detaches interleaved conversion; MappingProxyType load + shape mismatch work cleanly
+    with MoeEpW4A8(_config(1, 128, 256, MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32), device="cpu", dtype=torch.float32) as layer:
+        kept = layer.state_dict(keep_vars=True)
+        assert kept["fc1_weight"].grad_fn is None
+        frozen = MappingProxyType(layer.state_dict())
+        layer.load_state_dict(frozen)
+        bad = dict(layer.state_dict())
+        bad["fc1_weight"] = torch.empty(1, 16, 16)
+        with pytest.raises(RuntimeError, match="size mismatch"):
+            layer.load_state_dict(bad)
+
+    # 4. _training_plan preserves explicit baseline + rank dedup when windowing strips rank dedup
+    base_cfg = replace(
+        _config(8, 512, 512),
+        training_forward_tuning=MoeEpTuningConfig(scheduling="phase_interleave"),
+        training_backward_tuning=MoeEpTuningConfig(dgrad_optimization="baseline", input_dedup_mode="rank"),
+    )
+    planned, _ = _training_plan(base_cfg, recompute=True, window=16)
+    assert planned.training_backward_tuning.dgrad_optimization == "baseline"
+    assert planned.training_backward_tuning.input_dedup_mode == "off"
+
+    ds3_cfg = replace(base_cfg, training_backward_tuning=MoeEpTuningConfig(dgrad_optimization="ds3_ep4_pattern"))
+    planned_ds3, _ = _training_plan(ds3_cfg, recompute=True, window=16)
+    assert planned_ds3.training_backward_tuning.dgrad_optimization == "rolling"
+
+    # 5. 22-bit physical_recv_pool_rows limit enforced in both for_w4a8_training and validate_training_config
+    big_model = MoeEpModelConfig(num_experts=8, hidden_size=512, intermediate_size=512, top_k=2)
+    big_cfg = MoeEpConfig.for_w4a8_training(big_model, max_tokens_per_rank=128, physical_recv_pool_rows=1 << 22)
+    assert big_cfg.training_backward_tuning.dgrad_optimization == "rolling"
+    bad_rank_cfg = replace(big_cfg, training_backward_tuning=MoeEpTuningConfig(dgrad_optimization="ds3_ep4_pattern"))
+    with pytest.raises(NotImplementedError, match="2\\*\\*22"):
+        validate_training_config(resolve_moe_ep_config(bad_rank_cfg))
+
+    # 6. drop_on_overflow=True with validation_mode='async' still validates _assert_async
+    async_drop_cfg = resolve_moe_ep_config(
+        replace(_config(4, 512, 512), parallel=MoeEpParallelConfig(max_tokens_per_rank=64, drop_on_overflow=True), validation_mode="async")
+    )
+    with monkeypatch.context() as m:
+        m.setattr(torch, "_assert_async", None)
+        with pytest.raises(RuntimeError, match="_assert_async"):
+            _validate_training_assert_capability(async_drop_cfg)
+
+    # 7. Closed MoeEp rejects quantize_weights
+    op = MoeEp(_config(4, 512, 512))
+    op.close()
+    with pytest.raises(RuntimeError, match="closed"):
+        op.quantize_weights(torch.empty(4, 1024, 512), torch.empty(4, 512, 512))
+
+    # 8. Negative/conjugate views rejected by public validation
+    from cudnn.moe_ep._validation import validate_training_input, validate_training_wgrad_outputs
+    from cudnn import MoeEpTrainingWgradOutputs
+
+    resolved = resolve_moe_ep_config(_config(4, 512, 512))
+    x = torch.randn(4, 512, dtype=torch.bfloat16)
+    idx = torch.zeros(4, 2, dtype=torch.int32)
+    probs = torch.full((4, 2), 0.5, dtype=torch.float32)
+    with pytest.raises(ValueError, match="negative or conjugate"):
+        validate_training_input(resolved, "activation", torch._neg_view(x), idx, probs, device=torch.device("cpu"))
+    dw1 = torch.empty(4, 512, 1024, dtype=torch.bfloat16)
+    dw2 = torch.empty(4, 512, 512, dtype=torch.bfloat16)
+    with pytest.raises(ValueError, match="negative or conjugate"):
+        validate_training_wgrad_outputs(resolved, MoeEpTrainingWgradOutputs(torch._neg_view(dw1), dw2), device=torch.device("cpu"))
+
+
+@pytest.mark.L0
+@pytest.mark.gpu_exclusive
+def test_w4a8_quantize_nan_propagation_and_stage_tiny_values():
+    """Verify NaN propagation in W4A8 weight quantization and sub-1e-30 precision in activation staging."""
+    from cudnn.moe_ep._megamoe_backend.mxfp8._training_stage import Mxfp8TrainingStager
+
+    device = _mxfp8_test_device(1, architectures=((10, 0), (10, 3)))
+    with MoeEp(_config(1, 256, 128)) as op:
+        for dtype in (torch.bfloat16, torch.float32):
+            w1 = torch.ones(1, 256, 256, device=device, dtype=dtype)
+            w2 = torch.ones(1, 256, 128, device=device, dtype=dtype)
+            w1[0, 0, 0] = float("nan")
+            pair = op.quantize_weights(w1, w2)
+            # Row 0, k-block 0 must record E8M0 NaN (0xFF) rather than a finite scale
+            assert (pair.forward.fc1.scale.view(torch.uint8) == 0xFF).any().item()
+            assert (pair.backward.w1_transpose.scale.view(torch.uint8) == 0xFF).any().item()
+
+    # Sub-1e-30 BF16 activations (above FP32 subnormal floor) must not collapse to zero
+    stager = Mxfp8TrainingStager(256, 2)
+    x = torch.full((4, 256), 1e-34, device=device, dtype=torch.bfloat16)
+    idx = torch.zeros(4, 2, device=device, dtype=torch.int32)
+    probs = torch.full((4, 2), 0.5, device=device, dtype=torch.float32)
+    data = torch.empty(128, 256, device=device, dtype=torch.float8_e4m3fn)
+    scale = torch.empty(128, 8, device=device, dtype=torch.float8_e8m0fnu)
+    out_idx = torch.empty(128, 2, device=device, dtype=torch.int32)
+    out_probs = torch.empty(128, 2, device=device, dtype=torch.float32)
+    stager.stage(x, idx, probs, data, scale, out_idx, out_probs)
+    recon = BlockScaledTensor(data[:4], scale[:4], MoeFormat.MXFP8, (4, 256), axis=1).dequantize(torch.float32)
+    torch.testing.assert_close(recon, x.float(), rtol=0.15, atol=0.0)
+
+
+@pytest.mark.L0
+@pytest.mark.gpu_exclusive
+def test_w4a8_edge_cases_zero_tokens_frozen_none_grad_and_capture_reset():
+    """Cover T==0, eval/no_grad, frozen weights, None grad_outputs rejection, and capture_step.reset()."""
+    device = _mxfp8_test_device(1, architectures=((10, 0), (10, 3)))
+    stream = torch.cuda.Stream()
+    stream.wait_stream(torch.cuda.current_stream())
+    model = _config(4, 512, 512).model
+    with torch.cuda.stream(stream), MoeEpW4A8.from_model(model, max_tokens_per_rank=128, device=device) as layer:
+        # 1. T == 0 forward + backward
+        x0 = torch.empty(0, 512, device=device, dtype=torch.bfloat16, requires_grad=True)
+        idx0 = torch.empty(0, 2, device=device, dtype=torch.int32)
+        p0 = torch.empty(0, 2, device=device, dtype=torch.float32, requires_grad=True)
+        y0 = layer(x0, idx0, p0)
+        assert y0.shape == (0, 512)
+        y0.backward(torch.empty_like(y0))
+        assert layer.fc1_weight.grad.abs().max().item() == 0.0
+        assert layer.fc2_weight.grad.abs().max().item() == 0.0
+
+        # 2. eval() / torch.no_grad() and frozen weights
+        x = torch.randn(32, 512, device=device, dtype=torch.bfloat16, requires_grad=True)
+        idx = torch.randint(0, 4, (32, 2), device=device, dtype=torch.int32)
+        p = torch.rand(32, 2, device=device, requires_grad=True)
+        layer.eval()
+        with torch.no_grad():
+            y_eval = layer(x, idx, p)
+            assert y_eval.shape == (32, 512) and torch.isfinite(y_eval).all()
+        layer.train()
+        layer.requires_grad_(False)
+        y_frozen = layer(x, idx, p)
+        dx_f, dp_f = torch.autograd.grad(y_frozen, (x, p), torch.ones_like(y_frozen))
+        assert torch.isfinite(dx_f).all() and torch.isfinite(dp_f).all()
+        layer.requires_grad_(True)
+
+        # 3. None grad_output in forward_microbatches raises clear ValueError
+        y_a, _y_b = layer.forward_microbatches([(x, idx, p), (x, idx, p)])
+        with pytest.raises(ValueError, match="require a gradient"):
+            y_a.backward(torch.ones_like(y_a))
+
+        # 4. capture_step exposes .reset() and rejects replay after explicit reset
+        def step():
+            return layer(x, idx, p)
+
+        step()
+        replay = layer.capture_step(step)
+        assert replay().shape == (32, 512)
+        replay.reset()
+        with pytest.raises(RuntimeError, match="reset"):
+            replay()

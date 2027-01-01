@@ -52,8 +52,14 @@ def _is_blackwell_cuda() -> bool:
 
 
 def _require_blackwell() -> torch.device:
+    from cudnn.moe_ep._megamoe_backend.mxfp8._cutedsl import require_megamoe_cutedsl
+
     if not _is_blackwell_cuda():
         pytest.skip("W4A8 MegaMoE kernels require Blackwell SM100 or SM103")
+    try:
+        require_megamoe_cutedsl()
+    except RuntimeError as error:
+        pytest.skip(str(error))
     return torch.device("cuda", 0)
 
 
@@ -290,6 +296,7 @@ def test_w4a8_config_and_architecture_validation():
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 @pytest.mark.parametrize("combine_format", [MoeFormat.BF16, MoeFormat.MXFP8])
 @pytest.mark.parametrize("dgrad_optimization", ["baseline", "ds3_ep4_pattern"])
 @pytest.mark.parametrize("gate_up_clamp", [None, 2.5])
@@ -414,6 +421,7 @@ def test_w4a8_moe_ep_training_end_to_end_ep1(combine_format, dgrad_optimization,
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 def test_w4a8_cuda_graph_capture_replay_discrete_weights_and_compile_cache():
     device = _require_blackwell()
     torch.manual_seed(99)
@@ -540,35 +548,38 @@ def test_w4a8_cuda_graph_capture_replay_discrete_weights_and_compile_cache():
         cap_stream = torch.cuda.Stream(device=device)
         cap_stream.wait_stream(torch.cuda.current_stream(device))
         graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph, stream=cap_stream):
-            op.training_forward(x_in, topk_idx, topk_weights, weights=disc_fwd, out=fwd_out)
-            _, _, wops_g = op.training_backward(
-                dy_in,
-                topk_idx,
-                topk_weights,
-                weights=disc_bwd,
-                fc1_preact=fwd_out.fc1_preact,
-                fc1_a=fwd_out.fc1_a,
-                fc1_sfa=fwd_out.fc1_sfa,
-                valid_route_counts=fwd_out.valid_route_counts,
-                expert_offsets=fwd_out.expert_offsets,
-                out=bwd_out,
-            )
-            op.training_wgrad(wops_g, out=wgrad_out, accumulate=False)
-        cap_stream.synchronize()
+        try:
+            with torch.cuda.graph(graph, stream=cap_stream):
+                op.training_forward(x_in, topk_idx, topk_weights, weights=disc_fwd, out=fwd_out)
+                _, _, wops_g = op.training_backward(
+                    dy_in,
+                    topk_idx,
+                    topk_weights,
+                    weights=disc_bwd,
+                    fc1_preact=fwd_out.fc1_preact,
+                    fc1_a=fwd_out.fc1_a,
+                    fc1_sfa=fwd_out.fc1_sfa,
+                    valid_route_counts=fwd_out.valid_route_counts,
+                    expert_offsets=fwd_out.expert_offsets,
+                    out=bwd_out,
+                )
+                op.training_wgrad(wops_g, out=wgrad_out, accumulate=False)
+            cap_stream.synchronize()
 
-        # Mutate inputs and poison all outputs before replay; order cap_stream behind default stream.
-        x_in.copy_(torch.randn_like(x_in) * 0.5)
-        dy_in.copy_(torch.randn_like(dy_in) * 0.5)
-        bwd_out.grad_activation.zero_()
-        bwd_out.dprob.zero_()
-        dw1_backing.zero_()
-        dw2_backing.zero_()
+            # Mutate inputs and poison all outputs before replay; order cap_stream behind default stream.
+            x_in.copy_(torch.randn_like(x_in) * 0.5)
+            dy_in.copy_(torch.randn_like(dy_in) * 0.5)
+            bwd_out.grad_activation.zero_()
+            bwd_out.dprob.zero_()
+            dw1_backing.zero_()
+            dw2_backing.zero_()
 
-        cap_stream.wait_stream(torch.cuda.current_stream(device))
-        with torch.cuda.stream(cap_stream):
-            graph.replay()
-        cap_stream.synchronize()
+            cap_stream.wait_stream(torch.cuda.current_stream(device))
+            with torch.cuda.stream(cap_stream):
+                graph.replay()
+            cap_stream.synchronize()
+        finally:
+            graph.reset()
 
         dx_graph = bwd_out.grad_activation[:t_run].clone()
         dp_graph = bwd_out.dprob[:t_run].clone()
@@ -623,6 +634,7 @@ def test_w4a8_cuda_graph_capture_replay_discrete_weights_and_compile_cache():
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 @pytest.mark.parametrize("combine_format", [MoeFormat.BF16, MoeFormat.MXFP8])
 def test_w4a8_moe_ep_forward_phase_interleave_parity_and_graph(combine_format):
     """Blackwell W4A8 forward phase_interleave matches static output, feeds backward+WGrad, and replays under CUDA Graph.
@@ -721,31 +733,34 @@ def test_w4a8_moe_ep_forward_phase_interleave_parity_and_graph(combine_format):
         cap_stream = torch.cuda.Stream(device=device)
         cap_stream.wait_stream(torch.cuda.current_stream(device))
         graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph, stream=cap_stream):
-            op.training_forward(x_in, topk_idx, topk_weights, weights=native_fwd, out=fwd_out)
-            op.training_backward(
-                dy_in,
-                topk_idx,
-                topk_weights,
-                weights=native_bwd,
-                fc1_preact=fwd_out.fc1_preact,
-                fc1_a=fwd_out.fc1_a,
-                fc1_sfa=fwd_out.fc1_sfa,
-                valid_route_counts=fwd_out.valid_route_counts,
-                expert_offsets=fwd_out.expert_offsets,
-                out=bwd_out,
-            )
+        try:
+            with torch.cuda.graph(graph, stream=cap_stream):
+                op.training_forward(x_in, topk_idx, topk_weights, weights=native_fwd, out=fwd_out)
+                op.training_backward(
+                    dy_in,
+                    topk_idx,
+                    topk_weights,
+                    weights=native_bwd,
+                    fc1_preact=fwd_out.fc1_preact,
+                    fc1_a=fwd_out.fc1_a,
+                    fc1_sfa=fwd_out.fc1_sfa,
+                    valid_route_counts=fwd_out.valid_route_counts,
+                    expert_offsets=fwd_out.expert_offsets,
+                    out=bwd_out,
+                )
 
-        x_in.copy_(torch.randn_like(x_in) * 0.5)
-        dy_in.copy_(torch.randn_like(dy_in) * 0.5)
-        fwd_out.output.zero_()
-        bwd_out.grad_activation.zero_()
-        bwd_out.dprob.zero_()
+            x_in.copy_(torch.randn_like(x_in) * 0.5)
+            dy_in.copy_(torch.randn_like(dy_in) * 0.5)
+            fwd_out.output.zero_()
+            bwd_out.grad_activation.zero_()
+            bwd_out.dprob.zero_()
 
-        cap_stream.wait_stream(torch.cuda.current_stream(device))
-        with torch.cuda.stream(cap_stream):
-            graph.replay()
-        cap_stream.synchronize()
+            cap_stream.wait_stream(torch.cuda.current_stream(device))
+            with torch.cuda.stream(cap_stream):
+                graph.replay()
+            cap_stream.synchronize()
+        finally:
+            graph.reset()
 
         y_graph = fwd_out.output[:t_run].clone()
         dx_graph = bwd_out.grad_activation[:t_run].clone()
@@ -774,6 +789,7 @@ def test_w4a8_moe_ep_forward_phase_interleave_parity_and_graph(combine_format):
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 def test_w4a8_pack_dynamic_tiles_and_graph(monkeypatch):
     from determinism_utils import assert_bitwise, assert_replays
     from cudnn.moe_ep._megamoe_backend.mxfp8 import _training_weights as packing
@@ -805,29 +821,33 @@ def test_w4a8_pack_dynamic_tiles_and_graph(monkeypatch):
         pack()
         assert len(packing._PACK_KERNELS) == 3
         graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph):
-            pack()
-        for matrix in (fwd.fc1, fwd.fc2, bwd.w2_transpose, bwd.w1_transpose):
-            matrix.data.bitwise_xor_(0xA5)
-            matrix.scale.view(torch.uint8).bitwise_xor_(0x5A)
+        try:
+            with torch.cuda.graph(graph):
+                pack()
+            for matrix in (fwd.fc1, fwd.fc2, bwd.w2_transpose, bwd.w1_transpose):
+                matrix.data.bitwise_xor_(0xA5)
+                matrix.scale.view(torch.uint8).bitwise_xor_(0x5A)
 
-        # Use the original strided PyTorch copies as an independent oracle.
-        with monkeypatch.context() as ref:
-            ref.setattr(packing, "_pack_w4a8", lambda *args: False)
-            pack()
-            expected = {k: v.clone() for k, v in outputs.items()}
+            # Use the original strided PyTorch copies as an independent oracle.
+            with monkeypatch.context() as ref:
+                ref.setattr(packing, "_pack_w4a8", lambda *args: False)
+                pack()
+                expected = {k: v.clone() for k, v in outputs.items()}
 
-        def replay():
-            for tensor in outputs.values():
-                tensor.fill_(0xFF)
-            graph.replay()
-            return outputs
+            def replay():
+                for tensor in outputs.values():
+                    tensor.fill_(0xFF)
+                graph.replay()
+                return outputs
 
-        assert_bitwise(assert_replays(replay), expected)
-        assert len(packing._PACK_KERNELS) == 3
+            assert_bitwise(assert_replays(replay), expected)
+            assert len(packing._PACK_KERNELS) == 3
+        finally:
+            graph.reset()
 
 
 @pytest.mark.L0
+@pytest.mark.gpu_exclusive
 def test_w4a8_pack_unaligned_source_fallback():
     from cudnn.moe_ep._megamoe_backend.mxfp8 import _training_weights as packing
 
@@ -839,3 +859,132 @@ def test_w4a8_pack_unaligned_source_fallback():
     assert not packing._pack_w4a8(dst, torch.empty_like(sf), w, "forward")
     packing._copy_gate_up_interleaved_w4a8_forward(dst, src, 128)
     assert torch.equal(dst, src.view(1, 128, 2, 4, 32).permute(0, 3, 2, 4, 1).reshape_as(dst))
+
+
+@pytest.mark.L0
+@pytest.mark.gpu_exclusive
+def test_w4a8_inline_wgrad_saved_state_and_cold_expert_contracts():
+    """Positive parity + CUDA Graph replay for enable_inline_wgrad, saved_state, and cold-expert overwrite/accumulate."""
+    device = _require_blackwell()
+    torch.manual_seed(2029)
+    e, h, i, k, t_run = 8, 512, 512, 2, 96
+    config = MoeEpConfig(
+        model=MoeEpModelConfig(num_experts=e, hidden_size=h, intermediate_size=i, top_k=k),
+        parallel=MoeEpParallelConfig(max_tokens_per_rank=128),
+        data_path=MoeEpDataPathConfig(operand_format=MoeFormat.MXFP4_MXFP8, fc1_weight_layout=MoeEpFc1WeightLayout.GATE_UP_INTERLEAVED_32),
+        training_forward_tuning=MoeEpTuningConfig(scheduling="phase_interleave"),
+        training_backward_tuning=MoeEpTuningConfig(dgrad_optimization="rolling"),
+        validation_mode="trusted",
+    )
+    w1_master = torch.randn((e, 2 * i, h), device=device, dtype=torch.bfloat16) * 0.25
+    w2_master = torch.randn((e, h, i), device=device, dtype=torch.bfloat16) * 0.25
+    x = torch.randn((t_run, h), device=device, dtype=torch.bfloat16) * 0.5
+    dy = torch.randn((t_run, h), device=device, dtype=torch.bfloat16) * 0.5
+    # Leave expert 7 cold to verify NaN-poisoned overwrite and sentinel preservation
+    idx = torch.argsort(torch.rand((t_run, e - 1), device=device), dim=-1)[:, :k].to(torch.int32).contiguous()
+    probs = F.softmax(torch.randn((t_run, k), device=device, dtype=torch.float32), dim=-1).contiguous()
+
+    with MoeEp(config) as op_deferred, MoeEp(config) as op_inline:
+        reqs = op_deferred.prepare_training(device=device)
+        sym_d = op_deferred.training_symmetric_buffers()
+        weights = op_deferred.quantize_weights(w1_master, w2_master)
+        fwd_d = MoeEpTrainingForwardOutputs(
+            **_alloc_req_buffers(reqs, ("output", "fc1_preact", "fc1_a", "fc1_sfa", "valid_route_counts", "expert_offsets"), device, sym_d)
+        )
+        bwd_d = MoeEpTrainingBackwardOutputs(
+            **_alloc_req_buffers(reqs, ("grad_activation", "dprob", "fc1_b", "fc1_sfb", "fc2_a", "fc2_sfa", "fc2_b", "fc2_sfb"), device, sym_d)
+        )
+        dw_d = MoeEpTrainingWgradOutputs(
+            torch.full((e, h, 2 * i), float("nan"), dtype=torch.float32, device=device), torch.full((e, i, h), float("nan"), dtype=torch.float32, device=device)
+        )
+
+        op_deferred.training_forward(x, idx, probs, weights=weights.forward, out=fwd_d)
+        dx_ref, dp_ref, operands = op_deferred.training_backward(dy, idx, probs, weights=weights.backward, saved_state=fwd_d.saved_state(), out=bwd_d)
+        op_deferred.training_wgrad(operands, out=dw_d, accumulate=False)
+        torch.cuda.synchronize(device)
+        assert dw_d.fc1[7].abs().max().item() == 0.0 and dw_d.fc2[7].abs().max().item() == 0.0
+
+        reqs_i = op_inline.prepare_training(device=device, enable_inline_wgrad=True)
+        sym_i = op_inline.training_symmetric_buffers()
+        fwd_i = MoeEpTrainingForwardOutputs(
+            **_alloc_req_buffers(reqs_i, ("output", "fc1_preact", "fc1_a", "fc1_sfa", "valid_route_counts", "expert_offsets"), device, sym_i)
+        )
+        bwd_i = MoeEpTrainingBackwardOutputs(grad_activation=sym_i["grad_activation"], dprob=sym_i["dprob"])
+        dw_i = MoeEpTrainingWgradOutputs(
+            torch.full((e, h, 2 * i), float("nan"), dtype=torch.float32, device=device), torch.full((e, i, h), float("nan"), dtype=torch.float32, device=device)
+        )
+
+        op_inline.training_forward(x, idx, probs, weights=weights.forward, out=fwd_i)
+        dx_in, dp_in = op_inline.training_backward_with_wgrad(
+            dy,
+            idx,
+            probs,
+            weights=weights.backward,
+            fc1_preact=fwd_i.fc1_preact,
+            fc1_a=fwd_i.fc1_a,
+            fc1_sfa=fwd_i.fc1_sfa,
+            valid_route_counts=fwd_i.valid_route_counts,
+            expert_offsets=fwd_i.expert_offsets,
+            out=bwd_i,
+            wgrad_out=dw_i,
+            accumulate=False,
+        )
+        torch.cuda.synchronize(device)
+        torch.testing.assert_close(dx_in, dx_ref, rtol=0, atol=0)
+        torch.testing.assert_close(dp_in, dp_ref, rtol=1e-4, atol=1e-3)
+        torch.testing.assert_close(dw_i.fc1, dw_d.fc1, rtol=1e-4, atol=1e-4)
+        torch.testing.assert_close(dw_i.fc2, dw_d.fc2, rtol=1e-4, atol=1e-4)
+
+        # Sentinel in cold expert 7 must be preserved under accumulate=True
+        dw_i.fc1[7].fill_(3.25)
+        dw_i.fc2[7].fill_(-1.5)
+        op_inline.training_backward_with_wgrad(
+            dy,
+            idx,
+            probs,
+            weights=weights.backward,
+            fc1_preact=fwd_i.fc1_preact,
+            fc1_a=fwd_i.fc1_a,
+            fc1_sfa=fwd_i.fc1_sfa,
+            valid_route_counts=fwd_i.valid_route_counts,
+            expert_offsets=fwd_i.expert_offsets,
+            out=bwd_i,
+            wgrad_out=dw_i,
+            accumulate=True,
+        )
+        torch.cuda.synchronize(device)
+        torch.testing.assert_close(dw_i.fc1[7], torch.full_like(dw_i.fc1[7], 3.25), rtol=0, atol=0)
+        torch.testing.assert_close(dw_i.fc2[7], torch.full_like(dw_i.fc2[7], -1.5), rtol=0, atol=0)
+        torch.testing.assert_close(dw_i.fc1[:7], 2.0 * dw_d.fc1[:7], rtol=1e-3, atol=1e-3)
+
+        # CUDA Graph capture + replay for inline WGrad
+        cap_stream = torch.cuda.Stream(device=device)
+        cap_stream.wait_stream(torch.cuda.current_stream(device))
+        graph = torch.cuda.CUDAGraph()
+        try:
+            with torch.cuda.graph(graph, stream=cap_stream):
+                op_inline.training_forward(x, idx, probs, weights=weights.forward, out=fwd_i)
+                op_inline.training_backward_with_wgrad(
+                    dy,
+                    idx,
+                    probs,
+                    weights=weights.backward,
+                    fc1_preact=fwd_i.fc1_preact,
+                    fc1_a=fwd_i.fc1_a,
+                    fc1_sfa=fwd_i.fc1_sfa,
+                    valid_route_counts=fwd_i.valid_route_counts,
+                    expert_offsets=fwd_i.expert_offsets,
+                    out=bwd_i,
+                    wgrad_out=dw_i,
+                    accumulate=False,
+                )
+            dw_i.fc1.zero_()
+            dw_i.fc2.zero_()
+            cap_stream.wait_stream(torch.cuda.current_stream(device))
+            with torch.cuda.stream(cap_stream):
+                graph.replay()
+            cap_stream.synchronize()
+            torch.testing.assert_close(dw_i.fc1, dw_d.fc1, rtol=1e-4, atol=1e-4)
+            torch.testing.assert_close(dw_i.fc2, dw_d.fc2, rtol=1e-4, atol=1e-4)
+        finally:
+            graph.reset()
