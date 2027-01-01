@@ -1,0 +1,50 @@
+test/python/determinism_goldens/README.md
+  s_485db2a77ee018::t_c060009684d410 30-40
+python/cudnn/flex_attention/execution.py
+  s_485db2a77ee018::t_c060009684d410 365-372,517-525
+python/cudnn/flex_attention/plan/builder.py
+  s_485db2a77ee018::t_22fabdc9327e79 10,79,1317-1324,1328-1329,2356-2357
+  s_485db2a77ee018::t_4aafc11f3d5f92 1325-1327
+  s_485db2a77ee018::t_c060009684d410 2358-2363
+python/cudnn/flex_attention/plan/validation.py
+  s_485db2a77ee018::t_22fabdc9327e79 22-31
+python/cudnn/flex_attention/kernels/sm100/bwd/backward.py
+  s_485db2a77ee018::t_83872b48851319 3319-3322,3326-3327,3382-3383
+python/cudnn/flex_attention/plan/mask_plan.py
+  s_485db2a77ee018::t_4aafc11f3d5f92 570-574
+python/cudnn/AGENTS.md
+  s_485db2a77ee018::t_c060009684d410 252
+python/cudnn/flex_attention/dispatch.py
+  s_485db2a77ee018::t_4aafc11f3d5f92 1472,1565
+  s_485db2a77ee018::t_22fabdc9327e79 32,1477,1479-1481
+docs/operations/determinism.md
+  s_485db2a77ee018::t_c060009684d410 91
+test/python/flex_attention/cutedsl/test_flex_attention_pack_gqa_bwd.py
+  s_485db2a77ee018::t_0e0795f187f741 10,258,261-263,266,268-274,279-282,317-321,323-346,350-357
+  s_485db2a77ee018::t_4aafc11f3d5f92 259-260,264-265,267,275-278,306-307,314,322,347-349
+  s_485db2a77ee018::t_86778bebcad00b 283-305,308-313,315-316,358-359
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "6d2935a8c6b4f7f095271d0593f58de2de3638c0",
+  "prompts": {},
+  "sessions": {
+    "s_485db2a77ee018": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28931-eb74-7783-91b4-3e06e93b7bc4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0e0795f187f741": 1,
+    "t_22fabdc9327e79": 1,
+    "t_4aafc11f3d5f92": 1,
+    "t_83872b48851319": 1,
+    "t_86778bebcad00b": 1,
+    "t_c060009684d410": 1
+  }
+}

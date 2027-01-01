@@ -1,0 +1,22 @@
+test/python/linear_attention/frost/test_kda_frost_fp32_residual.py
+  s_7c989a397a234f::t_66b81061472510 4,20-21,23-25,31,34,38-39,42,47-49,53,55,72,74-93,97,101-102,104-105,109,112,114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "2322b39bb8f8c85380feba02c509aac9ef8dc554",
+  "prompts": {},
+  "sessions": {
+    "s_7c989a397a234f": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "d5ac4fc3-8ead-47d3-8587-2201641f2e7e",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_66b81061472510": 43
+  }
+}

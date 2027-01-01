@@ -1,0 +1,19 @@
+python/cudnn/linear_attention/hopper/cuda_kernels/kda_bwd_sm90.cu
+  s_3adb794d7d5863::t_d17d0f1f394003 1713-1715,1719,1722-1727,1731-1732
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "5329f695668e63b43b392251480a88290dbe53fe",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

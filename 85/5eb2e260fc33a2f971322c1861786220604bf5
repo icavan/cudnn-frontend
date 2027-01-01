@@ -1,0 +1,79 @@
+docs/operations/moe_ep.md
+  s_f2d75390bf7fd4::t_5a71ae944cb8a2 1855-1856
+  s_f2d75390bf7fd4::t_31aab501e19f94 1861
+  s_f2d75390bf7fd4::t_06c3a251e9e01f 1853-1854
+  s_f2d75390bf7fd4::t_f17aae7d4e00fc 1862-1863
+  s_f2d75390bf7fd4::t_aaf350f198d678 19,34,169-171,173,180-185,202-203,206,214,220,232-233,294-298,527-538,707,716,748-1282,1313-1319,1444,1476-1500,1575-1577,1605,1610,1618-1620,1624-1626,1630,1632-1634,1638,1834,1850-1851,1857-1860
+  s_f2d75390bf7fd4::t_5a874aa90184c4 16-18
+  s_f2d75390bf7fd4::t_4a5491a8493018 14-15
+test/python/moe_ep/test_moe_ep_forward.py
+  s_f2d75390bf7fd4::t_2c97b99a75934b 506,1951-1952,1957-1965,1983,1987-1990,2020
+benchmark/bench_w4a8_megamoe_training.py
+  s_f2d75390bf7fd4::t_a2d4bac49e23cc 1-209
+test/python/moe_ep/moe_ep_distributed_workers.py
+  s_f2d75390bf7fd4::t_1e29833532e614 1847,1860
+test/python/moe_ep/test_moe_ep_w4a8_backward.py
+  s_f2d75390bf7fd4::t_680b4549c0a211 1-992
+test/python/moe_ep/probe_moe_ep_training_graph.py
+  s_f2d75390bf7fd4::t_f7eae8bd22df47 289-290
+docs/operations/determinism.md
+  s_f2d75390bf7fd4::t_f76a9ee35dc832 192
+  s_f2d75390bf7fd4::t_2dcc7653df5910 185-186
+  s_f2d75390bf7fd4::t_a5c486a4299533 190
+  s_f2d75390bf7fd4::t_0b38967c8e3682 187-189
+test/python/moe_ep/test_moe_ep_backward.py
+  s_f2d75390bf7fd4::t_6fd32c05ca2cc2 800,802,805,830,1538,1601,1915,1925-1940,1942-1943,1947-1948,2262-2263,2270,2278,2281,2284-2285,2299-2301,2650-2651,2679-2680,2758,3278-3279,4462-4463,4478
+  s_f2d75390bf7fd4::t_1f5c6b52d06b56 4479-4481
+  s_f2d75390bf7fd4::t_0c000c7264df79 4464
+  s_f2d75390bf7fd4::t_f53793b6743cf7 4465-4467
+  s_f2d75390bf7fd4::t_40dbfc49b74fdb 4482-4484
+  s_f2d75390bf7fd4::t_254e6881168e07 4468-4477
+  s_f2d75390bf7fd4::t_7d0c8baa819bb6 4485-4487
+test/python/moe_ep/test_moe_ep_autotune.py
+  s_f2d75390bf7fd4::t_d1fdd6e8f5c882 234-235,242
+test/python/moe_ep/test_moe_ep_w4a8_training.py
+  s_f2d75390bf7fd4::t_1a58b21070e6ad 1236-1245,1247-1261,1263-1265,1267-1315
+  s_f2d75390bf7fd4::t_1dfc34ebf0747a 1233-1235
+  s_f2d75390bf7fd4::t_28168e54d697f0 1-1232,1246,1262,1266
+  s_f2d75390bf7fd4::t_047a9af286a647 1316-1318
+test/python/moe_ep/moe_ep_test_support.py
+  s_f2d75390bf7fd4::t_13eaa5d3a22bbf 498
+benchmark/bench_w4a8_megamoe_vs_te.py
+  s_f2d75390bf7fd4::t_4a1d3e1fb0f8a1 1-664
+test/python/moe_ep/test_moe_ep_wgrad.py
+  s_f2d75390bf7fd4::t_b909b80d014b02 226,229-233,406
+test/python/moe_ep/test_moe_ep_multinode.py
+  s_f2d75390bf7fd4::t_2b659fb86f29d5 649-651,687,689,740,742,778,780,817,820,838,840,904
+  s_f2d75390bf7fd4::t_f7f4b6e5d44511 781-816
+  s_f2d75390bf7fd4::t_9df8574c6a24ec 818-819
+  s_f2d75390bf7fd4::t_c375a47c25847f 839
+  s_f2d75390bf7fd4::t_a54337665fef1e 644-645
+  s_f2d75390bf7fd4::t_79bcaf3a756b6d 688
+  s_f2d75390bf7fd4::t_bfcf3b00fedeb5 646-648
+  s_f2d75390bf7fd4::t_449be025e9566e 841-903
+  s_f2d75390bf7fd4::t_7684dad246f0e8 690-739
+  s_f2d75390bf7fd4::t_adc7d714821c6e 779
+  s_f2d75390bf7fd4::t_f700a04b85e682 743-777,909
+  s_f2d75390bf7fd4::t_1fc03825185a2f 652-686
+  s_f2d75390bf7fd4::t_07e09ab03c0891 905-907
+  s_f2d75390bf7fd4::t_a95799ac581c8b 821-837
+  s_f2d75390bf7fd4::t_7fb3436f2d1f5a 741
+  s_f2d75390bf7fd4::t_e397720677316d 908
+  s_f2d75390bf7fd4::t_58bef849e31523 910-912
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "855eb2e260fc33a2f971322c1861786220604bf5",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm90.py
+  s_0f1ce6616d5dcf::t_10eb3bc6fd7a94 393,407,511-555,559-578,580-598,600-617
+  s_0f1ce6616d5dcf::t_5c8baf9f753715 131-137,211,219-225
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_0f1ce6616d5dcf::t_1901a65ec2a3ce 7762-7768,7771-7772,7775,7779-7794,7804
+  s_0f1ce6616d5dcf::t_10eb3bc6fd7a94 4652-4659,4661-4662,4664,4669,4671,4677-4678,4683,4696,4698,4701,4703,8039-8040
+  s_0f1ce6616d5dcf::t_f7a95783c99ca2 4651,4660,4663,4680-4682,4702,4705-4706
+test/python/determinism_goldens/README.md
+  s_0f1ce6616d5dcf::t_f392df8db439d7 10599-10623
+docs/operations/determinism.md
+  s_0f1ce6616d5dcf::t_450133fcfcf5ae 1232
+docs/operations/sparse_attention/dsa.md
+  s_0f1ce6616d5dcf::t_d4b3cb7f569da3 399-402
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/api.py
+  s_0f1ce6616d5dcf::t_6bf53c60160ad0 82-83,839-845
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm90.py
+  s_0f1ce6616d5dcf::t_68c4f22016acce 758-760,1293-1295
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "62e8c93b6707e76a8da6afe004654fa864133daa",
+  "prompts": {},
+  "sessions": {
+    "s_0f1ce6616d5dcf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b83a-ba56-7e01-a919-52a10521c55d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_10eb3bc6fd7a94": 2,
+    "t_1901a65ec2a3ce": 2,
+    "t_f392df8db439d7": 2
+  }
+}

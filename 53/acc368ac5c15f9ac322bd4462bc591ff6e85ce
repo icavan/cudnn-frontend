@@ -1,0 +1,24 @@
+python/cudnn/deepseek_sparse_attention/indexer_forward/indexer_fwd_sm90.py
+  s_8c73bad44dbe9c::t_c82c9bb33a9cf0 89
+  s_8c73bad44dbe9c::t_866e981e9fbbdc 86-88
+  s_8c73bad44dbe9c::t_6fce7fa91b19f7 1090-1106
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_indexer_compressed_sm90_determinism.py
+  s_8c73bad44dbe9c::t_866e981e9fbbdc 204-205,207-227
+  s_8c73bad44dbe9c::t_244ce89fdc225c 202-203,206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "53acc368ac5c15f9ac322bd4462bc591ff6e85ce",
+  "prompts": {},
+  "sessions": {
+    "s_8c73bad44dbe9c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1b16d-9da3-7922-803a-edf2a6ceebb1",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

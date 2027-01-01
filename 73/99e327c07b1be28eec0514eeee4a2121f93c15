@@ -1,0 +1,21 @@
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm90.py
+  s_1e87206d7fbb1c::t_3a8f415f83f721 17,176-181,228,260,600-602
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_compiled_cache.py
+  s_1e87206d7fbb1c::t_8704fce009bf0b 62,94,109,111,122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "7399e327c07b1be28eec0514eeee4a2121f93c15",
+  "prompts": {},
+  "sessions": {
+    "s_1e87206d7fbb1c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b769-1f9f-7d03-bbfc-46ba693d59fb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+benchmark/linear_attention/benchmark_kimi_cp_boundary.py
+  s_acc04d392fed3e::t_0def19b5ad9a7c 3,57,67,215,219,246,259-260,262-263,277,297,417
+benchmark/linear_attention/check_kimi_cp_boundary.py
+  s_acc04d392fed3e::t_f6f4ef54095a13 85-86
+docs/operations/determinism.md
+  s_acc04d392fed3e::t_ac7830f1413488 144-145,2369
+docs/operations/linear_attention/kda_cp.md
+  s_acc04d392fed3e::t_6c7ab709787554 21,39,43,57,116,119,122
+python/cudnn/linear_attention/api.py
+  s_acc04d392fed3e::t_14fdda5fccafc9 34-39
+test/python/determinism_goldens/README.md
+  s_acc04d392fed3e::t_105b7380fe3e22 5392-5393,5867
+test/python/linear_attention/test_kimi_cp_exchange.py
+  s_acc04d392fed3e::t_1cfd5962af6740 102-107,956-983,990,999,1490,1495,1498-1501,1526-1527,1531-1534
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "dc7d15ca68383ca8e0ccb43ca671dc761555511b",
+  "prompts": {},
+  "sessions": {
+    "s_acc04d392fed3e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bfd8-8d24-79f2-8df2-c794e2fece30",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

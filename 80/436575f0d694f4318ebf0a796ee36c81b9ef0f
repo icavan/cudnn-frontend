@@ -1,0 +1,41 @@
+python/cudnn/moe_ep/api.py
+  s_f2d75390bf7fd4::t_cb9635aa5eeb22 599,716,949,960,1303,1336-1340,1360-1365,1418,1426-1427,1455,1475-1483,1485-1490,1515-1543,1559-1580,1685,1731,1816,1824-1827,1852-1857,1939,1941,1943-1946,1964,1982,1993-1998,2013,2030-2033,2088,2099,2113,2115-2121,2135-2137,2142-2143
+python/cudnn/moe_ep/_types.py
+  s_f2d75390bf7fd4::t_1b58fc91c1a04f 904-908
+  s_f2d75390bf7fd4::t_face4ada375fe2 98,111,153
+python/cudnn/moe_ep/_validation.py
+  s_f2d75390bf7fd4::t_95deb6288732e3 226-227,229,232-235,258,280,282-285,358,360,427-465,468,488-526,529,556,591-597,601,603,610,612,631-639,643,645,652,654,678,698,749
+  s_f2d75390bf7fd4::t_2e08305e87139b 750
+python/cudnn/moe_ep/_config.py
+  s_f2d75390bf7fd4::t_433142e4b9a1bf 98,111,113-114,121-123,144-149,173-175,183-185,189-190,206-208,234-236,245,247,267-278,309,312-382,399-400,405-406,409-410,472-504,511,569-574,578
+python/cudnn/__init__.py
+  s_f2d75390bf7fd4::t_de81e343c1f701 388-392,558-562
+python/cudnn/moe_ep/__init__.py
+  s_f2d75390bf7fd4::t_fb2d8f87c0ab99 39-40,46-47,79-83
+python/cudnn/moe_ep/_route_conditions.py
+  s_f2d75390bf7fd4::t_3259366e38e024 1-180
+python/cudnn/moe_ep/_w4a8_checkpoint.py
+  s_f2d75390bf7fd4::t_265d5b93c0905c 1-196
+python/cudnn/moe_ep/_w4a8_memory.py
+  s_f2d75390bf7fd4::t_56d9bb7ec95ed7 1-216
+python/cudnn/moe_ep/_w4a8_windows.py
+  s_f2d75390bf7fd4::t_76c4c4d30de6c7 1-547
+python/cudnn/moe_ep/w4a8.py
+  s_f2d75390bf7fd4::t_1f8e4cb185ab5a 1-723
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "80436575f0d694f4318ebf0a796ee36c81b9ef0f",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

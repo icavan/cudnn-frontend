@@ -1,0 +1,24 @@
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_3a0daadfdd8c38::t_6bcad4432c274e 1761-1764,1971-1972,2010-2011
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_3a0daadfdd8c38::t_6bcad4432c274e 1394-1397,1403-1404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "16e698eadba6fd65661674a1369c85347000ed81",
+  "prompts": {},
+  "sessions": {
+    "s_3a0daadfdd8c38": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2873f-8872-7001-8742-7f62233d1a27",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_6bcad4432c274e": 25
+  }
+}

@@ -1,0 +1,50 @@
+python/cudnn/moe_ep/_config.py
+  s_171dd29647a81e::t_6c9df6503deb93 127-136,156-159,199-204
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_171dd29647a81e::t_3717d01637b8ae 1398-1399
+  s_171dd29647a81e::t_df909ea00de72e 33-39,68-71,73-74,299-307,586,597,977-978,1005-1006,1161,1176,1185-1190,1193-1198,1259-1267,1279,1300,1343,1354,1365,1373-1397,1400,1404-1425,1428-1429,1431-1445,1449,1478,1481-1482,1485-1491
+  s_171dd29647a81e::t_7154ec2ee85e73 1401-1403,1483-1484
+  s_171dd29647a81e::t_e2ddf1587e9b13 67,1303
+python/cudnn/moe_ep/_nvfp4_wgrad.py
+  s_171dd29647a81e::t_aa91fe013a7103 193-194
+python/cudnn/moe_ep/_nvfp4_batch.py
+  s_171dd29647a81e::t_2986bfbfa62f84 200,222,254,303,317,326,343
+python/cudnn/moe_ep/_types.py
+  s_171dd29647a81e::t_ca2f30f8bbf8e3 871-873,893
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_171dd29647a81e::t_e2ddf1587e9b13 1755,1804
+  s_171dd29647a81e::t_f4e04de0fdbb74 1705-1723,1725-1729,1731-1754,1756-1779,1781-1790,1794-1803,1805-1907
+  s_171dd29647a81e::t_8d5aa056a69013 1780,1791-1793
+  s_171dd29647a81e::t_6e505c44b37df8 1724
+  s_171dd29647a81e::t_af4385c8db3d5c 1730
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "3f9163e0df931e95cf59d010020b2d10f3df9a24",
+  "prompts": {},
+  "sessions": {
+    "s_171dd29647a81e": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "d566d1ce-e8fe-46f5-9c8c-0e57798b4300",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_2986bfbfa62f84": 14,
+    "t_3717d01637b8ae": 14,
+    "t_6c9df6503deb93": 14,
+    "t_6e505c44b37df8": 14,
+    "t_7154ec2ee85e73": 14,
+    "t_8d5aa056a69013": 14,
+    "t_aa91fe013a7103": 14,
+    "t_af4385c8db3d5c": 14,
+    "t_ca2f30f8bbf8e3": 14,
+    "t_df909ea00de72e": 14,
+    "t_e2ddf1587e9b13": 14,
+    "t_f4e04de0fdbb74": 14
+  }
+}

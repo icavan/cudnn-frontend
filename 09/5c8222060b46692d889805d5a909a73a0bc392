@@ -1,0 +1,25 @@
+test/python/determinism_goldens/README.md
+  s_931425e575d0cb::t_0a10674e8cc5c2 16372-16374,16385-16386
+  s_931425e575d0cb::t_db675f662b5a0b 16376-16383,16387,16389,16400-16401
+  s_931425e575d0cb::t_548cbb4a71db6a 16375
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "095c8222060b46692d889805d5a909a73a0bc392",
+  "prompts": {},
+  "sessions": {
+    "s_931425e575d0cb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ba82-75e4-7400-865a-44f8014e07c0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0a10674e8cc5c2": 5,
+    "t_db675f662b5a0b": 5
+  }
+}

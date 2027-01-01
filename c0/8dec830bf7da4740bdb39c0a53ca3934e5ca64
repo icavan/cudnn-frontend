@@ -1,0 +1,16 @@
+python/cudnn/linear_attention/frost/kda_engine.py
+  h_68893c29d2db26 29,36-39,43,666-667
+test/python/linear_attention/frost/test_kda_checkpoint_waves.py
+  h_68893c29d2db26 117-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c08dec830bf7da4740bdb39c0a53ca3934e5ca64",
+  "prompts": {},
+  "humans": {
+    "h_68893c29d2db26": {
+      "author": "huanxian <yz262713@antgroup.com>"
+    }
+  }
+}

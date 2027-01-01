@@ -1,0 +1,22 @@
+python/cudnn/deepseek_sparse_attention/score_recompute/sparse_score_recompute_sm90.py
+  s_e5e4e4be2a4c18::t_4a5c1a9b95ae5a 465-467,469-486
+  s_e5e4e4be2a4c18::t_9481ebfd3df629 468
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_score_sync_sm90.py
+  s_e5e4e4be2a4c18::t_0b05ce5cba6b14 57-58,71,76-77,97,99-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "fe8db3e77d32cf34f187b49239768814d3a1f47a",
+  "prompts": {},
+  "sessions": {
+    "s_e5e4e4be2a4c18": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f2b2-af80-7602-9deb-0a2ed54ed27a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  }
+}

@@ -1,0 +1,42 @@
+docs/operations/moe_ep.md
+  s_171dd29647a81e::t_c9b714ca08c8f1 1183-1213,1232,1245-1247
+python/cudnn/moe_ep/api.py
+  s_171dd29647a81e::t_c9b714ca08c8f1 67,1622-1626,1951,1972-1973
+python/cudnn/moe_ep/_config.py
+  s_171dd29647a81e::t_c9b714ca08c8f1 127-139,159-162,202-207
+python/cudnn/moe_ep/_nvfp4_peer.py
+  s_171dd29647a81e::t_c9b714ca08c8f1 236-252,258,265-267,269,285-299,391-397,400-403
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_171dd29647a81e::t_c9b714ca08c8f1 2324-2657
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_171dd29647a81e::t_c9b714ca08c8f1 33-37,65-69,71-72,297-305,615,626,1006-1007,1167-1168,1200,1215,1224-1229,1232-1237,1308-1316,1328,1349,1352,1392,1403,1414,1422-1471,1474-1475,1477-1492,1496,1525,1528-1529,1533-1542
+python/cudnn/moe_ep/_types.py
+  s_171dd29647a81e::t_c9b714ca08c8f1 1184-1187,1207
+docs/operations/determinism.md
+  s_171dd29647a81e::t_c9b714ca08c8f1 177
+test/python/determinism_goldens/README.md
+  s_171dd29647a81e::t_c9b714ca08c8f1 981-995
+python/cudnn/moe_ep/_nvfp4_wgrad.py
+  s_171dd29647a81e::t_c9b714ca08c8f1 193-194
+python/cudnn/moe_ep/_nvfp4_batch.py
+  s_171dd29647a81e::t_c9b714ca08c8f1 200,222,254,303,317,326,343
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "c7564817dc23e2e8d70947762db541836584b5f3",
+  "prompts": {},
+  "sessions": {
+    "s_171dd29647a81e": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "d566d1ce-e8fe-46f5-9c8c-0e57798b4300",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_c9b714ca08c8f1": 21
+  }
+}

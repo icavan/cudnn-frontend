@@ -1,0 +1,25 @@
+test/python/linear_attention/hopper/test_kda_sm90_cuda.py
+  s_3adb794d7d5863::t_2f56e600f3d512 316-351
+  s_3adb794d7d5863::t_fd2493d8e28d4d 276,290-304,311-312
+  s_3adb794d7d5863::t_434ca481c67e75 233-275,277-289,305-310,313-315
+python/cudnn/linear_attention/hopper/cuda_host.py
+  s_3adb794d7d5863::t_434ca481c67e75 133,143-145
+python/cudnn/linear_attention/hopper/cuda_engine.py
+  s_3adb794d7d5863::t_434ca481c67e75 134,227-232,437-438
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "aac53d46ad240ceb04cb889132ae4a59c95fb537",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

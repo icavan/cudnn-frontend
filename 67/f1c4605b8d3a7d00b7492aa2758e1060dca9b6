@@ -1,0 +1,37 @@
+python/cudnn/AGENTS.md
+  s_931425e575d0cb::t_c5d16d1ec79cd7 280
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_931425e575d0cb::t_04c5ac46dd9006 2025-2034,2037,2051-2055,2058-2061,2063-2066,2073,2089,2091-2095,2098,2112,2114-2115
+  s_931425e575d0cb::t_9c6c7b6b4c08ac 331-332,338-342,360,379,1859-1861,1871,1882-1883,1907-1909,1954-1977
+  s_931425e575d0cb::t_46a0966229ccf3 2099-2111
+  s_931425e575d0cb::t_fae5c543fd54ad 1978-1979
+python/cudnn/moe_ep/_nvfp4_pack.py
+  s_931425e575d0cb::t_e18278c36f29f6 14,563-564
+test/python/determinism_goldens/README.md
+  s_931425e575d0cb::t_d925f7684db810 16365-16369,16372-16386,16391
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "67f1c4605b8d3a7d00b7492aa2758e1060dca9b6",
+  "prompts": {},
+  "sessions": {
+    "s_931425e575d0cb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ba82-75e4-7400-865a-44f8014e07c0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_04c5ac46dd9006": 3,
+    "t_46a0966229ccf3": 3,
+    "t_9c6c7b6b4c08ac": 3,
+    "t_c5d16d1ec79cd7": 3,
+    "t_d925f7684db810": 3,
+    "t_e18278c36f29f6": 3,
+    "t_f28254483338e4": 3
+  }
+}

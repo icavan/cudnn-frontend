@@ -1,0 +1,24 @@
+test/python/linear_attention/test_kimi_cp_exchange.py
+  s_acc04d392fed3e::t_e737d644174ac1 820-821
+docs/operations/determinism.md
+  s_acc04d392fed3e::t_6a38f5f3708546 2365-2367
+test/python/determinism_goldens/README.md
+  s_acc04d392fed3e::t_fe9d7ccbe302b0 5781
+  s_acc04d392fed3e::t_fb41a1ef69fa6e 5800,5804-5806,5810
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "02e84da3aee9be7d19e71efd907c4b59ec492890",
+  "prompts": {},
+  "sessions": {
+    "s_acc04d392fed3e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bfd8-8d24-79f2-8df2-c794e2fece30",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

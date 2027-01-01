@@ -1,0 +1,42 @@
+python/cudnn/deepseek_sparse_attention/score_recompute/sparse_score_recompute_sm90.py
+  s_ff2ef91b7e409f::t_3c330b43f183a3 520-529
+  s_ff2ef91b7e409f::t_cc13f2eefc069b 46-47,84-86,247-257,319,338-340,413-440,459,494-505,546-548,666-668
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_score_recompute_sm90_determinism.py
+  s_ff2ef91b7e409f::t_cc13f2eefc069b 1-85,88-144
+test/python/determinism_goldens/README.md
+  s_ff2ef91b7e409f::t_cc13f2eefc069b 280-373
+  s_ff2ef91b7e409f::t_0be530bd13a79e 6-44,56-92
+  s_ff2ef91b7e409f::t_cd69c3e4d22e02 45-55
+test/python/determinism_goldens/70c200b13182bbc2/dsa_target_h96_sm90_bf16_d576.json
+  s_ff2ef91b7e409f::t_cc13f2eefc069b 1-75
+python/cudnn/deepseek_sparse_attention/score_recompute/_interface_sm90.py
+  s_ff2ef91b7e409f::t_3c330b43f183a3 136-137
+test/python/determinism_goldens/70c200b13182bbc2/dsa_target_h96_sm90_bf16_d512.json
+  s_ff2ef91b7e409f::t_cc13f2eefc069b 1-75
+docs/operations/determinism.md
+  s_ff2ef91b7e409f::t_0be530bd13a79e 22-30
+  s_ff2ef91b7e409f::t_b783693d944cf5 14,20
+  s_ff2ef91b7e409f::t_3c330b43f183a3 15-19,21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0fb7d6ee91ac70f1aa1a01f334a477b8829de889",
+  "prompts": {},
+  "sessions": {
+    "s_ff2ef91b7e409f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b49-3c34-71f0-b1a9-d618544dda10",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0be530bd13a79e": 2,
+    "t_3c330b43f183a3": 1,
+    "t_cc13f2eefc069b": 1,
+    "t_cd69c3e4d22e02": 2
+  }
+}

@@ -1,0 +1,67 @@
+benchmark/oblivious_uniform/bench_oblivious_uniform.py
+  s_485db2a77ee018::t_027b0381187ba0 5,55,74,81
+python/cudnn/oblivious_uniform/kernel.py
+  s_485db2a77ee018::t_d765964a9d0c4b 1107
+  s_485db2a77ee018::t_40093ace27d207 790,900,1018
+docs/operations/pointwise/oblivious_uniform.md
+  s_485db2a77ee018::t_ee65776467187b 3,11,38,51,55-56,69,73,78,80,82,84,86
+  s_5a4591e9f509a9::t_7451ae60c829f0 28
+docs/operations/determinism.md
+  s_485db2a77ee018::t_2b6670b657a45a 96
+test/python/oblivious_uniform/cutedsl/test_oblivious_uniform.py
+  s_485db2a77ee018::t_aa3d533a16099b 4,14,34-35,138,160,164,171,175,179,181,183,185,187,189,191,193,195,199,203,244,270,294,298-299,311,314-315,325-330,337,339,345-346,357,380-381,407,421,431,439,447,453,478,484,495,515,528,580,586,588
+  s_485db2a77ee018::t_45f13ecb382435 38-39,49,67,80,108,141-152,435,441,458-460,462-466,477,544-550
+  s_485db2a77ee018::t_d4eb4ba9051e7e 139-140
+python/cudnn/oblivious_uniform/reference.py
+  s_485db2a77ee018::t_955e0a333dd6e1 4,78,80,105,119,247,249,253,255,265,277,280,284,431
+python/cudnn/oblivious_uniform/api.py
+  s_485db2a77ee018::t_d765964a9d0c4b 6,26,148,159,163,168-172,176-177,180-181,191,193-195,303
+  s_485db2a77ee018::t_0198a1a26be07e 20,69-70,147,291-292,294-296
+  s_485db2a77ee018::t_45f13ecb382435 21,97-98
+test/python/determinism_goldens/README.md
+  s_485db2a77ee018::t_c0918948ae2a6d 7-15,20-21,23-24
+  s_485db2a77ee018::t_2b6670b657a45a 16-19,22
+python/cudnn/oblivious_uniform/__init__.py
+  s_5a4591e9f509a9::t_fcaab8bb231ae9 4
+docs/operations/overview.md
+  s_485db2a77ee018::t_62147c03647647 49
+test/python/api_index/api_index.txt
+  s_485db2a77ee018::t_b784806d611dd5 132
+python/cudnn/ops/__init__.py
+  s_485db2a77ee018::t_9d8ffecb936c85 94
+test/python/core/test_api_marker.py
+  s_485db2a77ee018::t_054929015e558b 150-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4903f270a90b9c6696ae450af88bb0107a5cad63",
+  "prompts": {},
+  "sessions": {
+    "s_485db2a77ee018": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28931-eb74-7783-91b4-3e06e93b7bc4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    },
+    "s_5a4591e9f509a9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2403b-3a62-70c1-a3bd-1363187b678a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0198a1a26be07e": 5,
+    "t_2b6670b657a45a": 5,
+    "t_40093ace27d207": 5,
+    "t_45f13ecb382435": 5,
+    "t_aa3d533a16099b": 5,
+    "t_c0918948ae2a6d": 5,
+    "t_d765964a9d0c4b": 5
+  }
+}

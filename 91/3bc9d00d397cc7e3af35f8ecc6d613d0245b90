@@ -1,0 +1,30 @@
+test/AGENTS.md
+  s_0ae6ecdba64479::t_5e434380892155 304
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm90.py
+  s_0ae6ecdba64479::t_a8ff61545a3e22 1972,2074-2075,3247,3275
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_0ae6ecdba64479::t_9bb974a5fefa50 4796-4843
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm90.py
+  s_0ae6ecdba64479::t_a8ff61545a3e22 101-110,469,539,627
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "913bc9d00d397cc7e3af35f8ecc6d613d0245b90",
+  "prompts": {},
+  "sessions": {
+    "s_0ae6ecdba64479": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26aac-60b0-78a0-b301-a53cb1132437",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_5e434380892155": 5,
+    "t_9bb974a5fefa50": 5,
+    "t_a8ff61545a3e22": 5
+  }
+}

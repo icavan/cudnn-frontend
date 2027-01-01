@@ -1,0 +1,27 @@
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_dacd5798d50957::t_84f7473866fa6f 1948,1987,1994-1999,2006,2013-2014
+test/python/determinism_goldens/README.md
+  s_dacd5798d50957::t_d3b7f1484355fe 720-734
+docs/operations/determinism.md
+  s_dacd5798d50957::t_84f7473866fa6f 176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "ec6e5481f306fbe8a74ab630353cdc0157cfdc83",
+  "prompts": {},
+  "sessions": {
+    "s_dacd5798d50957": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b67f-a067-7980-8ed7-e449d966911b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_84f7473866fa6f": 7,
+    "t_d3b7f1484355fe": 7
+  }
+}

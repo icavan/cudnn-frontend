@@ -1,0 +1,23 @@
+test/python/linear_attention/frost/test_gdn_frost_fp32_residual.py
+  s_9c3d7fc74b68d0::t_8693ec161a8b14 227,236,261,272
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "d96de184cf2a6013d97e91fe3519e7922f787d1e",
+  "prompts": {},
+  "sessions": {
+    "s_9c3d7fc74b68d0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2acb7-68b5-70e2-b605-598bce2890ab",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_8693ec161a8b14": 1,
+    "t_c64920c4d4be7b": 1
+  }
+}

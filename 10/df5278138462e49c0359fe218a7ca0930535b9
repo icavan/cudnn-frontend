@@ -1,0 +1,43 @@
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_epilogue.py
+  s_f2d75390bf7fd4::t_b39a95a76d8246 776,1570,1869,1871-1873
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_kernel.py
+  s_f2d75390bf7fd4::t_b1e7fdce7dcacb 296-297,1868-1873
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_fc12_epilogue.py
+  s_f2d75390bf7fd4::t_29b713c6f0bde6 1527,1790-1791,1793-1794
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_extension.py
+  s_f2d75390bf7fd4::t_ecee7010fafb23 35,204,210,285
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/helpers/topk_reduce.py
+  s_f2d75390bf7fd4::t_6084d33f035b7a 353-357,389-390,1030,1032-1037,1208-1209
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_fc12_kernel.py
+  s_f2d75390bf7fd4::t_2f36bf2e5f89e3 1650-1659,1883-1888,2447-2448
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_schedule.py
+  s_f2d75390bf7fd4::t_9d2ea75f46fb56 64-68,76
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_mega_moe_kernel.py
+  s_f2d75390bf7fd4::t_e31546c8c22043 725-726
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "10df5278138462e49c0359fe218a7ca0930535b9",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_29b713c6f0bde6": 18,
+    "t_2f36bf2e5f89e3": 18,
+    "t_6084d33f035b7a": 18,
+    "t_9d2ea75f46fb56": 18,
+    "t_b1e7fdce7dcacb": 18,
+    "t_b39a95a76d8246": 18,
+    "t_e31546c8c22043": 18,
+    "t_ecee7010fafb23": 18
+  }
+}

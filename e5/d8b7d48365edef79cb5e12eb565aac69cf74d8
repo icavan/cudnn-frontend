@@ -1,0 +1,964 @@
+python/cudnn/linear_attention/ops/gdp.py
+  s_b89dc13f563428::t_1989825186d0fe 970-972,2304-2307,2311,2314,2337,2342
+  s_b89dc13f563428::t_240d61d556bb64 977-1013,1206,1238,2031,2164-2165,2196-2210,2235-2236,2274-2283,2288,2301-2303
+.pre-commit-config.yaml
+  s_b89dc13f563428::t_a306a64f804df7 4
+LICENSING.md
+  s_b89dc13f563428::t_1452d6908b7410 66-80
+THIRD_PARTY_LICENSES.txt
+  s_b89dc13f563428::t_9e2d4928def1bd 550-624
+benchmark/csa/bench_selection_cp_layouts.py
+  s_b89dc13f563428::t_1f64c95a16d348 1-119
+benchmark/csa/results/selection_cp_b300_cp8_matched_layout.csv
+  s_b89dc13f563428::t_f13a8faa9c371e 1-61
+benchmark/csa/selection_cp_planner.md
+  s_b89dc13f563428::t_c7e8b8b5dfc195 1-174
+benchmark/csa/selection_cp_training.py
+  s_b89dc13f563428::t_cf5462232f3a7a 1-303
+benchmark/linear_attention/README.md
+  s_b89dc13f563428::t_67614fe3b88695 9-10
+benchmark/linear_attention/benchmark_kimi_cp_boundary.py
+  s_b89dc13f563428::t_b935403ef86304 1-415
+benchmark/linear_attention/check_kimi_cp_boundary.py
+  s_b89dc13f563428::t_345c0c2b38e6f3 1-171
+benchmark/linear_attention/kimi_cp_fp64_reference.py
+  s_b89dc13f563428::t_3d287faaba10ae 1-166
+benchmark/placement_gen/README.md
+  s_b89dc13f563428::t_487e021c01aef9 66-69
+benchmark/placement_gen/frost_plan_cells.py
+  s_b89dc13f563428::t_eda0045b9375c1 1-183
+benchmark/placement_gen/gen.py
+  s_b89dc13f563428::t_533b3048411c77 117-122,134-142,184-190
+docs/fern/versions/latest.yml
+  s_b89dc13f563428::t_71e1a9ec1ab76d 125-130,174-176
+docs/operations/Attention.md
+  s_b89dc13f563428::t_c1c49d58e58ba6 427,495,504-506,509-511,558-565
+docs/operations/LinearAttention.md
+  s_b89dc13f563428::t_c1d1a44f9f1a48 49-58,74,80-82,86-87,172-191
+docs/operations/block_scaling/nvfp4_fused_training_ops.md
+  s_b89dc13f563428::t_a4ffbe02edc0e2 1-37
+docs/operations/block_scaling/nvfp4_training_quantize.md
+  s_b89dc13f563428::t_dec07cd7a9b889 1-91
+docs/operations/determinism.md
+  s_b89dc13f563428::t_7734e37d86f036 96,106,108,110,118,143-144,176,190-191,194-196,217,237-239,242-243,264-265,267,270,316-317,409-413,509-511,553-554,1415-1416,1425-1431,1444-1445,1457-1467,1493,1502,1509,1717-1718,1726-1733,1827-1836,1944-1948,1974-1979,2331-2344
+docs/operations/gemm_fusions/grouped_gemm_dglu.md
+  s_b89dc13f563428::t_13ac49870571e8 12
+docs/operations/gemm_fusions/grouped_gemm_glu.md
+  s_b89dc13f563428::t_5418f610318942 7
+docs/operations/linear_attention/gdp_block_fused.md
+  s_b89dc13f563428::t_a539dab2d79958 144-159,176-177,179,217-219
+docs/operations/linear_attention/kda_cp.md
+  s_b89dc13f563428::t_b640e2f5fa4656 1-111
+docs/operations/moe_ep.md
+  s_b89dc13f563428::t_486e59c2ef5272 1065-1067,1121-1124,1126,1132-1224
+docs/operations/overview.md
+  s_b89dc13f563428::t_ec53777cdadd53 31,106-107
+docs/operations/sparse_attention/csa.md
+  s_b89dc13f563428::t_188b7e669d5842 415-510
+docs/operations/sparse_attention/simplified_sparse_attention.md
+  s_b89dc13f563428::t_d0a55c8e435342 47,74-123,147
+docs/utilities/cpp_launcher.md
+  s_b89dc13f563428::t_31336b178fe809 38-41
+python/cpp_launcher.cpp
+  s_b89dc13f563428::t_fc70b06c768db6 92,94,121,211,282,328,339,347,362-363,423,434-438,440-442,445-450,469-470
+python/cudnn/AGENTS.md
+  s_b89dc13f563428::t_d6ef59f183dd2f 24-27,118,223,259
+python/cudnn/_cutlass_helpers/static_persistent_tile_scheduler.py
+  s_b89dc13f563428::t_4696deb19e61ec 72,74
+python/cudnn/_pygraph.py
+  s_b89dc13f563428::t_9e3b7cbd848af9 1370,1378,2066,2074,4401,4561
+python/cudnn/conv/frost/README.md
+  s_b89dc13f563428::t_bfa1a7ab2e7f2c 11-17,205-206
+python/cudnn/conv/frost/fprop_engine.py
+  s_b89dc13f563428::t_5671225c1531de 114-118,120,130,132-133
+python/cudnn/conv/frost/fprop_heuristics.py
+  s_b89dc13f563428::t_bb11c8003f1a25 4,19-27,42,64-70
+python/cudnn/conv/frost/templates/sm100_conv_fprop.py
+  s_b89dc13f563428::t_941041fb912fcd 880-885,1197,1395-1397,1531,1670-1673
+python/cudnn/cpp_launcher.py
+  s_b89dc13f563428::t_07c160b74eb11f 675-679,693,698-702,705
+python/cudnn/csa/selection_cp/__init__.py
+  s_b89dc13f563428::t_79cb84fefd62f8 1-439
+python/cudnn/csa/selection_cp/_heuristic.py
+  s_b89dc13f563428::t_1c6c0edd98e8b1 1-280
+python/cudnn/csa/selection_cp/_layout.py
+  s_b89dc13f563428::t_61fd14052e0bba 1-150
+python/cudnn/csa/selection_cp/_metadata.py
+  s_b89dc13f563428::t_71e2a0d572bc4c 1-62
+python/cudnn/csa/selection_cp/_planner.py
+  s_b89dc13f563428::t_a831900e347964 1-106
+python/cudnn/csa/selection_cp/_routing.py
+  s_b89dc13f563428::t_598eb62b873353 1-232
+python/cudnn/csa/selection_cp/_windows.py
+  s_b89dc13f563428::t_99f11c5a0a1925 1-261
+python/cudnn/engines/heuristics.py
+  s_b89dc13f563428::t_266bf88c1ed330 125-144
+python/cudnn/engines/manifest.py
+  s_b89dc13f563428::t_0d3d3f5e68ce57 354-355,418-419
+python/cudnn/flex_attention/dispatch.py
+  s_b89dc13f563428::t_2f782d1a2dac39 32,836,840-842,861-863,866-868,895,897,906,939,950,975,986,1008,1010,1023,1054,1068,1092,1106,1186,1366,1377-1378,1389-1390,1399-1400,1406-1410,1461-1472,1477,1479-1481,1495-1497,1525,1529,1546,1565-1568,1610,1623,1660,1674,1727,1731,1776,1778,1795,1801,1835,1863,1867
+python/cudnn/flex_attention/execution.py
+  s_b89dc13f563428::t_ce82f9d377a6a9 111,365-372,436,517-525
+python/cudnn/flex_attention/kernels/common/backward_postprocess.py
+  s_b89dc13f563428::t_2a10ee0cc2c21a 6-8,30,56,64-65,77,188-189,208,217,279,290-293,367,379-382
+python/cudnn/flex_attention/kernels/common/backward_preprocess.py
+  s_b89dc13f563428::t_acfe425ac0a12b 1,3-5,31-36,44,55,66-67,77,133-141,164,173,235-241,256-259,302-305
+python/cudnn/flex_attention/kernels/common/pack_gqa.py
+  s_b89dc13f563428::t_b53fcdcb94d4f2 1,3-5,12,18,223-303
+python/cudnn/flex_attention/kernels/sm100/bwd/backward.py
+  s_b89dc13f563428::t_0c3e781d3bd4ab 6-8,26,64,106-110,405-407,1255,1602-1615,1625-1628,3319-3322,3326-3327,3382-3383
+python/cudnn/flex_attention/kernels/sm100/bwd/backward_config.py
+  s_b89dc13f563428::t_0c7525ec495cb9 28,65,74,90,144-145,170-176,194,212
+python/cudnn/flex_attention/kernels/sm90/bwd/backward.py
+  s_b89dc13f563428::t_ab47425a752582 5-7,30,78,87-91,93,342-344,640,781-791
+python/cudnn/flex_attention/kernels/sm90/bwd/backward_config.py
+  s_b89dc13f563428::t_a0477b0ea66701 21,69,95,246-247,278-288,306,327
+python/cudnn/flex_attention/plan/builder.py
+  s_b89dc13f563428::t_d1f752f686d1e7 10,79,505,511,519,529,1197,1208-1209,1307-1308,1317-1329,1337-1338,1389,1427,2286,2356-2363
+python/cudnn/flex_attention/plan/kernels/__init__.py
+  s_b89dc13f563428::t_b8ad779dfee7bb 281,293-296
+python/cudnn/flex_attention/plan/kernels/common.py
+  s_b89dc13f563428::t_2616dc66e8fe35 255-256,267-268
+python/cudnn/flex_attention/plan/kernels/materialize_sm100.py
+  s_b89dc13f563428::t_8d027606d63a23 411-416,419
+python/cudnn/flex_attention/plan/kernels/materialize_sm90.py
+  s_b89dc13f563428::t_ca18e714a54a5f 408-413,416
+python/cudnn/flex_attention/plan/kernels/scan_header.py
+  s_b89dc13f563428::t_6678b5f287739c 26,34,90,133-134
+python/cudnn/flex_attention/plan/mask_plan.py
+  s_b89dc13f563428::t_4e805b5f106718 420-459,570-574,593,603,623-626,644-645,741
+python/cudnn/flex_attention/plan/topology.py
+  s_b89dc13f563428::t_a3659be7638b8b 38,73,110-111,142
+python/cudnn/flex_attention/plan/validation.py
+  s_b89dc13f563428::t_81968508cb0510 22-31
+python/cudnn/frost/README.md
+  s_b89dc13f563428::t_c2b05f21bd8eee 1031,1043-1047
+python/cudnn/frost/compiled_cache.py
+  s_b89dc13f563428::t_dfe090bd89bddc 249-251,253-266,268
+python/cudnn/frost/tile_dsl/consume.py
+  s_b89dc13f563428::t_08fc68859da50d 20,31-35
+python/cudnn/gemm/cutedsl/grouped/canonical_jax.py
+  s_b89dc13f563428::t_b9850746fa2592 204,224-225
+python/cudnn/gemm/cutedsl/grouped/dglu/api.py
+  s_b89dc13f563428::t_a6f3819fccd650 1612,1653
+python/cudnn/gemm/cutedsl/grouped/dglu/jax_api.py
+  s_b89dc13f563428::t_af9d9fae00678c 132,210,235,407,409-410,413-416,428,454,480,524,554,556,586-589,607,621-625,633,649-662,664,678,712,722-724,727
+python/cudnn/gemm/cutedsl/grouped/glu/api.py
+  s_b89dc13f563428::t_9df220d19e0d82 1449,1478
+python/cudnn/gemm/cutedsl/grouped/glu/jax_api.py
+  s_b89dc13f563428::t_2030a511aa7955 108,189,214,361,363,366-369,382,415,445,494,525,527,546-549,566,579-583,591,605-618,620,634,667,679-681,683
+python/cudnn/gemm/frost/engine.py
+  s_b89dc13f563428::t_6a5903b180df77 8,10,25-27,50-51
+python/cudnn/hstu/hstu_attention/_kernels/block_sparsity.py
+  s_b89dc13f563428::t_3b904852c48da4 89-95,98-109
+python/cudnn/linear_attention/_kimi_cp_boundary.py
+  s_b89dc13f563428::t_e66f940e1c6bb0 1-318
+python/cudnn/linear_attention/_kimi_cp_pieces.py
+  s_b89dc13f563428::t_7b2695acf012ac 1-786
+python/cudnn/linear_attention/_kimi_cp_schedule.py
+  s_b89dc13f563428::t_7d5d34b23bd5e2 1-104
+python/cudnn/linear_attention/api.py
+  s_b89dc13f563428::t_a07e286366424e 1-78
+python/cudnn/linear_attention/frost/common/gdp_slot.py
+  s_b89dc13f563428::t_20e0bf86b566ca 66,150-151,154-155,174-324,347-359,362,364-365,369,373,386-391,406,416,426-428
+python/cudnn/linear_attention/frost/engine.py
+  s_b89dc13f563428::t_dc0f562a443758 16,25-26,36-49,286,310,313-316,321-322
+python/cudnn/linear_attention/frost/gdn_engine.py
+  s_b89dc13f563428::t_b9866e8f7bce8a 182-185,234-239,317-318,320,667,677-726,728,743,777,809-848,883,886-891,999-1005,1014-1016,1030-1031,1049-1050,1130-1133,1480-1597
+python/cudnn/linear_attention/frost/gdp_block_fused.py
+  s_b89dc13f563428::t_ff916acdfd635c 62-65,69,545-661,775,817-857,934,944-957
+python/cudnn/linear_attention/frost/gdp_engine.py
+  s_b89dc13f563428::t_26632461f33b22 25-36,50-51,64,94-105,132
+python/cudnn/linear_attention/frost/kernel/gdp_block_f16.py
+  s_b89dc13f563428::t_7b814b8a83bb53 15-16,229,260-262,406,421-422,462-465,548,580,667,670-671,676,683
+python/cudnn/linear_attention/frost/kernel/gdp_span_f16.py
+  s_b89dc13f563428::t_1f4cd58de1870e 1-280
+python/cudnn/linear_attention/graph_analyzer.py
+  s_b89dc13f563428::t_dc7d43d3ab2ed3 194-195,437-440,444-446,569
+python/cudnn/linear_attention/hopper/cuda_engine.py
+  s_b89dc13f563428::t_1109022b10a337 126-135,200
+python/cudnn/linear_attention/hopper/cuda_host.py
+  s_b89dc13f563428::t_ecb7538c7199c8 139,149
+python/cudnn/linear_attention/hopper/cuda_kernels/kda_fused_sm90.cu
+  s_b89dc13f563428::t_da54a792ecccac 12,24-25,42,56-61,545-547,549-553,555-560,562-564,567-569,571-584,586-588,590-592,594-597,1026-1027
+python/cudnn/linear_attention/kimi_cp.py
+  s_b89dc13f563428::t_7609c83eb0ca7a 1-540
+python/cudnn/linear_attention/ops/gdp_open_chunk.py
+  s_b89dc13f563428::t_47e6bd3b2316a5 8,15,43-45,47-49,88,137-212
+python/cudnn/linear_attention/ops/kda.py
+  s_b89dc13f563428::t_24c489c1f9cc91 35-36,70-87,102-109,307,363,423-424,428-431,569-572,604,606-607,609,611,679,708,737,768,800,867,893,1074-1108,1218-1220,1253-1254,1256,1258-1262,1395,1508,1549,1604,1733-1735,1738,1785,1815,2017-2019,2043-2044,2046,2323-2325,2353-2354,2356
+python/cudnn/moe_ep/__init__.py
+  s_b89dc13f563428::t_5e40c0027c818f 16,31-33,67-69,79
+python/cudnn/moe_ep/_config.py
+  s_b89dc13f563428::t_a3b4df2a14600b 16,95,101-135,145-156,167-193,200-204,276-277,388,403-404
+python/cudnn/moe_ep/_math.py
+  s_b89dc13f563428::t_15d3c3b3bd3f7e 4,8-28,38
+python/cudnn/moe_ep/_nvfp4.py
+  s_b89dc13f563428::t_e78485419ea27a 1-218
+python/cudnn/moe_ep/_nvfp4_autograd.py
+  s_b89dc13f563428::t_41f57d88e8fbc9 1-448
+python/cudnn/moe_ep/_nvfp4_batch.py
+  s_b89dc13f563428::t_1ad4734a3225c7 1-357
+python/cudnn/moe_ep/_nvfp4_compat.py
+  s_b89dc13f563428::t_992d9feb1337b1 1-114
+python/cudnn/moe_ep/_nvfp4_dgrad_gemm.py
+  s_b89dc13f563428::t_2ffa6ee7dce958 1-1687
+python/cudnn/moe_ep/_nvfp4_forward.py
+  s_b89dc13f563428::t_7842f2696280f1 1-266
+python/cudnn/moe_ep/_nvfp4_fused.py
+  s_b89dc13f563428::t_8d2698940c88bc 1-1300
+python/cudnn/moe_ep/_nvfp4_pack.py
+  s_b89dc13f563428::t_4927b759e56043 1-1776
+python/cudnn/moe_ep/_nvfp4_peer.py
+  s_b89dc13f563428::t_148c2597a17b28 1-409
+python/cudnn/moe_ep/_nvfp4_schedule.py
+  s_b89dc13f563428::t_9536c29a51ab8a 1-270
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_b89dc13f563428::t_80369f9673f716 1-1426
+python/cudnn/moe_ep/_nvfp4_wgrad.py
+  s_b89dc13f563428::t_cb5f6384863b7d 1-255
+python/cudnn/moe_ep/_trt_blackwell/LICENSE.Apache-2.0
+  s_b89dc13f563428::t_43a6b896893f96 1-201
+python/cudnn/moe_ep/_trt_blackwell/VENDOR.md
+  s_b89dc13f563428::t_cbd33e18c7d371 1-9
+python/cudnn/moe_ep/_trt_blackwell/__init__.py
+  s_b89dc13f563428::t_6d04075ac30e37 1-2
+python/cudnn/moe_ep/_trt_blackwell/api.py
+  s_b89dc13f563428::t_7b653f9665a898 1-183
+python/cudnn/moe_ep/_trt_blackwell/communication/__init__.py
+  s_b89dc13f563428::t_e82563a84c21bc 1-2
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/__init__.py
+  s_b89dc13f563428::t_00c7d3567022c9 1-2
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/adaptive_route.py
+  s_b89dc13f563428::t_1d3401dc78816d 1-349
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/one_round_router.py
+  s_b89dc13f563428::t_9b055b7443da8d 1-999
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/symmetric_buffer.py
+  s_b89dc13f563428::t_90ff6bca937cad 1-181
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/token_comm.py
+  s_b89dc13f563428::t_0de97edb49c7cc 1-3880
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/token_comm_cta_mainloop.py
+  s_b89dc13f563428::t_0b587925b1a40e 1-95
+python/cudnn/moe_ep/_trt_blackwell/communication/nvlink_domain/token_comm_dedup.py
+  s_b89dc13f563428::t_f580d0cd0d04de 1-2753
+python/cudnn/moe_ep/_trt_blackwell/communication/token_protocol.py
+  s_b89dc13f563428::t_a10205c69a4055 1-123
+python/cudnn/moe_ep/_trt_blackwell/helpers/__init__.py
+  s_b89dc13f563428::t_1e5ee81f0913e9 1-2
+python/cudnn/moe_ep/_trt_blackwell/helpers/cluster_pipeline.py
+  s_b89dc13f563428::t_5d7e89d31f6987 1-170
+python/cudnn/moe_ep/_trt_blackwell/helpers/constants.py
+  s_b89dc13f563428::t_2e46da513e82d5 1-27
+python/cudnn/moe_ep/_trt_blackwell/helpers/cute_py_helpers.py
+  s_b89dc13f563428::t_681e052537189d 1-547
+python/cudnn/moe_ep/_trt_blackwell/helpers/device_workspace.py
+  s_b89dc13f563428::t_63012a47d9a09c 1-548
+python/cudnn/moe_ep/_trt_blackwell/helpers/dlb_expert_count.py
+  s_b89dc13f563428::t_f4b131af9f739f 1-32
+python/cudnn/moe_ep/_trt_blackwell/helpers/dsl_helpers.py
+  s_b89dc13f563428::t_791e9d8481c58d 1-277
+python/cudnn/moe_ep/_trt_blackwell/helpers/fc2_ready_geometry.py
+  s_b89dc13f563428::t_9fc348c99a8ca8 1-38
+python/cudnn/moe_ep/_trt_blackwell/helpers/flag_batch.py
+  s_b89dc13f563428::t_8772aed0230e4e 1-186
+python/cudnn/moe_ep/_trt_blackwell/helpers/helper_weight_ready_gate.py
+  s_b89dc13f563428::t_16347ac6d58e08 1-334
+python/cudnn/moe_ep/_trt_blackwell/helpers/iket_compat.py
+  s_b89dc13f563428::t_8c79c27f285544 1-37
+python/cudnn/moe_ep/_trt_blackwell/helpers/live_rows.py
+  s_b89dc13f563428::t_49e2365c276f20 1-63
+python/cudnn/moe_ep/_trt_blackwell/helpers/megamoe_aot.py
+  s_b89dc13f563428::t_900b99cecd6987 1-24
+python/cudnn/moe_ep/_trt_blackwell/helpers/ptx_helpers.py
+  s_b89dc13f563428::t_85e95c5d56806f 1-1368
+python/cudnn/moe_ep/_trt_blackwell/helpers/route_reset.py
+  s_b89dc13f563428::t_7cae7fc43b6917 1-61
+python/cudnn/moe_ep/_trt_blackwell/helpers/smem_workspace.py
+  s_b89dc13f563428::t_9550cf4c4e9f8a 1-445
+python/cudnn/moe_ep/_trt_blackwell/helpers/software_sync.py
+  s_b89dc13f563428::t_bfc0852da4fe0c 1-425
+python/cudnn/moe_ep/_trt_blackwell/helpers/tmem_transpose.py
+  s_b89dc13f563428::t_8c39223a99c706 1-285
+python/cudnn/moe_ep/_trt_blackwell/helpers/topk_reduce.py
+  s_b89dc13f563428::t_634ef49925f1d2 1-1697
+python/cudnn/moe_ep/_trt_blackwell/helpers/topk_reduce_dedup.py
+  s_b89dc13f563428::t_8c245eff816178 1-130
+python/cudnn/moe_ep/_trt_blackwell/helpers/utils.py
+  s_b89dc13f563428::t_c98cf52e20ecb5 1-165
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/__init__.py
+  s_b89dc13f563428::t_76e3c1ef693ee4 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/__init__.py
+  s_b89dc13f563428::t_55ae1d7c0e0d3c 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/custom_mix_cga_helpers.py
+  s_b89dc13f563428::t_4441482cd12213 1-322
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/__init__.py
+  s_b89dc13f563428::t_1c8c481a1e1f85 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/__init__.py
+  s_b89dc13f563428::t_c65e1a919e19dc 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_epilogue.py
+  s_b89dc13f563428::t_f7ef6091b111e3 1-3846
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_epilogue_dedup.py
+  s_b89dc13f563428::t_4e634cc6fa96c2 1-365
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_extension.py
+  s_b89dc13f563428::t_731270cb93b3e2 1-207
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_kernel.py
+  s_b89dc13f563428::t_afdb1ce5437a5e 1-716
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_fc12_mainloop.py
+  s_b89dc13f563428::t_ff5ea25c44033f 1-1858
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/block_scaled_swap_ab_mega_moe_kernel.py
+  s_b89dc13f563428::t_c6773a5e414ae1 1-2510
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/blackwell/inference/mega/dynamic_mainloop.py
+  s_b89dc13f563428::t_9f4bafa73fe5fb 1-358
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/function_mapping.py
+  s_b89dc13f563428::t_5d9f9d71bd21a7 1-171
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/__init__.py
+  s_b89dc13f563428::t_63fdfb611a3607 1-2
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/base.py
+  s_b89dc13f563428::t_32c30e46f650da 1-208
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/clc_mixed_cga.py
+  s_b89dc13f563428::t_6a6c06248750de 1-169
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/fc12_mapping.py
+  s_b89dc13f563428::t_566afe142bbe63 1-1452
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/fc12_scheduler.py
+  s_b89dc13f563428::t_116dd9fd4f93f4 1-1614
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/genphase_decode_scheduler.py
+  s_b89dc13f563428::t_bf3af5a2d711a4 1-837
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/non_clc_mixed_cga.py
+  s_b89dc13f563428::t_e263a2cb69bef4 1-496
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/shared_fc12_scheduler.py
+  s_b89dc13f563428::t_31c72a6def0823 1-102
+python/cudnn/moe_ep/_trt_blackwell/kernel_src/schedulers/work_id_claim.py
+  s_b89dc13f563428::t_c1f0615982f6da 1-938
+python/cudnn/moe_ep/_trt_blackwell/quant_def.py
+  s_b89dc13f563428::t_a90dee28fe1ec0 1-253
+python/cudnn/moe_ep/_types.py
+  s_b89dc13f563428::t_c5d8fd892dd804 9,15,94-101,104-108,115,118-119,146-149,181,184-187,384-809,812-818,820,826-829,834-842,852-855,862-871,891,914-916,963-965
+python/cudnn/moe_ep/_validation.py
+  s_b89dc13f563428::t_81b78578eaa9a1 678-679,714-721
+python/cudnn/moe_ep/api.py
+  s_b89dc13f563428::t_d911a5abfa3930 47-49,222-223,350-353,565-568,629-656,848-849,1261-1263,1269-1276,1298-1302,1315-1334,1337,1345,1349-1357,1443,1457-1462,1469-1471,1592-1593,1599-1606,1610,1612-1638,1640-1705,1764-1765,1886,1888-1891,1894-1915,1922-1982,1993-1994,2055-2058,2116-2118
+python/cudnn/ops/__init__.py
+  s_b89dc13f563428::t_b9da375f4e70d1 33,96-101,109-111
+python/cudnn/ops/dsa/__init__.py
+  s_b89dc13f563428::t_bf36b98cbf85b4 9-10
+python/cudnn/quantize/nvfp4_training/__init__.py
+  s_b89dc13f563428::t_89f087ad816397 1-30
+python/cudnn/quantize/nvfp4_training/api.py
+  s_b89dc13f563428::t_431cf31acbb57d 1-602
+python/cudnn/quantize/nvfp4_training/fused_api.py
+  s_b89dc13f563428::t_8b085768b66d9b 1-1182
+python/cudnn/quantize/nvfp4_training/fused_kernels.py
+  s_b89dc13f563428::t_68d71377e0e12a 1-1827
+python/cudnn/quantize/nvfp4_training/kernels.py
+  s_b89dc13f563428::t_d78fd43b8dbdf8 1-1363
+python/cudnn/quantize/nvfp4_training/primitives.py
+  s_b89dc13f563428::t_0a29695c655a93 1-423
+python/cudnn/sdpa/AGENTS.md
+  s_b89dc13f563428::t_7ed363f8465f02 55-57,300-302
+python/cudnn/sdpa/bwd/api_dsl.py
+  s_b89dc13f563428::t_4734650d5a272c 1487-1490,1493-1496,1537
+python/cudnn/sdpa/bwd/api_dsl_sm89.py
+  s_b89dc13f563428::t_d7c362e132b69c 22-23
+python/cudnn/sdpa/bwd/config_sm80.py
+  s_b89dc13f563428::t_85710177564910 61-62,74-77,81,151-153
+python/cudnn/sdpa/bwd/heuristics.py
+  s_b89dc13f563428::t_9d9ea12cf3e9e1 178
+python/cudnn/sdpa/bwd/kernels/sm120/bprop_chain_f16.py
+  s_b89dc13f563428::t_4bbaafdd981f92 261,263-265,269-270
+python/cudnn/sdpa/bwd/kernels/sm120/fp8/kernel.py
+  s_b89dc13f563428::t_48f662da7c8c1f 95-96,138,140-141
+python/cudnn/sdpa/bwd/kernels/sm80/f16_two_subgroup/kernel.py
+  s_b89dc13f563428::t_5300634d36acbf 75-81,83-86,1102-1158,1197-1210,1216-1221,1344-1346,1348-1349,1351-1352
+python/cudnn/sdpa/frost/SUPPORT_MATRIX_TRACKER.md
+  s_b89dc13f563428::t_3d5cae936ab01c 395-397
+python/cudnn/sdpa/frost/support/README.md
+  s_b89dc13f563428::t_1cd1987294fe82 18
+python/cudnn/sdpa/frost/support/sm100.md
+  s_b89dc13f563428::t_95cb29cf1160ad 55,101,206,208-209,218,262-263,265-266,270-271,299
+python/cudnn/sdpa/frost/support/sm107.md
+  s_b89dc13f563428::t_eafc24982ee470 25,28,34,57,63,104-107,156-158,256-258,263,265,268,273,298-300
+python/cudnn/sdpa/frost/support/sm120.md
+  s_b89dc13f563428::t_a58981933c75b5 39,127,140,145,246-249
+python/cudnn/sdpa/frost/support/sm80.md
+  s_b89dc13f563428::t_6c88d221270730 10-12,14,33-34,52,64-65,72,89-101,118,120-121,136-144,148-150,202-215
+python/cudnn/sdpa/frost/support/sm89.md
+  s_b89dc13f563428::t_d8dcfa619948bf 19-35
+python/cudnn/sdpa/frost/support/sm90.md
+  s_b89dc13f563428::t_6c530765fad9b7 7,13,22,28-29,32,35,93-94,114,116-119,128-135,138-142,176-177,290-297,313,315-316,330,336
+python/cudnn/sdpa/fwd/api_dsl.py
+  s_b89dc13f563428::t_19a0161d725521 382,1206-1208,1262-1264,1450-1451,1460,1965-1966,1968-1969,1979-1980,1991-1999,2063,2077,3049,3051-3052,3248-3253,3557-3558,4640-4664,5110-5115,6113-6120,6133,6559-6565,6683-6684,6706,6716-6720,6730-6731,6749-6767,6770,6838-6839,6843-6851,6858-6859,6942,6947-6949,6954-6955,6983-6984,7000,7024,7032-7033,7045,7063-7080,7095,7137,7189,7287-7291,7359-7362,7459-7460,7464,7468-7470,8125,8127-8131,8138-8141,8783,8788,8847-8849,8943-8944,8982-8983,9065-9076,9085,9087,9162-9185,9204-9206,9226-9237,9256,9289-9300,9394,9403-9405,9429-9430,9463-9467,9471-9472,9505,9532-9533,9554,9560,9614-9618,9624,9671-9675
+python/cudnn/sdpa/fwd/backend_guard.py
+  s_b89dc13f563428::t_b6ca05bd09af05 186-188,244-246,351-353,358,360
+python/cudnn/sdpa/fwd/config_common.py
+  s_b89dc13f563428::t_1b1a6b15aab600 655-658
+python/cudnn/sdpa/fwd/config_sm100.py
+  s_b89dc13f563428::t_f850f00ec3b4e7 181
+python/cudnn/sdpa/fwd/config_sm120.py
+  s_b89dc13f563428::t_848314a1b84dd8 66-72,243-245,260-261,288,294
+python/cudnn/sdpa/fwd/config_sm80.py
+  s_b89dc13f563428::t_585b46488e8ea7 68-99,102,114-115,124-125,132-146,172-174,176-177,232,258-267,282-283,290-293
+python/cudnn/sdpa/fwd/config_sm90.py
+  s_b89dc13f563428::t_f2f4ebf94fed31 84-88,90,92,95-101,651,818-820,895-912,977-980,1007-1013,1060-1064
+python/cudnn/sdpa/fwd/config_swap_ab.py
+  s_b89dc13f563428::t_bbac67afd6d024 14,92-95,98-99,116-117,119,135-136,152,154,169,171,177,185-188,190-198,203,208-213,222-223,227-228,230,232,289-293,298
+python/cudnn/sdpa/fwd/engines.py
+  s_b89dc13f563428::t_427fbfab3f4504 46,50,147,831,847-849,872,879-880,890-896,900,904,906-918,937-951,960,1119-1129,1164-1169,1181,1264,1304-1310,1313-1315,1590-1591,1663-1673,1676-1678,1743-1744,1796-1797,1800-1801,1809-1821,1845-1846,1879-1880,2392-2400,2408-2431,2594,2857,3066,3125,3127-3129,3153-3154,3169,3182,3316-3324,3344-3346,3367-3373,3543-3549,3642,3644,4149,4369-4370,4393,4402-4404,4406-4407,4414,4423,4426-4427,4831,4844-4864,4876-4884,5322,5578,5630,5940-5942,5983-5984,5999,6231-6233,6327-6341,6343-6345,6354,6509-6510,6581-6583,6586-6587,7168-7171,7187,7202-7212,7464,7481,7503,7624-7654,7684
+python/cudnn/sdpa/fwd/heuristics.py
+  s_b89dc13f563428::t_9b689ff82d9def 69,122,134,301-306,315-316,338-340,387-392,415-421,1107-1144,1456-1477,1487-1488,1509-1510,1747-1750,2817-2818,2862-2863,2898-2905,2908,2911-2912,2916-2932,2946-2948,2951-2953,2987-2988,3017-3036,3049,3095-3100,3119-3121,3135,3202-3204,3286-3309,3342-3383,3416,3420-3425,3461-3463,3607-3608,3627-3632,3636-3637,3653-3654,3658-3675,3737-3743,3750-3754,3757,3779-3782,3791-3795,3820-3822,3893-3899,3974-3980,4075-4077,4115,4120-4129,4239-4249,4480-4481,4571-4576,4588-4596,4600-4621,4646-4647,4673-4681,4683,4685,4688,4693,4697,4705-4733,4735-4736,4751-4756,4767,5006-5009,5120-5131,5135-5137,5213,5243-5245,5248,5250,5283-5300,5411,5548,5735-5737,5859,5946-5960,6090-6092,6096,6103-6132,6142-6144,6257
+python/cudnn/sdpa/fwd/kernels/_mixed_kv.py
+  s_b89dc13f563428::t_f2e38e568394d4 42,46-47,57-58
+python/cudnn/sdpa/fwd/kernels/sm100/d128_f16_single_q/batch_invariant.py
+  s_b89dc13f563428::t_5b23f2006a10bb 125-126
+python/cudnn/sdpa/fwd/kernels/sm100/d128_f16_single_q/kernel.py
+  s_b89dc13f563428::t_3a73675791880d 235,318-320,455-459,466-470,1236-1249,1257-1259,1277-1280,1387-1422,1443-1444,1454,1476-1482,1484-1488,1732-1733,1775,1801-1802,1804,1826-1827,4259-4260,4878-4880
+python/cudnn/sdpa/fwd/kernels/sm100/d128_fp8_swap_ab/kernel.py
+  s_b89dc13f563428::t_a85ff195feb94a 2037
+python/cudnn/sdpa/fwd/kernels/sm100/d256_f16_contract.py
+  s_b89dc13f563428::t_e3506c7ddc71d7 88-90,103,106-107
+python/cudnn/sdpa/fwd/kernels/sm100/d256_f16_lookahead/kernel.py
+  s_b89dc13f563428::t_ba8f624ce2295d 72-73,76,78,81,124-128,392-395,400-402,454,459-463,465,554-565,648-651,723-724,847-849,944-946,949-956,961-964,1083-1084,1092-1094,1100-1113,1117-1124,1144,1148-1188,1204-1217,1224-1226,1239-1242,1261-1308,1393-1395,1398-1399,1507-1516,1598-1599,1605-1608,1632-1633,1659-1660,1696-1699,2399-2401,2406,2436-2446,2471-2476,2480-2485,2493-2494,2498-2508,2532-2533,2538-2539,2624,2641-2646,3914-3918,4081-4083,4136-4137,4473-4475,4523
+python/cudnn/sdpa/fwd/kernels/sm100/d256_f16_swap_ab/batch_invariant.py
+  s_b89dc13f563428::t_301314f5b35f59 10-12,26-28,43-48,52,69-82,107-108,118-119,123-124,213
+python/cudnn/sdpa/fwd/kernels/sm100/d256_f16_swap_ab/contract.py
+  s_b89dc13f563428::t_4a61ebc2aa26a9 16-18,59-92,149-154
+python/cudnn/sdpa/fwd/kernels/sm100/d256_f16_swap_ab/kernel.py
+  s_b89dc13f563428::t_9bf882ee3355bb 80,93-94,99-105,110,146,150-161,222-227,229,256-257,259,305-306,327-338,340-345,353-358,360-371,373-376,378-381,439-468,587,603,610-611,614-616,618,631-635,640-645,648-650,662-673,677,681,688-755,760,764-765,767-771,850-948,977-980,990-993,1064-1084,1088-1107,1110,1116-1117,1122,1124,1168-1176,1187,1202,1234,1295-1299,1302-1307,1316-1318,1367,1370,1468,1508-1509,1511-1525,1535-1547,1556-1583,1632,1668,1698,1905-1910,2252,2300-2301,2309-2311,2326-2327,2430-2431,2672,2708-2709,2720-2722,2737-2738,2841-2842,3117,3172,3210,3247-3248,3255-3257,3290,3323,3336,3356-3358,3364-3367,3383-3384,3413,3479,3505,3508,3528,3551,3575-3577,3619-3653,3740-3743,3751,3807-3811,3831,3871,3873,3884,3887,3896,3901,3903,3905,3908-3920,3947,3966,4008-4011,4014-4015,4054-4057,4153-4156,4174,4187,4214-4215,4285-4286
+python/cudnn/sdpa/fwd/kernels/sm100/split_combine.py
+  s_b89dc13f563428::t_d9acc723dfbde3 46-48,109-116,271,277-279,309-310,350-353,356-357,364-367,455-470,564-565,585-638,642-644,651,656-660,676-689,697-703,715,786-787,806-813,836-837,844,850,859-861,915-916,919-920,923-924,927-928,1035-1043,1054-1057,1063-1066,1070-1071,1130-1133,1156-1159,1238,1240-1241,1311-1312,1369-1370,1377,1383,1386-1387,1424-1450,1463-1466,1480-1481,1519-1522,1676,1678-1679,1690,1764,1769,1775,1791-1794,1816-1819,2122,2334,2339,2345,2572-2751,2782,2826,2837-2839,2847,2886-2887,2910-2914,2919-2981,3044,3047-3051,3054-3055,3063-3064,3125,3401,3419,3441,3454,3489,3803-3805,3810,3840,3885-3886,3906-3910,3968-3969,3974-3977,4050,4094-4095,4099,4104-4106,4113
+python/cudnn/sdpa/fwd/kernels/sm107/d256_f16_swap_ab/contract.py
+  s_b89dc13f563428::t_9f1d264ae4df82 10-11,17-18
+python/cudnn/sdpa/fwd/kernels/sm107/d256_fp8_single_q/config.py
+  s_b89dc13f563428::t_71adf9e4050cb5 160-163
+python/cudnn/sdpa/fwd/kernels/sm107/d256_fp8_single_q/contract.py
+  s_b89dc13f563428::t_f5f3db2cedc398 15-16,42
+python/cudnn/sdpa/fwd/kernels/sm107/d256_fp8_single_q/kernel.py
+  s_b89dc13f563428::t_8002ec2a1de82b 317-323,828-842,2709-2713,2782-2784,3367,3391
+python/cudnn/sdpa/fwd/kernels/sm107/mid_half_contract.py
+  s_b89dc13f563428::t_b6dcbd71b07705 78-79
+python/cudnn/sdpa/fwd/kernels/sm107/shared_f16_single_q/batch_invariant.py
+  s_b89dc13f563428::t_494794d299d763 40-41
+python/cudnn/sdpa/fwd/kernels/sm107/shared_f16_swap_ab/contract.py
+  s_b89dc13f563428::t_283368f6604150 1-63
+python/cudnn/sdpa/fwd/kernels/sm120/d256_f16_all_compute/kernel.py
+  s_b89dc13f563428::t_59e92ec6f19854 92-98,110,112,298,306-307,1023-1026,1048-1050,1346-1347,1360-1362,1550-1558,1562,1588-1589
+python/cudnn/sdpa/fwd/kernels/sm120/d512_f16_paired/kernel.py
+  s_b89dc13f563428::t_6d4022754a2348 22-25,61-67,104,179-180,251,256-258,319-322,354-360,403-404,416,441-447,514-515,710,741,951,970-971,974-975,977,981,1024,1029-1030,1042-1058,1070-1077,1112-1115,1140,1170-1171,1188-1272,1391,1597,1629,1631-1636,1690,1704,1721,1738,1844-1845,1963,1984-1985,1990,1994-1998,2005,2033-2034,2098,2157,2436,2449-2456,2488,2513-2518,2532
+python/cudnn/sdpa/fwd/kernels/sm120/f16_general/kernel.py
+  s_b89dc13f563428::t_162a521df02e8c 887-889,925-927,1571-1573,1610-1613
+python/cudnn/sdpa/fwd/kernels/sm120/fp8_general/kernel.py
+  s_b89dc13f563428::t_a444a209df1623 949-950,982-983,1823-1824,1853-1856
+python/cudnn/sdpa/fwd/kernels/sm120/mxfp8_general/kernel.py
+  s_b89dc13f563428::t_f650c4da66d2a4 1068-1069,1101-1102,1949-1950,1964,1991-1994
+python/cudnn/sdpa/fwd/kernels/sm120/prepared_host.py
+  s_b89dc13f563428::t_791526e161dbd2 233,235-236,281-360,1051,1053-1054,1068-1069,1139
+python/cudnn/sdpa/fwd/kernels/sm80/d256_kv_prefetch/kernel.py
+  s_b89dc13f563428::t_39cd76d944332f 103,139-140,280,289-291,404-408,480-482,492,552,562,574,703,771-784,1531,1800
+python/cudnn/sdpa/fwd/kernels/sm80/f16_k_prefetch/kernel.py
+  s_b89dc13f563428::t_dd7ad3b0bd2180 114-115,118,155-225,334-335,373,382-384,412,481-485,488-490,500-510,583-585,595,651,665,679,785,806,876-889,934-965,967-996,1100-1192,1194-1274,1276-1372,1422-1450,1454-1472,1474-1479,1481-1497,1500-1574,1594-1613,1669,1795-1797,1924-1925,1927-1930,1946,2002-2003
+python/cudnn/sdpa/fwd/kernels/sm80/fp8_widen.py
+  s_b89dc13f563428::t_8888d90c7b65f6 1-71
+python/cudnn/sdpa/fwd/kernels/sm80/half_flavor_contract.py
+  s_b89dc13f563428::t_cdd12fc52cb96a 9-11,39-48,50-51,53-54,56,59,66-70,82
+python/cudnn/sdpa/fwd/kernels/sm80/paged_load.py
+  s_b89dc13f563428::t_282f4849625b42 44,79-95,110-116,118
+python/cudnn/sdpa/fwd/kernels/sm80/prepared_host.py
+  s_b89dc13f563428::t_7f1609765a436d 15-35,71,89-93,139-140,148,155,165,317-491,494-501,517,533-537,586-589,609-617,624-625,660,673-706,797-798,840-841,845,856-857
+python/cudnn/sdpa/fwd/kernels/sm80/tile_bounds.py
+  s_b89dc13f563428::t_bd88c2af95eac4 1-12
+python/cudnn/sdpa/fwd/kernels/sm80/wide_cooperative/kernel.py
+  s_b89dc13f563428::t_945303f919a35c 91-92,232,241-243,360-364,436-438,448,508,727-740,1469,1738
+python/cudnn/sdpa/fwd/kernels/sm90/d128_f16_multi_q/contract.py
+  s_b89dc13f563428::t_ce76db6c1fdfc4 17,21,83,86,95
+python/cudnn/sdpa/fwd/kernels/sm90/d128_f16_multi_q/kernel.py
+  s_b89dc13f563428::t_49a7139fc34f49 19,52-55,60,85-86,99-100,115,117,182-183,186,366-367,373-377,413,432,438-439,489,528,535,544,607-616,625-627,641,675,688,705,717-722,724,1172-1176,1601,1620-1621,1630,1632-1634,1695-1696,1717-1718,1758-1760,1764,1769-1770,1790-1791,1801-1802,1804-1814,1826,1830-1833,1835,1839-1840,1845-1848,1884,2130-2131,2135-2142,2192-2227,2232,2244-2250,2320-2321,2423-2424,2500,2506,2509,2521,2525,2538,2594,2596,2598-2600,2602-2603,2617-2628,2630,2633-2644,2648-2651,2654-2656,2663-2669,2671-2674,2677-2678,2680-2686,2690-2691,2696-2699,2710,2729-2731,2734-2735,2738,2741-2744,2746-2747,2751-2765,2772,2800,2812-2815,2821-2823,2826,2830,2833-2834,2837,2840-2842,2861,2874,2876,2889,2915-2916,2922,2956-2957,2965,2971,3000,3019,3030-3032,3082-3091,3145,3150,3152-3154,3159,3162-3163,3255-3257,3259-3261,3285-3288,3313,3362-3363,3403-3415,3459-3463,3515-3516,3539,3597,3599,3625,3631,3639-3662,3681,3722,3748
+python/cudnn/sdpa/fwd/kernels/sm90/d192x128_f16_multi_q/config.py
+  s_b89dc13f563428::t_b039750d0f5ddb 20-21
+python/cudnn/sdpa/fwd/kernels/sm90/d64_f16_one_wg/config.py
+  s_b89dc13f563428::t_384780ded77790 28-29
+python/cudnn/sdpa/fwd/kernels/sm90/d64_f16_one_wg/contract.py
+  s_b89dc13f563428::t_713e6d6bea9b36 21
+python/cudnn/sdpa/fwd/kernels/sm90/decode_fp8/__init__.py
+  s_b89dc13f563428::t_a705ff1284ed52 1-2
+python/cudnn/sdpa/fwd/kernels/sm90/decode_fp8/config.py
+  s_b89dc13f563428::t_0ca383b109b11f 1-40
+python/cudnn/sdpa/fwd/kernels/sm90/decode_fp8/contract.py
+  s_b89dc13f563428::t_55ec62171859dc 1-128
+python/cudnn/sdpa/fwd/kernels/sm90/decode_fp8/host.py
+  s_b89dc13f563428::t_c8402e2313845e 1-12
+python/cudnn/sdpa/fwd/kernels/sm90/decode_fp8/kernel.py
+  s_b89dc13f563428::t_6bf61843014a82 1-976
+python/cudnn/sdpa/fwd/kernels/sm90/f16_three_wg/contract.py
+  s_b89dc13f563428::t_6ab5cd53e17ea3 20-26,113-114,122
+python/cudnn/sdpa/fwd/kernels/sm90/f16_three_wg/kernel.py
+  s_b89dc13f563428::t_0937bda4b26a8c 69,202,205,207,247,267-268,373-375,2061-2062,2107,2160-2167,2523-2529,2648-2649,2692,2896,2901,2954-2957,2961,2965,2974-2975,3001,3013,3047,3061
+python/cudnn/sdpa/fwd/kernels/sm90/prepared_host.py
+  s_b89dc13f563428::t_2fbeda11edeb6e 160,163-164,171,176,178-183,220,455,463,505-506,564-583,648-649,651,667-669,671-673,677-678,688
+python/cudnn/sdpa/fwd/kernels/sm90/thd_origins.py
+  s_b89dc13f563428::t_17fbc4d0facbaa 26,35-36,64-90,102,105,107,111-115,117-127,156-157,159,161-163,165-167,169-186,190,192,195,198-225,229,231-234,236,238-239,241-353
+python/cudnn/sdpa/fwd/placement.py
+  s_b89dc13f563428::t_abad27a164dd57 38-45,140-144,155-159,182-188,227-231,297-305,409-413,567-571,667,676-680,761-765,802-808,969,979-981,992-993,1043-1056,1059-1060,1095-1096,1116-1150,1152-1153,1155,1157,1165-1166,1187-1194,1306,1335-1336,1351-1359,1436,1496-1497,1699-1700,1743-1745,1902-1903,1948-1965,2255-2256,2258-2261,2277-2280,2409-2410,2534-2536,2610-2611,2780-2798
+python/cudnn/sdpa/fwd/prepared.py
+  s_b89dc13f563428::t_8e111428ba5990 293,721-726,733,738-740,742-746,754-757,809,812-815,1103-1106,1236-1237,1373,1456-1461,1466-1468,1868-1869,2110
+python/cudnn/sdpa/fwd/prepared_sm80.py
+  s_b89dc13f563428::t_9d2657dc15865f 36-37,74-80,83,115-117,142,146-148,171-172,174-177,181-182,185,188
+python/cudnn/sdpa/fwd/sm107_half_selection.py
+  s_b89dc13f563428::t_182b33ec888997 85-86
+python/cudnn/sdpa/fwd/thd_origins.py
+  s_b89dc13f563428::t_9f9bba67554794 36-40
+python/cudnn/sdpa/native_sm80.py
+  s_b89dc13f563428::t_0444037b2a0357 31-32,43-44,69-70,89-91,96
+python/cudnn/sdpa/placement_table.py
+  s_b89dc13f563428::t_0a46e0b8dcbb35 46-49,56-80,113-116,335-343,381-392,440-456,551-553,598-600,622-623,632-641,855,859-860,1038,1148-1152,1277-1285,2053-2067,2165-2184,2263-2274,2774-2786,3464-3483,3645-3694
+python/cudnn/simplified_sparse_attention/__init__.py
+  s_b89dc13f563428::t_9671d20a633735 10-16,24
+python/cudnn/simplified_sparse_attention/api.py
+  s_b89dc13f563428::t_22f853b565abe5 16-22,25,29,37,56-88
+python/cudnn/simplified_sparse_attention/cutedsl/backend.py
+  s_b89dc13f563428::t_e87c5d06c88c29 245-282,307,309,311,315,666,670-818
+python/cudnn/simplified_sparse_attention/cutedsl/kernels/sparse_attention_bi_selected.py
+  s_b89dc13f563428::t_9411ca27b29f13 1-743
+python/cudnn/simplified_sparse_attention/cutedsl/phase1.py
+  s_b89dc13f563428::t_d5474b391e3a49 595-599,737
+python/pygraph/sdpa_bwd_binding.cpp
+  s_b89dc13f563428::t_1b575f71c26784 29-31,142-144,162-164
+python/pygraph/sdpa_dense_binding.cpp
+  s_b89dc13f563428::t_216410a24a6cf0 72,75,79-91,123-124,141-142,204-210,215-237,290-293,295,308,371,376,440,442,561-570,1000-1002,1138-1141,1178
+python/pygraph/sdpa_fixed_binding.h
+  s_b89dc13f563428::t_328d27a2f59d82 84-86
+python/pygraph/sdpa_sm80_binding.cpp
+  s_b89dc13f563428::t_8617c7bf4369ea 22-23,47-48,86-87,89,137,148-150,161,170-171,179-180
+python/pygraph/sdpa_thd_binding.cpp
+  s_b89dc13f563428::t_9e3b1ace5b6e39 228-229,267,270,571-573,604-607,618-619,743-747,824,874-877,926-934,1102-1107,1293-1294,1322-1324,1340-1341
+python/pygraph/variant_pack.cpp
+  s_b89dc13f563428::t_362340242845c3 599-607,1850
+samples/README.md
+  s_b89dc13f563428::t_479b08cdaab9e3 81
+samples/frost/linear_attention/22_kda_context_parallel.py
+  s_b89dc13f563428::t_c9202018affb8d 15
+samples/frost/linear_attention/31_kda_packed_cp.py
+  s_b89dc13f563428::t_813a283814dbb1 1-98
+test/AGENTS.md
+  s_b89dc13f563428::t_96639380ca7b92 137,203
+test/python/api_index/api_index.txt
+  s_b89dc13f563428::t_487a38cf328b8c 39-40,87-88,132,138-140,153,159-161
+test/python/compressed_sparse_attention/cutedsl/test_selection_cp.py
+  s_b89dc13f563428::t_9c171701a97864 1-588
+test/python/conv/frost/test_conv_channel_tail.py
+  s_b89dc13f563428::t_c0f1f635b8922f 1-202
+test/python/conv/frost/test_conv_dynamic_geometry.py
+  s_b89dc13f563428::t_1e5d60ab925704 67,79-88
+test/python/conv/frost/test_conv_shapes.py
+  s_b89dc13f563428::t_d3df43a0bd1acf 204-210,214,218-220,224
+test/python/conv/frost/test_conv_tile_config.py
+  s_b89dc13f563428::t_e98738f04ece52 94,96-98,100
+test/python/conv/frost/test_family_heuristics.py
+  s_b89dc13f563428::t_aae49268eb085c 23-25
+test/python/conv/frost/test_frost_conv_c96.py
+  s_b89dc13f563428::t_be4737ebfe9f93 172,174,203-224
+test/python/core/cutedsl/test_cutlass_schedulers.py
+  s_b89dc13f563428::t_da54b17098742c 76-112
+test/python/core/frost/test_compiled_cache.py
+  s_b89dc13f563428::t_f2595bf4de6b36 316-352
+test/python/core/frost/test_workspace_capacity.py
+  s_b89dc13f563428::t_9dd02930c48298 116
+test/python/core/test_api_marker.py
+  s_b89dc13f563428::t_8aae8fa3361f92 150-159
+test/python/core/test_dispatch.py
+  s_b89dc13f563428::t_d58593b9fb236c 981-1029
+test/python/core/test_warm_stress.py
+  s_b89dc13f563428::t_b528cd397f7887 219,230-246
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.bfloat16-pack0-d512-split1-latent.json
+  s_b89dc13f563428::t_50364ebffc6bd4 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.bfloat16-pack0-d512-split1.json
+  s_b89dc13f563428::t_41894a56a81e05 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.bfloat16-pack0-d512-split3-latent.json
+  s_b89dc13f563428::t_77cc4c8bbd2291 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.bfloat16-pack0-d512-split3.json
+  s_b89dc13f563428::t_baf958e4c219eb 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.bfloat16-pack1-d512-split1-latent.json
+  s_b89dc13f563428::t_9c3931a6c502af 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.bfloat16-pack1-d512-split1.json
+  s_b89dc13f563428::t_e89b03e9e01b34 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.bfloat16-pack1-d512-split3-latent.json
+  s_b89dc13f563428::t_07eba89d61e10c 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.bfloat16-pack1-d512-split3.json
+  s_b89dc13f563428::t_786beadbe8acb6 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.float16-pack0-d512-split1-latent.json
+  s_b89dc13f563428::t_ecba4a599d1cde 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.float16-pack0-d512-split1.json
+  s_b89dc13f563428::t_52f221678d8ba1 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.float16-pack0-d512-split3-latent.json
+  s_b89dc13f563428::t_1985216587b323 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.float16-pack0-d512-split3.json
+  s_b89dc13f563428::t_ec7f7aaa43cec5 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.float16-pack1-d512-split1-latent.json
+  s_b89dc13f563428::t_6951f22c0880c9 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.float16-pack1-d512-split1.json
+  s_b89dc13f563428::t_4ce423f11adebe 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.float16-pack1-d512-split3-latent.json
+  s_b89dc13f563428::t_413ab10f000d5f 1-107
+test/python/determinism_goldens/3e72ab63e9e2215d/sdpa-sm120-paged-d576v512-torch.float16-pack1-d512-split3.json
+  s_b89dc13f563428::t_47193735544aa0 1-107
+test/python/determinism_goldens/6be875a1049be7e8/ssa-selected-cu13.4-h16-k1024-fprop.json
+  s_b89dc13f563428::t_839204ac7b6354 1-80
+test/python/determinism_goldens/6be875a1049be7e8/ssa-selected-cu13.4-h16-k2048-fprop.json
+  s_b89dc13f563428::t_4ed714af164d47 1-80
+test/python/determinism_goldens/6be875a1049be7e8/ssa-selected-cu13.4-h16-k512-fprop.json
+  s_b89dc13f563428::t_7dc284857d7c50 1-80
+test/python/determinism_goldens/6be875a1049be7e8/ssa-selected-cu13.4-h32-k1024-fprop.json
+  s_b89dc13f563428::t_e2ca2b7165ca96 1-80
+test/python/determinism_goldens/6be875a1049be7e8/ssa-selected-cu13.4-h32-k2048-fprop.json
+  s_b89dc13f563428::t_4e65b85de5697d 1-80
+test/python/determinism_goldens/6be875a1049be7e8/ssa-selected-cu13.4-h32-k512-fprop.json
+  s_b89dc13f563428::t_4d1eb37e9bacdc 1-80
+test/python/determinism_goldens/6be875a1049be7e8/ssa-selected-cu13.4-h96-k1024-fprop.json
+  s_b89dc13f563428::t_77fdfd36fbaddb 1-80
+test/python/determinism_goldens/6be875a1049be7e8/ssa-selected-cu13.4-h96-k2048-fprop.json
+  s_b89dc13f563428::t_f570633c5751d8 1-80
+test/python/determinism_goldens/6be875a1049be7e8/ssa-selected-cu13.4-h96-k512-fprop.json
+  s_b89dc13f563428::t_fd4469183dd1d3 1-80
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-dense-d64-split3-bfloat16-pack8-m32-n64.json
+  s_b89dc13f563428::t_ddad426be920bb 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-dense-d64-split3-float16-pack8-m32-n64.json
+  s_b89dc13f563428::t_dfc547acab84e8 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-dense-d64-split32-bfloat16-nosink-m16-n16.json
+  s_b89dc13f563428::t_8892016042e48b 1-65
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-dense-d64-split32-bfloat16-nosink-q4-m16-n16.json
+  s_b89dc13f563428::t_82eeca3989742a 1-65
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-dense-d64-split32-float16-nosink-m16-n16.json
+  s_b89dc13f563428::t_a76908c2f53140 1-65
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-dense-d64-split32-float16-nosink-q4-m16-n16.json
+  s_b89dc13f563428::t_b8bfe91ccb39f6 1-65
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-fp8kv-bfloat16-float8_e4m3fn-d128-q4-dense.json
+  s_b89dc13f563428::t_42bed85d82f60c 1-66
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-fp8kv-bfloat16-float8_e5m2-d128-q192-paged.json
+  s_b89dc13f563428::t_ecbd41c7b600a3 1-66
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-fp8kv-float16-float8_e4m3fn-d64-q192-dense.json
+  s_b89dc13f563428::t_4f5522a2910431 1-66
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-fp8kv-float16-float8_e5m2-d64-q1-paged.json
+  s_b89dc13f563428::t_b6dec245d4e594 1-66
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-dense-sink-bfloat16-window16-pack-split3.json
+  s_b89dc13f563428::t_d6ffd38cdc49e8 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-dense-sink-bfloat16-window16-pack.json
+  s_b89dc13f563428::t_7d5dd42d46f191 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-dense-sink-bfloat16-window16.json
+  s_b89dc13f563428::t_08ea62d2902333 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-dense-sink-bfloat16-windowNone-pack-split3.json
+  s_b89dc13f563428::t_88da271393a0cd 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-dense-sink-bfloat16-windowNone-pack.json
+  s_b89dc13f563428::t_cfdfddff8931d5 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-dense-sink-bfloat16-windowNone.json
+  s_b89dc13f563428::t_877d649e5f52ad 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-dense-sink-float16-window16-pack-split3.json
+  s_b89dc13f563428::t_f78d3de454193d 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-dense-sink-float16-window16-pack.json
+  s_b89dc13f563428::t_f404c34902a376 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-dense-sink-float16-window16.json
+  s_b89dc13f563428::t_af0556149afcca 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-dense-sink-float16-windowNone-pack-split3.json
+  s_b89dc13f563428::t_a810033b10494c 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-dense-sink-float16-windowNone-pack.json
+  s_b89dc13f563428::t_f3456a362ee7b4 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-dense-sink-float16-windowNone.json
+  s_b89dc13f563428::t_88dcc5d0023e0e 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-paged-sink-bfloat16-window16-pack-split3.json
+  s_b89dc13f563428::t_f2c5c0c8ae2548 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-paged-sink-bfloat16-window16-pack.json
+  s_b89dc13f563428::t_fe246d7ef41ff4 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-paged-sink-bfloat16-window16.json
+  s_b89dc13f563428::t_ad3e6c375f4fd2 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-paged-sink-bfloat16-windowNone-pack-split3.json
+  s_b89dc13f563428::t_2c4572be8acd23 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-paged-sink-bfloat16-windowNone-pack.json
+  s_b89dc13f563428::t_c5925fac5ea246 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-paged-sink-bfloat16-windowNone.json
+  s_b89dc13f563428::t_fbf9c197320580 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-paged-sink-float16-window16-pack-split3.json
+  s_b89dc13f563428::t_801db52088cfc0 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-paged-sink-float16-window16-pack.json
+  s_b89dc13f563428::t_6172d252cca471 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-paged-sink-float16-window16.json
+  s_b89dc13f563428::t_3e13a9c722d520 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-paged-sink-float16-windowNone-pack-split3.json
+  s_b89dc13f563428::t_106d7b0dcd0a57 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-paged-sink-float16-windowNone-pack.json
+  s_b89dc13f563428::t_538b0a51e4c754 1-72
+test/python/determinism_goldens/7a6a3a13719e4329/sdpa-sm80-thd-paged-sink-float16-windowNone.json
+  s_b89dc13f563428::t_d9a302d427e8c0 1-72
+test/python/determinism_goldens/92b89aa2eb68f216/sdpa-sm80-fp8kv-bfloat16-float8_e4m3fn-d128-q4-dense.json
+  s_b89dc13f563428::t_19241d6f9b1dbf 1-66
+test/python/determinism_goldens/92b89aa2eb68f216/sdpa-sm80-fp8kv-bfloat16-float8_e5m2-d128-q192-paged.json
+  s_b89dc13f563428::t_d62d935a3fcdd8 1-66
+test/python/determinism_goldens/92b89aa2eb68f216/sdpa-sm80-fp8kv-float16-float8_e4m3fn-d64-q192-dense.json
+  s_b89dc13f563428::t_d84bb305727de3 1-66
+test/python/determinism_goldens/92b89aa2eb68f216/sdpa-sm80-fp8kv-float16-float8_e5m2-d64-q1-paged.json
+  s_b89dc13f563428::t_f6097adeecd2b7 1-66
+test/python/determinism_goldens/9e65719bf18ebccb/sdpa-half-d256-thd-paged-bfloat16-cga1-pack1-n64-split2-sm120-m128.json
+  s_b89dc13f563428::t_ac158abacf2ef6 1-91
+test/python/determinism_goldens/9e65719bf18ebccb/sdpa-half-d256-thd-paged-float16-cga1-pack0-n64-split3-sm120-m64.json
+  s_b89dc13f563428::t_167b9584967bf7 1-91
+test/python/determinism_goldens/9e65719bf18ebccb/sdpa-sm120-paged-d64v64-torch.bfloat16-pack1-m64-split3-h8-page16-blocks8.json
+  s_b89dc13f563428::t_81060c858ee974 1-107
+test/python/determinism_goldens/9e65719bf18ebccb/sdpa-sm120-paged-d64v64-torch.float16-pack1-m64-split3-h8-page16-blocks8.json
+  s_b89dc13f563428::t_7fb64644c88ddc 1-107
+test/python/determinism_goldens/README.md
+  s_b89dc13f563428::t_f2c2d6f085c9ed 7-68,105-124,294-312,372-388,684-715,775-790,865-882,1026-1071,1098-1107,1125-1133,1463-1483,1543,1559-1691,2372-2397,5563-5601,8301-8316,12644-12665,12829-12839,12841-12853,13224-13342,13928-13972,16839-16861,17033-17050,17765-17836,17848-17946
+test/python/determinism_goldens/e2df60036627a183/sdpa-sm120-det-dq-d256.json
+  s_b89dc13f563428::t_ea3c3185bb2716 1-111
+test/python/determinism_goldens/e2df60036627a183/sdpa-sm120-fp8-v-tail-d128-e4m3.json
+  s_b89dc13f563428::t_be3b55977c87eb 1-141
+test/python/determinism_goldens/e2df60036627a183/sdpa-sm120-fp8-v-tail-d128-e5m2.json
+  s_b89dc13f563428::t_97272a11ae37d3 1-141
+test/python/determinism_goldens/e2df60036627a183/sdpa-sm120-mxfp8-v-tail-d128-e4m3.json
+  s_b89dc13f563428::t_7ae3cbcb7a132d 1-111
+test/python/determinism_goldens/e2df60036627a183/sdpa-sm120-mxfp8-v-tail-d128-e5m2.json
+  s_b89dc13f563428::t_14ef1ccad0a31f 1-111
+test/python/determinism_goldens/e2df60036627a183/sdpa-sm120-thd-origins-d128v128-bfloat16.json
+  s_b89dc13f563428::t_35209915140d45 1-65
+test/python/determinism_goldens/e2df60036627a183/sdpa-sm120-thd-origins-d128v128-float16.json
+  s_b89dc13f563428::t_a27ce206f63561 1-65
+test/python/determinism_goldens/e2df60036627a183/sdpa_sm120_fp8_bwd_d192_bfloat16.json
+  s_b89dc13f563428::t_c01d5d6baf36e4 1-271
+test/python/determinism_goldens/e2df60036627a183/sdpa_sm120_fp8_bwd_d192_float16.json
+  s_b89dc13f563428::t_6991119cee8435 1-271
+test/python/determinism_goldens/e2df60036627a183/sdpa_sm120_fp8_bwd_d192_float8_e4m3fn.json
+  s_b89dc13f563428::t_aed8e9a503c7a6 1-271
+test/python/determinism_goldens/e2df60036627a183/sdpa_sm120_fp8_bwd_d512_bfloat16.json
+  s_b89dc13f563428::t_a169c1fb37bf79 1-271
+test/python/determinism_goldens/e2df60036627a183/sdpa_sm120_fp8_bwd_d512_float16.json
+  s_b89dc13f563428::t_16a067cb244f6d 1-271
+test/python/determinism_goldens/e2df60036627a183/sdpa_sm120_fp8_bwd_d512_float8_e4m3fn.json
+  s_b89dc13f563428::t_caa3ae92f498f8 1-271
+test/python/flex_attention/cutedsl/test_flex_attention_contracts.py
+  s_b89dc13f563428::t_a62e7596506b2a 20-28,183-291
+test/python/flex_attention/cutedsl/test_flex_attention_pack_gqa_bwd.py
+  s_b89dc13f563428::t_9202aad84c670f 1-530
+test/python/gemm/frost/test_public_execute_flavors.py
+  s_b89dc13f563428::t_38cf2b0d3ed266 340-369
+test/python/gemm/jax/test_grouped_gemm_canonical_jax.py
+  s_b89dc13f563428::t_770b3ceb4ac399 238,250-355
+test/python/hstu/cutedsl/hstu_attention/test_hstu_block_sparse.py
+  s_b89dc13f563428::t_50a4d6704d4020 1130-1201
+test/python/linear_attention/frost/test_gdp_block_fused.py
+  s_b89dc13f563428::t_8be4f0acd33d1e 498-779
+test/python/linear_attention/hopper/test_kda_sm90_cuda.py
+  s_b89dc13f563428::t_edce4bc45a1413 92-206
+test/python/linear_attention/test_kimi_cp_exchange.py
+  s_b89dc13f563428::t_b2b30a167fb063 1-1159
+test/python/linear_attention/test_la.py
+  s_b89dc13f563428::t_cc5f7cf3b58df0 5088-6523,7299,8959-8960,9072,9088
+test/python/misc/test_model_samples_text.py
+  s_b89dc13f563428::t_29083f224617ce 1171-1172
+test/python/moe_ep/test_moe_ep_backward.py
+  s_b89dc13f563428::t_bf3d6afafea663 506-507,515-538,547-550,1465-1498,1511,1513-1514,1516-1517,1526-1533,1535,2378-2380
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_b89dc13f563428::t_4f53c14dccc26d 1-1704
+test/python/moe_ep/test_nvfp4_megamoe_forward.py
+  s_b89dc13f563428::t_569949d3e9f064 1-789
+test/python/quantize/cutedsl/test_nvfp4_fused_training_ops.py
+  s_b89dc13f563428::t_e67f03f846897e 1-900
+test/python/quantize/cutedsl/test_nvfp4_training_quantize.py
+  s_b89dc13f563428::t_ff992947ee2f4d 1-450
+test/python/sdpa/fp16.py
+  s_b89dc13f563428::t_55f52b56155c23 1514
+test/python/sdpa/frost/frost_test_utils.py
+  s_b89dc13f563428::t_7d54342ad0138f 303-304,307-308,364,720-780
+test/python/sdpa/frost/native_fp8_decode_determinism.py
+  s_b89dc13f563428::t_8ac2c61a26c787 57-58,178,181,187,278,280
+test/python/sdpa/frost/native_fp8_decode_sm100.py
+  s_b89dc13f563428::t_8318a42eead031 274-275,303,312-313,317-318,329-362,561-564
+test/python/sdpa/frost/sdpa_decode_cluster_reduce_sm100.py
+  s_b89dc13f563428::t_6b7c5ef3b0427f 340-343,661-662,664,686-687,693,842-844,865-867,877
+test/python/sdpa/frost/sdpa_fp8_d256_pack_sm107.py
+  s_b89dc13f563428::t_bc76f2f1b1ffe3 178-184
+test/python/sdpa/frost/test_band_capabilities.py
+  s_b89dc13f563428::t_8c18d304a3d312 60-61,71,293,622
+test/python/sdpa/frost/test_frost_no_spill_host_only.py
+  s_b89dc13f563428::t_fa1894d1c49232 136
+test/python/sdpa/frost/test_heuristic_geometry.py
+  s_b89dc13f563428::t_12c6dcb6a2746b 17,20,303-381,436-440,916-947,1214-1237,1240-1242,1250,1287-1289,1386
+test/python/sdpa/frost/test_placement_near_best.py
+  s_b89dc13f563428::t_12617ed38ce94b 52-54,329-408
+test/python/sdpa/frost/test_placement_table.py
+  s_b89dc13f563428::t_9e13681b8f1fc9 18-20,92-95,99,136-160,342-408,490-491,498,500-501,600-635
+test/python/sdpa/frost/test_sdpa_backend_guard.py
+  s_b89dc13f563428::t_d22d4f5203642c 781-782,803,810,812,1112-1113,1134,1148-1149,1153,1224-1225,1227,1242,1246,1252-1255,1257,1325-1326,1335-1338
+test/python/sdpa/frost/test_sdpa_bwd_dsink_repeat.py
+  s_b89dc13f563428::t_541359562339d1 269,289-290,389,398-401,403-406,423-424,428-429
+test/python/sdpa/frost/test_sdpa_bwd_dsl_sm120.py
+  s_b89dc13f563428::t_f2b06646ce3d5d 1542,1545,1556-1564,1574,1591,1742,1889,1901,1905,1907-1908,1912-1914,1918-1958
+test/python/sdpa/frost/test_sdpa_bwd_fp8_sm120.py
+  s_b89dc13f563428::t_5eea0d293fc9c3 163-204
+test/python/sdpa/frost/test_sdpa_bwd_sm89.py
+  s_b89dc13f563428::t_2d7c86a541a010 225
+test/python/sdpa/frost/test_sdpa_bwd_wide_sm80.py
+  s_b89dc13f563428::t_c52790506a43b8 371-408
+test/python/sdpa/frost/test_sdpa_cluster_split_binding.py
+  s_b89dc13f563428::t_e3a7c63f2b05d5 26
+test/python/sdpa/frost/test_sdpa_fp8_sm107.py
+  s_b89dc13f563428::t_f6bad2791740ac 167,181-185,2424,2431
+test/python/sdpa/frost/test_sdpa_fwd_api_contract.py
+  s_b89dc13f563428::t_e4208b92d81c24 127,152
+test/python/sdpa/frost/test_sdpa_fwd_bi.py
+  s_b89dc13f563428::t_5912ab69eb6e48 57-58,61-62,888-889,899,907-908,943-945,962,964-965,1033-1054,1690,1693-1695,1707-1710,1895-1906,1914,1930-1931,1934-1938,1943-1944,1947,1960,2002-2032,2034-2037,2044,2050,2063-2080,2085,2088-2098,2104-2106,2118-2127,2138,2148-2184,2187-2189,2193-2341,2343-2361,3483-3498,3500-3504,3513,3516,3549-3563,3573-3574,3641-3649,3686,3688,3699-3700,3704-3721,3725,3788-3790,3794-3795,3904-4055,4058-4059,4062-4064
+test/python/sdpa/frost/test_sdpa_fwd_d128_sm90.py
+  s_b89dc13f563428::t_f81c1f3ef7a003 2051,2090-2091,2202-2203,2210
+test/python/sdpa/frost/test_sdpa_fwd_d128_sm90_lengths.py
+  s_b89dc13f563428::t_408e9034a8c961 324,361-362,369,371-377
+test/python/sdpa/frost/test_sdpa_fwd_d128_sm90_routing.py
+  s_b89dc13f563428::t_04310a78ebfc21 723-724,1147-1148,1151,1153,1162-1176,1239-1252
+test/python/sdpa/frost/test_sdpa_fwd_d576_sm120.py
+  s_b89dc13f563428::t_1e0d4cd410c54b 45-47,283-435
+test/python/sdpa/frost/test_sdpa_fwd_decode_cluster_reduce.py
+  s_b89dc13f563428::t_87d3d27e4cddd9 127-128,133,154,164,534,536,609,635,656-659
+test/python/sdpa/frost/test_sdpa_fwd_decode_d128_sm100.py
+  s_b89dc13f563428::t_945715e1598a43 362-363,372-375
+test/python/sdpa/frost/test_sdpa_fwd_decode_d256_sm100.py
+  s_b89dc13f563428::t_99d3796ad4aebf 96,106,108,111,113,117,119,216,666-846,1027-1029,1032,1036-1048
+test/python/sdpa/frost/test_sdpa_fwd_decode_d256_sm107.py
+  s_b89dc13f563428::t_ccf3d008c6a375 140,147-148,260-262,276-278,283,321,333-341,351-352,364-365,384,397-410,423-434,442-448,457-460,462-466,468-471,473-475,480-487,499-764,1259,1280-1281,1292-1293,1297-1299,1301,1342,1346,1574-1680
+test/python/sdpa/frost/test_sdpa_fwd_decode_live_columns_determinism.py
+  s_b89dc13f563428::t_5b183b3eeaca6b 3,38-40,45,100-102,128-133,230-242,258-259,262,273
+test/python/sdpa/frost/test_sdpa_fwd_decode_swap_ab_d128_sm107.py
+  s_b89dc13f563428::t_90ae9b83e5f1a5 1-257
+test/python/sdpa/frost/test_sdpa_fwd_dsl_sm107.py
+  s_b89dc13f563428::t_cf0c8d37bfbf84 3299-3308
+test/python/sdpa/frost/test_sdpa_fwd_fp8_kv_sm80_determinism.py
+  s_b89dc13f563428::t_b5913ae2b44327 1-226
+test/python/sdpa/frost/test_sdpa_fwd_fp8_sm90.py
+  s_b89dc13f563428::t_e9d8c7ba9db330 12-13,30-31,43-44,49-50,466-989
+test/python/sdpa/frost/test_sdpa_fwd_heuristics.py
+  s_b89dc13f563428::t_0e9394c0775b0e 88,112,135,150,171,212,226,248,259,280,294,321,346,383,413,496,545,575,591,619,649,685,719,777,810,826,841,860,886,906,941,966,997,1029,1060,1082,1100,1120,1300,1375,1450,1468,1507,1542,1598,1625,1670,1695,1709,1746,1783,1801,1818,1863,1916,1946,1956,1965,1976,1985-1996,2019-2031,2055
+test/python/sdpa/frost/test_sdpa_fwd_origins_sm80.py
+  s_b89dc13f563428::t_55b2cb046a890c 11-12,24,64-74,186-192
+test/python/sdpa/frost/test_sdpa_fwd_pack_gqa_sm80.py
+  s_b89dc13f563428::t_7dbb6076c6db09 115-154,162-166,169-185
+test/python/sdpa/frost/test_sdpa_fwd_paged_sm100.py
+  s_b89dc13f563428::t_7cb52728d16290 2078-2080
+test/python/sdpa/frost/test_sdpa_fwd_paged_sm120.py
+  s_b89dc13f563428::t_616fe90e4fdb59 427-437,603,605,619-621,635,641-642,738-739,769-770,775-777,1269-1272,1274-1275,1281-1284
+test/python/sdpa/frost/test_sdpa_fwd_paged_sm80.py
+  s_b89dc13f563428::t_0260e3adb89ead 50-51,64-65,70,94-100,134-135,212,218-219,235-240,389-410,431-432,488-489,572-574,596-612
+test/python/sdpa/frost/test_sdpa_fwd_placement.py
+  s_b89dc13f563428::t_790588b4f2f6fa 27,746-769,1054-1186,1205-1206,1216,1218,1224-1228,1269-1284,1401-1403,1411,1416,1418,1420-1422,1424-1553,1675-1676,1818-1862,2071-2086,2178-2193
+test/python/sdpa/frost/test_sdpa_fwd_score_max_sm90.py
+  s_b89dc13f563428::t_1c5aa23c8de6e2 1-284
+test/python/sdpa/frost/test_sdpa_fwd_score_stats.py
+  s_b89dc13f563428::t_ce4a859f9a87ca 26-27,75,99-211,312,335,469
+test/python/sdpa/frost/test_sdpa_fwd_sm107_small_fp8_contract.py
+  s_b89dc13f563428::t_c41c1015b7d92a 112,114-117,122,124,237,244-250,252-254,257,260
+test/python/sdpa/frost/test_sdpa_fwd_sm120_barriers_host_only.py
+  s_b89dc13f563428::t_80c7f68bda9a7b 1-198
+test/python/sdpa/frost/test_sdpa_fwd_sm120_d512_paged_release_host_only.py
+  s_b89dc13f563428::t_463356fe7fb7b7 1-150
+test/python/sdpa/frost/test_sdpa_fwd_sm120_stage_refill.py
+  s_b89dc13f563428::t_4cccfab3466ac8 1-81
+test/python/sdpa/frost/test_sdpa_fwd_sm80_half_contract.py
+  s_b89dc13f563428::t_be7be3d8adb430 44-45,49-50,76-85,144
+test/python/sdpa/frost/test_sdpa_fwd_sm80_int32_bounds.py
+  s_b89dc13f563428::t_2b86ebd56a5b96 1-126
+test/python/sdpa/frost/test_sdpa_fwd_sm80_tile_bounds.py
+  s_b89dc13f563428::t_5dc5833a463007 1-50
+test/python/sdpa/frost/test_sdpa_fwd_sm90_dense_override.py
+  s_b89dc13f563428::t_a5789404b471e0 1-236
+test/python/sdpa/frost/test_sdpa_fwd_sm90_score_thd_determinism.py
+  s_b89dc13f563428::t_99e9110539960c 76-80
+test/python/sdpa/frost/test_sdpa_fwd_small_fp8_implementation_contract.py
+  s_b89dc13f563428::t_b874a24bb7fa6b 120-123
+test/python/sdpa/frost/test_sdpa_fwd_small_half_implementation_contract.py
+  s_b89dc13f563428::t_ef8f4e774d8c82 28-31
+test/python/sdpa/frost/test_sdpa_fwd_split_sm80.py
+  s_b89dc13f563428::t_3fbf0b767e6696 21,29,31-48,195-218
+test/python/sdpa/frost/test_sdpa_fwd_split_sm80_determinism.py
+  s_b89dc13f563428::t_a6dd629fb81723 19-21,23,27,48,53,89-90,121-122,125-138
+test/python/sdpa/frost/test_sdpa_fwd_thd_padded_audit.py
+  s_b89dc13f563428::t_05e0dcf63d358b 57,118-119,178
+test/python/sdpa/frost/test_sdpa_fwd_thd_sm80.py
+  s_b89dc13f563428::t_216cb30c566c93 37-38,212,312,323,653,665,690,700
+test/python/sdpa/frost/test_sdpa_fwd_thd_sm90_offsets.py
+  s_b89dc13f563428::t_71b6dcf4d2c90a 28,82-84,92,184,211,250,258-259,437-438,444-453,456,582-772
+test/python/sdpa/frost/test_sdpa_native_admission_sm80.py
+  s_b89dc13f563428::t_2d6cf1e2f8a646 12,29-31,96
+test/python/sdpa/frost/test_sdpa_native_bwd_binding.py
+  s_b89dc13f563428::t_d0db3ea61f4a71 51,594,598,614-632,639,672-694
+test/python/sdpa/frost/test_sdpa_native_sm80_binding.py
+  s_b89dc13f563428::t_55f51767c38e33 25
+test/python/sdpa/frost/test_sdpa_native_sm80_thd_binding.py
+  s_b89dc13f563428::t_e85fb81b297759 79
+test/python/sdpa/frost/test_sdpa_native_sm90_binding.py
+  s_b89dc13f563428::t_a754667982d19a 51-71
+test/python/sdpa/frost/test_sdpa_native_thd_binding.py
+  s_b89dc13f563428::t_ab344cd4249370 793-820
+test/python/sdpa/frost/test_sdpa_prepared_fp8.py
+  s_b89dc13f563428::t_c5e4a3642304ee 56,126
+test/python/sdpa/frost/test_sdpa_prepared_thd.py
+  s_b89dc13f563428::t_3f15eb02af453c 15,20,127-130,144-150,177-178,191-197,206,257,268,271,345-368,939-1086
+test/python/sdpa/frost/test_sdpa_sm80_frontend_integration.py
+  s_b89dc13f563428::t_b743af4f960a7b 14,33,41-44,152-362
+test/python/sdpa/frost/test_sdpa_sm80_graph_tiles.py
+  s_b89dc13f563428::t_bf938dbe36e462 33-35,41-42,115,117,119-120,130-132
+test/python/sdpa/frost/test_sdpa_sm80_short_q_geometry.py
+  s_b89dc13f563428::t_da0273606d2552 104-154
+test/python/sdpa/frost/test_sdpa_split_combine_decode_grid.py
+  s_b89dc13f563428::t_abfa5fd6866f06 36,106-109,111-115,288-425,496-528
+test/python/sdpa/frost/test_sdpa_split_combine_lean_walk.py
+  s_b89dc13f563428::t_865b474e96f733 188-189
+test/python/sdpa/frost/test_split_kv_heuristic.py
+  s_b89dc13f563428::t_8a2ffa417f8b48 51,59,64,75,81,87,92,100,118,130,140,150,160,194,203,214,226,242,267,295,341-342,348,367,389,406,425,440,465,485,515,529,547,559,579,608,627,648,673,688,717,746,750-752,764-767,777,804,835,850,874,907,924,937,980,1002,1041,1052,1064,1073,1088,1099,1133,1148,1162,1199,1211,1228,1240,1261,1271,1287,1296,1355,1366,1380,1394,1517,1526,1601,1627,1658-1659,1664,1675,1722-1837,1879,1920,1922-1925,1928,1953,2022,2045,2062,2175,2195,2223,2233,2248,2331,2393,2435,2437-2438,2441-2445,2455,2462,2473,2482,2498,2533,2582,2603-2654
+test/python/sdpa/graph/test_mhas_v2.py
+  s_b89dc13f563428::t_a897ee8b6e1893 648-649,665-667,671-677,2103-2106,2222-2223
+test/python/simplified_sparse_attention/conftest.py
+  s_b89dc13f563428::t_e5eacf138a5329 4-5,79-146
+test/python/simplified_sparse_attention/cutedsl/selected_reference.py
+  s_b89dc13f563428::t_ee089791c1c56b 1-53
+test/python/simplified_sparse_attention/cutedsl/test_dense_indexer_kl_determinism.py
+  s_b89dc13f563428::t_8959b9bee8c640 41,120-121
+test/python/simplified_sparse_attention/cutedsl/test_filtered_contract_cuda.py
+  s_b89dc13f563428::t_eec882b88a5fc0 19-20
+test/python/simplified_sparse_attention/cutedsl/test_filtered_jax.py
+  s_b89dc13f563428::t_42dfff31cdb295 15-16,18
+test/python/simplified_sparse_attention/cutedsl/test_filtered_k1_cuda.py
+  s_b89dc13f563428::t_7759bf47a73332 26-27
+test/python/simplified_sparse_attention/cutedsl/test_filtered_sampling_cuda.py
+  s_b89dc13f563428::t_d67cfcd264f319 28-29
+test/python/simplified_sparse_attention/cutedsl/test_gpu_contracts.py
+  s_b89dc13f563428::t_0820695187b0b8 19-20
+test/python/simplified_sparse_attention/cutedsl/test_loss_coefficient_cuda.py
+  s_b89dc13f563428::t_60a7c59208b079 13-14
+test/python/simplified_sparse_attention/cutedsl/test_simplified_sparse_attention.py
+  s_b89dc13f563428::t_3bf52196c8e5d2 27-28
+test/python/simplified_sparse_attention/cutedsl/test_simplified_sparse_attention_determinism_jax.py
+  s_b89dc13f563428::t_fce5ec35893ec5 13,15,17
+test/python/simplified_sparse_attention/cutedsl/test_simplified_sparse_attention_jax.py
+  s_b89dc13f563428::t_dbd8a756e1a7eb 17-25
+test/python/simplified_sparse_attention/cutedsl/test_simplified_sparse_attention_selected.py
+  s_b89dc13f563428::t_4925c58ecd6499 1-140
+test/python/simplified_sparse_attention/cutedsl/test_simplified_sparse_attention_selected_determinism.py
+  s_b89dc13f563428::t_ace3cb9bf60682 1-120
+test/python/simplified_sparse_attention/cutedsl/test_topk_nonfinite_cuda.py
+  s_b89dc13f563428::t_7e70c7a43ba885 24-25
+test/python/test_cpp_launcher.py
+  s_b89dc13f563428::t_d6dfc889faad8f 97-138
+test/python/warm_stress.py
+  s_b89dc13f563428::t_416b7ec58899aa 19-21,313-314,328
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "e5d8b7d48365edef79cb5e12eb565aac69cf74d8",
+  "prompts": {},
+  "sessions": {
+    "s_b89dc13f563428": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "a186f951-e630-40a4-915a-ef6d93cabab9",
+        "model": "gemini-4-hydrogen-tiered-high"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_1989825186d0fe": 1,
+    "t_240d61d556bb64": 1
+  }
+}

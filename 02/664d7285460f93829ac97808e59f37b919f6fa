@@ -1,0 +1,58 @@
+python/cudnn/moe_ep/_w4a8_windows.py
+  s_f2d75390bf7fd4::t_307c5af28484e1 8,11,41-42,137,166,189,230-235,240-254,278-283,304-306,353,357-358,429,434-436,438-445,455-470,473-516
+  s_f2d75390bf7fd4::t_105fb1f822c7a9 517-518
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_resources.py
+  s_f2d75390bf7fd4::t_6d7596b4bdd680 1045,1051
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_backend.py
+  s_f2d75390bf7fd4::t_628aa141eac354 397-405,411-412,414,418
+python/cudnn/moe_ep/_megamoe_backend/_capability.py
+  s_f2d75390bf7fd4::t_7b754c63b43d65 145-152
+python/cudnn/moe_ep/_types.py
+  s_f2d75390bf7fd4::t_7f769ce7e9fa4e 546,549
+python/cudnn/moe_ep/_route_conditions.py
+  s_f2d75390bf7fd4::t_880c708ad91501 48-61,69-70,75-76,78,83,89-91,106-108,125-126,131,137,157,161-163,165-167
+python/cudnn/moe_ep/_megamoe_backend/_comm.py
+  s_f2d75390bf7fd4::t_43b81100013935 13,66-68,70,73-82,347,353-356
+python/cudnn/moe_ep/api.py
+  s_f2d75390bf7fd4::t_5e566e67cae17c 99,102,1278,1303,1307-1311,1327-1328,1375-1380,1382,1824,1832-1838,1848-1851,1869
+python/cudnn/moe_ep/_config.py
+  s_f2d75390bf7fd4::t_de484c107ceaa5 209-210,229,232
+python/cudnn/moe_ep/w4a8.py
+  s_f2d75390bf7fd4::t_0c9fae05263ad1 88-89,108-111,162,266,270-272,298-301,311-315,343-369,372-417,484-493,496-498,559,572,575-576,589-591,596-597,600-601,618-629,645-647,697-698,704-722
+python/cudnn/moe_ep/_validation.py
+  s_f2d75390bf7fd4::t_480a7a68ae50e5 79-83,102,111,113,165,167,358,360,743,906
+  s_f2d75390bf7fd4::t_229ad8dd43bb9d 552,937
+python/cudnn/moe_ep/_megamoe_backend/_workspace.py
+  s_f2d75390bf7fd4::t_3217cb3428ec72 398,404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "02664d7285460f93829ac97808e59f37b919f6fa",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0c9fae05263ad1": 18,
+    "t_229ad8dd43bb9d": 18,
+    "t_307c5af28484e1": 18,
+    "t_3217cb3428ec72": 18,
+    "t_43b81100013935": 18,
+    "t_480a7a68ae50e5": 18,
+    "t_5e566e67cae17c": 18,
+    "t_628aa141eac354": 18,
+    "t_6d7596b4bdd680": 18,
+    "t_7b754c63b43d65": 18,
+    "t_7f769ce7e9fa4e": 18,
+    "t_880c708ad91501": 18,
+    "t_de484c107ceaa5": 18
+  }
+}

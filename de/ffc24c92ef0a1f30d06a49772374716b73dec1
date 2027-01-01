@@ -1,0 +1,45 @@
+docs/operations/LinearAttention.md
+  s_3adb794d7d5863::t_db5d597a001802 116-128
+python/cudnn/_pygraph.py
+  s_3adb794d7d5863::t_27a42483d3fdbe 4100
+test/python/linear_attention/hopper/test_kda_summary_scan_sm90.py
+  s_3adb794d7d5863::t_b94cf2b04de9bc 252-312
+  s_3adb794d7d5863::t_eea0ec1c201ffb 204-251
+  s_3adb794d7d5863::t_872f070b636813 531-575
+python/cudnn/linear_attention/ops/kda.py
+  s_3adb794d7d5863::t_8d80973b573150 2541,2565,2596,2622,2653,2676,2679,2707,2726-2727,2758,2783,2820,2843,2845
+  s_3adb794d7d5863::t_5c766619a399c7 3043,3059,3080-3083,3096,3098,3105-3106,3138,3140,3142-3143,3170,3197
+  s_3adb794d7d5863::t_2855a56cdc94c0 2345-2346,2724-2725,2819
+  s_3adb794d7d5863::t_0cfd7a420ef3de 2244,2259,2264-2265,2276,2303,2338,2363-2366,2393,2432,2461,2496-2497
+  s_3adb794d7d5863::t_b577e126a2762d 2652
+python/cudnn/linear_attention/hopper/cuda_engine.py
+  s_3adb794d7d5863::t_3a7bf636bb72ec 261,274-277,282-285,310,345,367-375,460-464,549
+python/cudnn/linear_attention/hopper/summary_engine.py
+  s_3adb794d7d5863::t_7006c4ea7578ed 135-136,138-139
+  s_3adb794d7d5863::t_1a9e2871fa7ad0 63-70,72,346-347,349,357-359,367-379,381-383,386-413,417,453-457
+python/cudnn/linear_attention/graph_analyzer.py
+  s_3adb794d7d5863::t_64528c4da5af0c 303
+python/cudnn/linear_attention/hopper/cuda_bwd_host.py
+  s_3adb794d7d5863::t_2673d8def2bde5 359-614,650-654
+python/cudnn/frost/workspace.py
+  s_3adb794d7d5863::t_2b2c66316c4192 173-177
+benchmark/linear_attention/benchmark_sm90_reverse_carry.py
+  s_3adb794d7d5863::t_a92b70dfe2eb7c 125
+  s_3adb794d7d5863::t_fe82125d5f9823 8-11,75-76,80-82,86,124,126-172,175,177-188,191-196,208-213
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "deffc24c92ef0a1f30d06a49772374716b73dec1",
+  "prompts": {},
+  "sessions": {
+    "s_3adb794d7d5863": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e7ae-71de-72e1-9483-7bb3542f0d7c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

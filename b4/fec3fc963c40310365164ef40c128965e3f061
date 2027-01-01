@@ -1,0 +1,29 @@
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_wgrad_compile.py
+  s_f2d75390bf7fd4::t_17ed5f65edc825 131,265-282,293,300-304,449-460,471,535-538
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "b4fec3fc963c40310365164ef40c128965e3f061",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_09548d241db82e": 11,
+    "t_1353202f856672": 11,
+    "t_17ed5f65edc825": 11,
+    "t_ad2633651dbc57": 11,
+    "t_aeacf2953b1660": 11,
+    "t_b22432536f3b8d": 11,
+    "t_cb86d7d6173287": 11,
+    "t_f6eb8912cecdb1": 11
+  }
+}

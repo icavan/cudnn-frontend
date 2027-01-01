@@ -1,0 +1,24 @@
+python/cudnn/linear_attention/frost/common/piece_chain.py
+  h_68893c29d2db26 197-204
+python/cudnn/linear_attention/frost/kda_engine.py
+  h_68893c29d2db26 36-38,42-43,1071-1083,1148,1343,1504,1750
+python/cudnn/linear_attention/frost/kernel/kda_chain_prologue_f16.py
+  h_68893c29d2db26 32,413,468,507-508
+test/python/linear_attention/frost/test_kda_checkpoint_waves.py
+  h_68893c29d2db26 107-110
+test/python/linear_attention/frost/test_kda_piece_capacity.py
+  h_68893c29d2db26 140-190
+test/python/linear_attention/frost/test_kda_piece_selection.py
+  h_68893c29d2db26 38-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "8c52c9e305dacbef817ebac81a38f36f96dfe775",
+  "prompts": {},
+  "humans": {
+    "h_68893c29d2db26": {
+      "author": "huanxian <yz262713@antgroup.com>"
+    }
+  }
+}

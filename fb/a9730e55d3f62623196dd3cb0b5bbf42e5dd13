@@ -1,0 +1,30 @@
+docs/operations/block_scaling/nvfp4_training_quantize.md
+  s_3a0daadfdd8c38::t_a36ec047b76a7e 13-15
+test/python/quantize/cutedsl/test_nvfp4_training_quantize.py
+  s_3a0daadfdd8c38::t_0b6965c33efa0c 18,21,24-25,107-115,117,145
+python/cudnn/quantize/nvfp4_training/api.py
+  s_3a0daadfdd8c38::t_a36ec047b76a7e 150-151,183-184
+docs/operations/determinism.md
+  s_3a0daadfdd8c38::t_cf4b229e4b0bf5 99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "fba9730e55d3f62623196dd3cb0b5bbf42e5dd13",
+  "prompts": {},
+  "sessions": {
+    "s_3a0daadfdd8c38": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2873f-8872-7001-8742-7f62233d1a27",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0b6965c33efa0c": 23,
+    "t_a36ec047b76a7e": 23,
+    "t_cf4b229e4b0bf5": 24
+  }
+}

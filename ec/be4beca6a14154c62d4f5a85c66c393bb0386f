@@ -1,0 +1,40 @@
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_171dd29647a81e::t_eb9911dfbc6f85 1021
+  s_171dd29647a81e::t_5bf59ffd7d98b0 381-382,384-385,421-429,475-481,488-489,512-514,536-538,575,1020,1022-1028,1032,1103-1107,1130-1134,1141-1142,1149,1235-1237,1252-1258,1454-1466,1468-1470
+python/cudnn/moe_ep/_types.py
+  s_171dd29647a81e::t_eb9911dfbc6f85 545-547
+  s_171dd29647a81e::t_0d5776b6e81ffe 654,668-675,705-721,746-785,894,903-905,935-946,962-975
+  s_171dd29647a81e::t_32c59debe7a03b 384-544,548-567
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_171dd29647a81e::t_cafa07f678e736 1705-1709,1712-1866,1870,1873-1884,1886-1900,1902-1903,1916-1920,1922-2014,2016-2024,2037-2041,2043-2072,2074-2094,2096,2098-2140,2142-2147
+  s_171dd29647a81e::t_5544c302f3e36b 1710-1711,1885,1904-1915,1921,2015,2025-2036,2042
+  s_171dd29647a81e::t_e7cf6b1490573b 1867
+  s_171dd29647a81e::t_ac872cc6c53671 1868-1869,1871-1872,2095,2097,2141
+  s_171dd29647a81e::t_eb9911dfbc6f85 1901,2073
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "ecbe4beca6a14154c62d4f5a85c66c393bb0386f",
+  "prompts": {},
+  "sessions": {
+    "s_171dd29647a81e": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "d566d1ce-e8fe-46f5-9c8c-0e57798b4300",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0d5776b6e81ffe": 8,
+    "t_32c59debe7a03b": 8,
+    "t_5544c302f3e36b": 8,
+    "t_5bf59ffd7d98b0": 8,
+    "t_ac872cc6c53671": 8,
+    "t_cafa07f678e736": 8,
+    "t_e7cf6b1490573b": 8,
+    "t_eb9911dfbc6f85": 8
+  }
+}

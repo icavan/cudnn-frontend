@@ -1,0 +1,45 @@
+docs/operations/determinism.md
+  s_f2d75390bf7fd4::t_f4733430097ec2 162
+test/python/moe_ep/test_moe_ep_w4a8_training.py
+  s_f2d75390bf7fd4::t_4a035bffd8a119 82,102-118,137,195-207,220,446,511-527,586,602,624,683,713,814,872,918,955,1027,1029-1228
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/VENDOR.md
+  s_f2d75390bf7fd4::t_17c5e8539c4f64 27,119-123,154-160,164-168
+python/cudnn/moe_ep/w4a8.py
+  s_f2d75390bf7fd4::t_ce219a5340683b 606-607
+test/python/moe_ep/test_moe_ep_w4a8_backward.py
+  s_f2d75390bf7fd4::t_98dbc99d24b67e 55-56,59-62,299,424,551-582,637,736-763,792,824-846,850,862-980
+  s_f2d75390bf7fd4::t_4dbe5a1317ddbb 981-990
+benchmark/bench_w4a8_megamoe_vs_te.py
+  s_f2d75390bf7fd4::t_5fc596bde161d3 10-11,388-411,421-430,433,438,531-532,613-614,641,653-657
+docs/operations/moe_ep.md
+  s_f2d75390bf7fd4::t_ccd7f47d6d0bb2 11-13,971-974,1121-1127
+benchmark/bench_w4a8_megamoe_training.py
+  s_f2d75390bf7fd4::t_a9257b8c26abec 46-56,58-80,82-89,91-122,124,126-196
+  s_f2d75390bf7fd4::t_79ddf95b8172c8 197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "bf4cbe0a82a1960a28768938217371b6e5582d4a",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_17c5e8539c4f64": 18,
+    "t_4a035bffd8a119": 18,
+    "t_5fc596bde161d3": 18,
+    "t_98dbc99d24b67e": 18,
+    "t_a9257b8c26abec": 18,
+    "t_ccd7f47d6d0bb2": 18,
+    "t_ce219a5340683b": 18,
+    "t_f4733430097ec2": 18
+  }
+}

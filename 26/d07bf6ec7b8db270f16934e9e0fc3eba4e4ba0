@@ -1,0 +1,16 @@
+python/cudnn/linear_attention/frost/kernel/kda_prep_f16.py
+  h_68893c29d2db26 331-333
+test/python/linear_attention/test_la.py
+  h_68893c29d2db26 1063-1070
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "26d07bf6ec7b8db270f16934e9e0fc3eba4e4ba0",
+  "prompts": {},
+  "humans": {
+    "h_68893c29d2db26": {
+      "author": "huanxian <yz262713@antgroup.com>"
+    }
+  }
+}
