@@ -722,6 +722,8 @@ class Sm100MegaMoEMxfp8GluKernel(Sm100Mxfp8GluFc12Kernel, KernelClass):
         sched_local_bytes, sched_shared_bytes = self.sched_device_ws.local_and_shared_bytes
         assert sched_local_bytes <= 16 and sched_shared_bytes == 0
 
+        if self.rank_bf16 and (fc2_in_kernel_topk_reduce or skip_topk_reduce):
+            raise ValueError("rank_bf16 requires the external TopkReduce kernel (incompatible with in-kernel or skipped topk reduce)")
         # --- Post-kernel top-k reduction (skipped under in-kernel REDG reduce). ---
         self._topk_reduce = (
             None

@@ -32,6 +32,7 @@ TensorRole = Literal[
     "fc2_activation_sf",
     "fc2_weight",
     "fc2_weight_sf",
+    "fc2_output",
 ]
 @cute.jit
 def _rewrite_tensor_shape(tensor: cute.Tensor, new_shape: Tuple) -> cute.Tensor:
@@ -200,11 +201,13 @@ class GluMxFp8Fc12SchedExtension:
     def acquire_slot(self, work_tile: NonSwapAbFc12WorkTileInfo) -> None:
         # Counters are per logical block, not per wrapped slot. FC2 contributes
         # only after consuming its accumulator, hence after its final TMA read.
+        # Fence generic-proxy acquire against subsequent async-proxy overwrites.
         block = self._counter_slot(work_tile)
         if block >= Int32(self.ring_slots):
             previous = self.fc1_done_counter_pointer + (block - Int32(self.ring_slots))
             threshold = self.fc2_spin_threshold + Int32(self.ring_readers)
             spin_wait(previous, lambda value: value >= threshold)
+            cute.arch.fence_proxy("async.global")
 
     @cute.jit
     def get_gmem_tensor(
@@ -279,7 +282,7 @@ class GluMxFp8Fc12SchedExtension:
             real = cute.domain_offset((data_token_offset, 0, 0), gmem_tensor_in_moe_view)
             return (_rewrite_tensor_shape(real, (shape[0], shape[1], c1)), None)
 
-        elif cutlass.const_expr(tensor_name == "d"):
+        elif cutlass.const_expr(tensor_name in ("d", "fc2_output")):
             real = cute.domain_offset((data_token_offset, 0, 0), gmem_tensor_in_moe_view)
             return (_rewrite_tensor_shape(real, (shape[0], shape[1], c1)), None)
 

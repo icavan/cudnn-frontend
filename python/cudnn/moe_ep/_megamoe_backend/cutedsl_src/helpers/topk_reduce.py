@@ -350,6 +350,11 @@ class TopkReduce:
                 raise ValueError(
                     f"sm_arch={sm_arch!r} only supports BF16 combine, got {combine_format.name!r}."
                 )
+        if experts_per_rank is not None:
+            if ll_encoded or internode is not None or self.use_scalar_math:
+                raise ValueError(
+                    "Rank partials (experts_per_rank) require SM100+ non-polled, single-node BF16 reduce."
+                )
         if vector_bytes is None:
             #   * static: 8 B only helps small token counts on B200, and Rubin
             #     is slower with it at large token counts (the DeepSeek V4 Pro
@@ -381,6 +386,8 @@ class TopkReduce:
                 regs_needed += self.hidden_per_thread * cutlass.BFloat16.width // 32
                 if self.num_topk <= self._prefetch_limit:
                     regs_needed += self.num_topk
+            if self.experts_per_rank is not None:
+                regs_needed += self.num_topk + self.hidden_per_thread + self.hidden_per_thread // 2
             min_blocks_per_mp = max(4, min(8, 65536 // (128 * regs_needed)))
         self.min_blocks_per_mp = int(min_blocks_per_mp)
         self.internode = internode
@@ -1020,9 +1027,14 @@ class TopkReduce:
                 owners = cute.make_rmem_tensor((num_topk,), Int32)
                 terms = cute.make_rmem_tensor((hidden_per_thread, num_topk), cutlass.BFloat16)
                 for k in cutlass.range_constexpr(num_topk):
-                    expert = Int32(topk_indices[token_idx, Int32(k)])
+                    raw_index = topk_indices[token_idx, Int32(k)]
                     owners[k] = Int32(-1)
-                    if (expert >= 0) & (expert < self.num_experts):
+                    if cutlass.const_expr(topk_indices.element_type is cutlass.Int32):
+                        slot_valid = cutlass.Uint32(raw_index) < cutlass.Uint32(self.num_experts)
+                    else:
+                        slot_valid = cutlass.Uint64(raw_index) < cutlass.Uint64(self.num_experts)
+                    if slot_valid:
+                        expert = Int32(raw_index)
                         owners[k] = expert // self.experts_per_rank
                         cute.copy(
                             load_atom,
@@ -1193,6 +1205,8 @@ class TopkReduce:
         worker_stride: Int32,
     ) -> None:
         """In-kernel grid-stride TopK reduction over ``(token, hidden_tile)`` workers."""
+        if cutlass.const_expr(self.experts_per_rank is not None):
+            raise NotImplementedError("TopkReduce.run_device does not support rank partials (experts_per_rank)")
         hidden_per_thread = self.hidden_per_thread
         hidden_tiles = self.hidden_tiles
         num_topk: cutlass.Constexpr[int] = self.num_topk

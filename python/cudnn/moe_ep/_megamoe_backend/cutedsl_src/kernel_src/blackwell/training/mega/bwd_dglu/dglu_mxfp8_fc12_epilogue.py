@@ -1524,7 +1524,7 @@ class DgluMxfp8Epilogue:
     ) -> None:
         """fc2 (Linear2) task-tile body following fc1 pattern exactly."""
         real_fc2_output, _ = sched_ext.get_gmem_tensor(
-            "d", gmem_fc2_output, work_tile_info,
+            "fc2_output", gmem_fc2_output, work_tile_info,
         )
 
         peer_dest_row_addr = Int64(0)
@@ -1787,8 +1787,11 @@ class DgluMxfp8Epilogue:
 
             # In ring mode the first publications make the row tile ready.
             # Every dFC1 CTA retires after consuming its accumulator, hence
-            # after the last TMA read. Publish before asking for another task.
+            # after the last TMA read. Fence async-proxy reads to global before
+            # releasing the ring slot via generic-proxy atomic add.
             if cutlass.const_expr(sched_ext.ring_slots > 0):
+                if not cur_was_linear1:
+                    cute.arch.fence_proxy("async.global")
                 if tidx == cutlass.Int32(0):
                     red_add_release_gpu_s32(
                         gmem_fc1_done_counter.iterator + cur_fc1_counter_slot,

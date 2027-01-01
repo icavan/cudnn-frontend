@@ -1647,6 +1647,16 @@ class Sm100Mxfp8DgluDfc21Kernel:
                     "load_balance_counter must be provided when "
                     "load_balance_mode == 'atomic_counter'"
                 )
+            if cutlass.const_expr(
+                self.schedule_mode == "phase_interleave" and not self.enable_token_comm
+            ):
+                if cutlass.const_expr(
+                    len(load_balance_counter.shape) < 1 or load_balance_counter.shape[0] < 2
+                ):
+                    raise ValueError(
+                        "load_balance_counter must hold at least two Int32 entries when "
+                        "schedule_mode == 'phase_interleave'"
+                    )
 
         # dGLU auxiliary layouts require per-expert token counts; cumulative offsets
         # alone are insufficient.
@@ -1870,7 +1880,12 @@ class Sm100Mxfp8DgluDfc21Kernel:
             fc2_ready_is_mask=self.dfc2_subtile_publish,
             ring_slots=self.ring_slots,
             ring_rows=self.mma_tiler[0],
-            ring_readers=((self.static_expert_shape[2] + self.mma_tiler[1] - 1) // self.mma_tiler[1]) * self.epilogue._atom_thr_size if cutlass.const_expr(self.ring_slots > 0) else 0,
+            ring_readers=(
+                ((fc2_weight_gemm.shape[0] + self.cta_tile_shape_mnk[1] - 1) // self.cta_tile_shape_mnk[1])
+                * self.epilogue._atom_thr_size
+                if cutlass.const_expr(self.ring_slots > 0)
+                else 0
+            ),
             weight_storage_mode=self.weight_storage_mode,
             weight_descriptor_workspace=weight_descriptor_workspace,
             expert_token_sizes=_aux_expert_sizes,
@@ -2429,6 +2444,8 @@ class Sm100Mxfp8DgluDfc21Kernel:
                             sleep_cycles=20,
                         )
                         iket.range_pop()
+                        cute.arch.fence_proxy("async")
+                        cute.arch.fence_proxy("async.global")
                     k_tile_cnt = k_tile_cnt_fc2
                     real_a, desc_ptr_a = ext.get_gmem_tensor(
                         "fc2_activation", tma_tensor_fc2_activation, work_tile_info,

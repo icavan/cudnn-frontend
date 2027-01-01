@@ -773,7 +773,7 @@ class GluMxfp8Epilogue:
             self._stg_sf_fc1(rmem_sf, real_fc1_output_sf, work_tile_info, tidx)
 
         # TMA store: 4 stores (one per warp group) after all subtiles
-        if cutlass.const_expr(not self._use_stg_fc1):
+        if cutlass.const_expr(not self._use_stg_fc1 and not self._fc1_only):
             base_token_tile = (
                 work_tile_info.tile_m_idx * cutlass.Int32(self._cta_tile_m // EpilogueTileN)
             )
@@ -1567,7 +1567,7 @@ class GluMxfp8Epilogue:
     ) -> None:
         """FC2 task tile with the SM100 alternating overlap-first TMEM walk."""
         real_fc2_output, _ = sched_ext.get_gmem_tensor(
-            "d", gmem_fc2_output, work_tile_info,
+            "fc2_output", gmem_fc2_output, work_tile_info,
         )
         peer_dest_row_addr = Int64(0)
         peer_lo = cutlass.Int32(0)
@@ -1866,7 +1866,11 @@ class GluMxfp8Epilogue:
 
                 # The same monotonic counter publishes FC1 readiness and then
                 # retires each FC2 reader before a future FC1 reuses the slot.
+                # Bridge async-proxy TMA reads to generic-proxy atomic release.
                 if cur_was_linear1 or cutlass.const_expr(sched_ext.ring_slots > 0):
+                    if cutlass.const_expr(sched_ext.ring_slots > 0):
+                        if not cur_was_linear1:
+                            cute.arch.fence_proxy("async.global")
                     if tidx == cutlass.Int32(0):
                         red_add_release_gpu_s32(
                             gmem_fc1_done_counter.iterator + cur_fc1_counter_slot,

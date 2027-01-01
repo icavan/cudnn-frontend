@@ -61,8 +61,11 @@ def build_dgrad_scheduler(
                 f"got {prologue}, minimum is {minimum_prologue}."
             )
         if kernel.ring_slots and kernel.ring_slots < minimum_phase_interleave_ring_token_blocks(
-            blocks_fc1=blocks_dfc2, blocks_fc2=blocks_dfc1,
-            launch_cluster_cnt_merge_as_preferred=launch_cluster_count, hint=prologue,
+            blocks_fc1=blocks_dfc2,
+            blocks_fc2=blocks_dfc1,
+            launch_cluster_cnt_merge_as_preferred=launch_cluster_count,
+            hint=prologue,
+            fc2_m_group=dfc1_m_group,
         ):
             raise ValueError("DGrad ring is too small for the scheduler's producer lead")
         kernel.resolved_phase_interleave_prologue_tiles = prologue
@@ -70,6 +73,7 @@ def build_dgrad_scheduler(
             hint=prologue,
             defer_consumer_until_full_ready=kernel.phase_interleave_defer_consumers_until_full,
             fuse_ready_probe_and_linear1_claim=kernel.phase_interleave_fuse_ready_probe_and_producer_claim,
+            ring_slots=kernel.ring_slots,
         )
         scheduler_type = PhaseInterleavedFc12Scheduler
     kernel.scheduler = scheduler_type(problem_desc, ImplDesc(impl))

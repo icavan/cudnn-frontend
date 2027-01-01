@@ -293,6 +293,8 @@ class Sm100Mxfp8GluFc12Kernel:
             phase_interleave_fuse_ready_probe_and_producer_claim
         )
         self.fc1_only = fc1_only
+        if fc1_only and schedule_mode != "phase_interleave":
+            raise ValueError("fc1_only requires schedule_mode='phase_interleave'")
         self.ring_slots = ring_slots
         if ring_slots and (
             schedule_mode != "phase_interleave"
@@ -1863,7 +1865,12 @@ class Sm100Mxfp8GluFc12Kernel:
             cluster_m=self.epilogue._atom_thr_size,
             ring_slots=self.ring_slots,
             ring_rows=self.mma_tiler[0],
-            ring_readers=((self.static_expert_shape[2] + self.mma_tiler[1] - 1) // self.mma_tiler[1]) * self.epilogue._atom_thr_size if cutlass.const_expr(self.ring_slots > 0) else 0,
+            ring_readers=(
+                ((fc2_weight_gemm.shape[0] + self.cta_tile_shape_mnk[1] - 1) // self.cta_tile_shape_mnk[1])
+                * self.epilogue._atom_thr_size
+                if cutlass.const_expr(self.ring_slots > 0)
+                else 0
+            ),
             weight_storage_mode=self.weight_storage_mode,
             weight_descriptor_workspace=weight_descriptor_workspace,
         )
