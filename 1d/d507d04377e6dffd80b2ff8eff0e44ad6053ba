@@ -1,0 +1,38 @@
+python/cudnn/linear_attention/ops/kda.py
+  s_aa5670e3971c58::t_9bc5d58af2f14b 2502-2506
+python/cudnn/linear_attention/kimi_cp.py
+  s_aa5670e3971c58::t_b7170eab227522 223,247-254,510,528-531
+docs/operations/linear_attention/kda_cp.md
+  s_aa5670e3971c58::t_f69ad32ac21a23 5,39
+python/cudnn/linear_attention/api.py
+  s_aa5670e3971c58::t_bed789a9aaefdd 35,77
+test/python/linear_attention/test_kimi_cp_exchange.py
+  s_aa5670e3971c58::t_96064f15cf3bde 122
+  s_aa5670e3971c58::t_0d64bf92bfcd89 97-103,118-119,121,123-126,972,996,1470-1497,1501,1513,1516-1517,1523
+  s_aa5670e3971c58::t_b92b5c1ffbc5a3 120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "1dd507d04377e6dffd80b2ff8eff0e44ad6053ba",
+  "prompts": {},
+  "sessions": {
+    "s_aa5670e3971c58": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "fad71706-443b-4d19-a647-7c25d0312711",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0d64bf92bfcd89": 1,
+    "t_96064f15cf3bde": 1,
+    "t_9bc5d58af2f14b": 1,
+    "t_b7170eab227522": 1,
+    "t_b92b5c1ffbc5a3": 1,
+    "t_bed789a9aaefdd": 1,
+    "t_f69ad32ac21a23": 1
+  }
+}

@@ -1,0 +1,38 @@
+python/cudnn/moe_ep/_config.py
+  s_dacd5798d50957::t_abae49c30a2fb1 129,131-133
+python/cudnn/moe_ep/_nvfp4_peer.py
+  s_dacd5798d50957::t_0600e7e89c0158 236-252,258,265-267,269,285-299,391-397,400-403
+python/cudnn/moe_ep/api.py
+  s_dacd5798d50957::t_abae49c30a2fb1 1622-1623
+docs/operations/moe_ep.md
+  s_dacd5798d50957::t_abae49c30a2fb1 1201-1209
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_dacd5798d50957::t_0600e7e89c0158 1126-1127,1390,1393
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_dacd5798d50957::t_aa3db266b465ec 1943,1945-1946,1952,1956,1958,1960,1963-1965,1974-1978,1982,1989-1991,1993,1998-1999,2001,2005-2008,2018-2019,2029
+  s_dacd5798d50957::t_01a1318aa97aab 1947,1959,1981,2000
+  s_dacd5798d50957::t_1773a22d9831d8 1983-1988,1992,1994-1997,2002-2004,2009-2010
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "4191ec8f593fcb043dadf055c93ed2fdfe1b1d5d",
+  "prompts": {},
+  "sessions": {
+    "s_dacd5798d50957": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b67f-a067-7980-8ed7-e449d966911b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_01a1318aa97aab": 7,
+    "t_0600e7e89c0158": 7,
+    "t_1773a22d9831d8": 7,
+    "t_aa3db266b465ec": 7,
+    "t_abae49c30a2fb1": 7
+  }
+}

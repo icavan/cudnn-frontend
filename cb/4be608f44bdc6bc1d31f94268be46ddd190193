@@ -1,0 +1,43 @@
+python/cudnn/linear_attention/frost/kernel/gdn_recompute_f16.py
+  s_117251176880b6::t_12c8cd30ef160e 107,1173
+python/cudnn/linear_attention/frost/common/residual.py
+  s_117251176880b6::t_f1d7ac945491ca 6-10,17,39-41,75-87
+test/python/linear_attention/frost/test_gdn_frost_fp32_residual.py
+  s_117251176880b6::t_eeeab6d8fe6f90 20-21,23-28,30-31,34-36,39,44-46,50,52,54,56,58-59,62,68-70,206-273
+python/cudnn/linear_attention/frost/kernel/gdn_prefill_f16.py
+  s_117251176880b6::t_505a30f410277e 148,2976
+python/cudnn/linear_attention/frost/kernel/gdp_bprop_v64_f16.py
+  s_117251176880b6::t_37437fbf4d4096 139,2532
+python/cudnn/linear_attention/frost/kernel/gdn_bprop_f16.py
+  s_117251176880b6::t_55ee6568fd266a 133,2308
+python/cudnn/linear_attention/frost/kernel/gdn_summary_f16.py
+  s_117251176880b6::t_23f4aec383bf13 116,1091
+test/python/determinism_goldens/README.md
+  s_117251176880b6::t_6d6674587db5f6 402-404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "cb4be608f44bdc6bc1d31f94268be46ddd190193",
+  "prompts": {},
+  "sessions": {
+    "s_117251176880b6": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "ff983775-917e-4479-a6ee-0cda2e4a98de",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_12c8cd30ef160e": 2,
+    "t_23f4aec383bf13": 2,
+    "t_37437fbf4d4096": 2,
+    "t_505a30f410277e": 2,
+    "t_55ee6568fd266a": 2,
+    "t_6d6674587db5f6": 2,
+    "t_eeeab6d8fe6f90": 2,
+    "t_f1d7ac945491ca": 2
+  }
+}

@@ -1,0 +1,21 @@
+python/cudnn/deepseek_sparse_attention/indexer_backward/indexer_backward_sm90.py
+  s_af44f7fc765354::t_a859745632a68f 44,1166-1169
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_indexer_backward.py
+  s_af44f7fc765354::t_fb8a98aefc3254 17,380-459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "f467688bd1c29f153277064d22b30d0a85f8386c",
+  "prompts": {},
+  "sessions": {
+    "s_af44f7fc765354": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28355-8af7-7842-a634-c202c547f419",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "童柯 <shunde.csd@antgroup.com>"
+    }
+  }
+}

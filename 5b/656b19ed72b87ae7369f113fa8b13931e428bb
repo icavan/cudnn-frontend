@@ -1,0 +1,56 @@
+docs/operations/moe_ep.md
+  s_3a0daadfdd8c38::t_7a5716495a68ea 184,296-297,1856-1857,2120-2122
+python/cudnn/moe_ep/w4a8.py
+  s_3a0daadfdd8c38::t_830d3719c558ac 677
+python/cudnn/moe_ep/_validation.py
+  s_3a0daadfdd8c38::t_bf579503f73086 80-83
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_cutedsl.py
+  s_3a0daadfdd8c38::t_b2f781c885ceed 51
+python/cudnn/moe_ep/_megamoe_backend/README.md
+  s_3a0daadfdd8c38::t_830d3719c558ac 95-97
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/VENDOR.md
+  s_3a0daadfdd8c38::t_9991a5e3806204 35,376-377
+test/python/moe_ep/test_moe_ep_w4a8_training.py
+  s_3a0daadfdd8c38::t_23938277488a12 334,339,352
+  s_3a0daadfdd8c38::t_bf579503f73086 1170,1174
+python/cudnn/moe_ep/_megamoe_backend/_capability.py
+  s_3a0daadfdd8c38::t_b2f781c885ceed 181
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_compile.py
+  s_3a0daadfdd8c38::t_7a5716495a68ea 235
+  s_3a0daadfdd8c38::t_b2f781c885ceed 201,236,240-243
+test/python/moe_ep/test_moe_ep_forward.py
+  s_3a0daadfdd8c38::t_beb172e4056046 1675
+test/python/moe_ep/test_moe_ep_bi_training_contracts.py
+  s_3a0daadfdd8c38::t_b2f781c885ceed 52
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_mega_moe_kernel.py
+  s_3a0daadfdd8c38::t_b2f781c885ceed 765-767,798,809
+python/cudnn/moe_ep/_config.py
+  s_3a0daadfdd8c38::t_7a5716495a68ea 473
+python/cudnn/moe_ep/_w4a8_windows.py
+  s_3a0daadfdd8c38::t_830d3719c558ac 401
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "5b656b19ed72b87ae7369f113fa8b13931e428bb",
+  "prompts": {},
+  "sessions": {
+    "s_3a0daadfdd8c38": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2873f-8872-7001-8742-7f62233d1a27",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_23938277488a12": 25,
+    "t_7a5716495a68ea": 25,
+    "t_830d3719c558ac": 25,
+    "t_9991a5e3806204": 25,
+    "t_b2f781c885ceed": 25,
+    "t_beb172e4056046": 25,
+    "t_bf579503f73086": 25
+  }
+}

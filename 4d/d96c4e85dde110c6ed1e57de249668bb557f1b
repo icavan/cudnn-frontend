@@ -1,0 +1,50 @@
+docs/operations/moe_ep.md
+  s_f2d75390bf7fd4::t_aaf350f198d678 19,34,169-171,173,180-186,203-204,207,215,221,233-234,295-299,528-539,708,717,749-1281,1312-1318,1443,1475-1499,1574-1576,1604,1609,1617-1619,1623-1625,1629,1631-1633,1637,1833,1853-1854,1859-1862
+  s_f2d75390bf7fd4::t_5a71ae944cb8a2 1857-1858
+  s_f2d75390bf7fd4::t_5a874aa90184c4 16-18
+test/python/moe_ep/test_moe_ep_backward.py
+  s_f2d75390bf7fd4::t_6fd32c05ca2cc2 800,802,805,830,1538,1601,1915,1925-1940,1942-1943,1947-1948,2262-2263,2270,2278,2281,2284-2285,2299-2301,2650-2651,2679-2680,2758,3278-3279,4462-4463
+  s_f2d75390bf7fd4::t_f53793b6743cf7 4464-4466
+docs/operations/determinism.md
+  s_f2d75390bf7fd4::t_a5c486a4299533 190
+  s_f2d75390bf7fd4::t_f76a9ee35dc832 192
+test/python/moe_ep/test_moe_ep_multinode.py
+  s_f2d75390bf7fd4::t_a54337665fef1e 644-645
+  s_f2d75390bf7fd4::t_bfcf3b00fedeb5 646-648
+benchmark/bench_w4a8_megamoe_training.py
+  s_f2d75390bf7fd4::t_a2d4bac49e23cc 1-209
+benchmark/bench_w4a8_megamoe_vs_te.py
+  s_f2d75390bf7fd4::t_4a1d3e1fb0f8a1 1-664
+test/python/moe_ep/moe_ep_distributed_workers.py
+  s_f2d75390bf7fd4::t_1e29833532e614 1847,1860
+test/python/moe_ep/moe_ep_test_support.py
+  s_f2d75390bf7fd4::t_13eaa5d3a22bbf 498
+test/python/moe_ep/probe_moe_ep_training_graph.py
+  s_f2d75390bf7fd4::t_f7eae8bd22df47 289-290
+test/python/moe_ep/test_moe_ep_autotune.py
+  s_f2d75390bf7fd4::t_d1fdd6e8f5c882 234-235,242
+test/python/moe_ep/test_moe_ep_forward.py
+  s_f2d75390bf7fd4::t_2c97b99a75934b 506,1951-1952,1957-1965,1983,1987-1990,2020
+test/python/moe_ep/test_moe_ep_w4a8_backward.py
+  s_f2d75390bf7fd4::t_680b4549c0a211 1-990
+test/python/moe_ep/test_moe_ep_w4a8_training.py
+  s_f2d75390bf7fd4::t_28168e54d697f0 1-1232
+test/python/moe_ep/test_moe_ep_wgrad.py
+  s_f2d75390bf7fd4::t_b909b80d014b02 226,229-233,406
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "4dd96c4e85dde110c6ed1e57de249668bb557f1b",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+python/cudnn/moe_ep/_types.py
+  s_0438aaaf8074fd::t_81671a42a8df72 218,226-227
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_0438aaaf8074fd::t_ce89692193d062 988-991
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_0438aaaf8074fd::t_133fb0ae678f1d 1804-1805,1936-1951,1954-1960,2021-2022,2031-2039
+  s_be976ef499e291::t_11acdfcf78984b 2040
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "f8fc855d28a7ae67a1a83ed7a500492019baace0",
+  "prompts": {},
+  "sessions": {
+    "s_0438aaaf8074fd": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "668df7e9-12de-408e-aa59-4abc5de15973",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    },
+    "s_be976ef499e291": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b1b7-86bc-7532-98ea-f2ae3bd261a1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_133fb0ae678f1d": 15,
+    "t_81671a42a8df72": 15,
+    "t_ce89692193d062": 15
+  }
+}

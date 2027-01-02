@@ -1,0 +1,25 @@
+test/python/core/test_api_marker.py
+  s_117251176880b6::t_485c339fdc65fa 150-159
+python/cudnn/quantize/nvfp4_training/fused_api.py
+  s_117251176880b6::t_ec98bc1b55a878 24,224,382-383,454-455,472,600-601,615,765-766,780,1149-1150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "5f412aa65186b7d7e68764c62f8e67ee459a7864",
+  "prompts": {},
+  "sessions": {
+    "s_117251176880b6": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "ff983775-917e-4479-a6ee-0cda2e4a98de",
+        "model": "gemini-4-hydrogen-tiered-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_485c339fdc65fa": 1,
+    "t_ec98bc1b55a878": 1
+  }
+}

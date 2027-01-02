@@ -1,0 +1,27 @@
+test/python/determinism_goldens/README.md
+  s_ff250c780e8116::t_f1db462bded96a 998-1002
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_ff250c780e8116::t_f1db462bded96a 2603,2618-2621,2686-2687,2697,2945-2947,3193,3228-3229
+  s_ff250c780e8116::t_27391c2e982088 1946-1951
+python/cudnn/moe_ep/_types.py
+  s_ff250c780e8116::t_72959f97da159b 178,207-225,252-253,667-668,680-686,716-717,733-734,746-747,752,889-890,898-900,902-903,1063-1064,1067-1069,1071
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "5a3d0906fc3d09fd278638ae75ed387fd42a367a",
+  "prompts": {},
+  "sessions": {
+    "s_ff250c780e8116": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cf97-c28b-7141-879f-76a63c9a2c4f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_f1db462bded96a": 3
+  }
+}

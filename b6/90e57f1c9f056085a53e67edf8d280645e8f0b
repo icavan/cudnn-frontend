@@ -1,0 +1,23 @@
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_w4a8_quantize_kernel.py
+  s_f2d75390bf7fd4::t_f5299920017371 273-274
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "b690e57f1c9f056085a53e67edf8d280645e8f0b",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_700774069a91d4": 11,
+    "t_f5299920017371": 11
+  }
+}

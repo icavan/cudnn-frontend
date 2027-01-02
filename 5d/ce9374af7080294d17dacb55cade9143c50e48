@@ -1,0 +1,57 @@
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h128_d576_2cta.py
+  s_0438aaaf8074fd::t_2275a4e16df2df 2775,6508-6510
+  s_0438aaaf8074fd::t_aca5f26d89315f 6114
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100_d576.py
+  s_0438aaaf8074fd::t_2ba6eab3ebb609 117,170,180-183
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_deterministic.py
+  s_0438aaaf8074fd::t_38f89929054b33 936
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h128_d576_2cta_rank_shard.py
+  s_0438aaaf8074fd::t_eaf234b125143c 73-83,85-88,127-128,137-139,141-142,146,588-602,1661,1663
+  s_0438aaaf8074fd::t_ffef95b2218b1f 84,140
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100_common.py
+  s_0438aaaf8074fd::t_ae4030b23180b2 51
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_2cta_rank_shard.py
+  s_0438aaaf8074fd::t_a1ad8d927f12b6 1646
+  s_0438aaaf8074fd::t_5638892a809b8a 14-23,64-68,87,367,371-377,384,389,397-411,1113,1387-1391
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_rank_shard_m64.py
+  s_0438aaaf8074fd::t_2b90140f0e7720 20-24,58-63,90-92,289,293-299,306,311,319-333,917-924,1049,1368
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_determinism.py
+  s_0438aaaf8074fd::t_85e1e7315f29a1 294
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/api.py
+  s_0438aaaf8074fd::t_ce6de5b69f641c 111-112
+docs/operations/sparse_attention/dsa.md
+  s_0438aaaf8074fd::t_b551b36cd2b8ee 455,460,464-481,484-491,594-598,600
+  s_0438aaaf8074fd::t_42f681e86c886a 526-528,548
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "5dce9374af7080294d17dacb55cade9143c50e48",
+  "prompts": {},
+  "sessions": {
+    "s_0438aaaf8074fd": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "668df7e9-12de-408e-aa59-4abc5de15973",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_2275a4e16df2df": 6,
+    "t_2b90140f0e7720": 6,
+    "t_2ba6eab3ebb609": 6,
+    "t_38f89929054b33": 6,
+    "t_42f681e86c886a": 6,
+    "t_5638892a809b8a": 6,
+    "t_85e1e7315f29a1": 6,
+    "t_a1ad8d927f12b6": 6,
+    "t_aca5f26d89315f": 6,
+    "t_ae4030b23180b2": 6,
+    "t_b551b36cd2b8ee": 6,
+    "t_ce6de5b69f641c": 6,
+    "t_eaf234b125143c": 6,
+    "t_ffef95b2218b1f": 6
+  }
+}

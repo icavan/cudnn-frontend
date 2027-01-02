@@ -1,0 +1,60 @@
+python/cudnn/moe_ep/_types.py
+  s_171dd29647a81e::t_800fa91d3f526d 233-234
+  s_171dd29647a81e::t_d01937aff3a040 8,16-17,20-21,998,1040,1043,1055,1086,1459-1470,1540,1555
+docs/operations/moe_ep.md
+  s_171dd29647a81e::t_558cf2f2e318cb 1147-1156,1158,1207-1211,1219,1221-1223,1230-1234,1242-1255
+test/python/moe_ep/test_nvfp4_megamoe_forward.py
+  s_171dd29647a81e::t_6907ac9d942edd 1109,1133
+  s_171dd29647a81e::t_8b46e37498037a 1135
+  s_171dd29647a81e::t_c78e16c7c5943a 897-900,907,913-918,1096-1108,1110-1132,1134,1136-1177,1190-1264
+  s_171dd29647a81e::t_73ddad58d7e13d 1178-1189
+python/cudnn/moe_ep/_nvfp4_autograd.py
+  s_171dd29647a81e::t_624548314c5c0f 252-256,439-442
+python/cudnn/moe_ep/_nvfp4_pack.py
+  s_171dd29647a81e::t_bbb73fc114d1cc 468-481,486-488,491,497,504-506,525-575,577-596,619-621,627-629,635-983,985-989,991-993,995-1001,1134,1146,1214-1218,1656-1657,1749-1750
+  s_171dd29647a81e::t_784505283151b3 984,990,994,1002-1013
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_171dd29647a81e::t_51bd761c2dc9f7 113-114,203,226,231-239,254,266,268,270,274-276,280-287,291-327,405-409,604-609,649-684,700,713-867,888-897,1167-1171,1345-1349,1578,1595-1601,1658,1729,1733,1774,1785,1794-1880,1888-1889,1916,1940
+python/cudnn/moe_ep/_nvfp4_batch.py
+  s_171dd29647a81e::t_e39b604d9be4b8 10,32,67,112,114,122,130-131,134-164,408-555
+  s_171dd29647a81e::t_730034d2cbd485 556
+python/cudnn/moe_ep/api.py
+  s_171dd29647a81e::t_a9b001520a3822 1522-1529,1725-1729
+python/cudnn/moe_ep/_nvfp4_fused.py
+  s_171dd29647a81e::t_5d7699dfe0def0 6,23-25,880
+python/cudnn/moe_ep/_config.py
+  s_171dd29647a81e::t_0c8822c6040b41 115-117,135-140,158-159,188,205-210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "feb90caaa6f9762c84e292aadde0f1ab656e86f2",
+  "prompts": {},
+  "sessions": {
+    "s_171dd29647a81e": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "d566d1ce-e8fe-46f5-9c8c-0e57798b4300",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_0c8822c6040b41": 35,
+    "t_51bd761c2dc9f7": 35,
+    "t_558cf2f2e318cb": 35,
+    "t_5d7699dfe0def0": 35,
+    "t_624548314c5c0f": 35,
+    "t_6907ac9d942edd": 35,
+    "t_73ddad58d7e13d": 35,
+    "t_784505283151b3": 35,
+    "t_800fa91d3f526d": 35,
+    "t_8b46e37498037a": 35,
+    "t_a9b001520a3822": 35,
+    "t_bbb73fc114d1cc": 35,
+    "t_c78e16c7c5943a": 35,
+    "t_d01937aff3a040": 35,
+    "t_e39b604d9be4b8": 35
+  }
+}

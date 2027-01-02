@@ -1,0 +1,24 @@
+test/python/moe_ep/test_nvfp4_megamoe_forward.py
+  s_3a0daadfdd8c38::t_8933f306a27f0a 835,839
+python/cudnn/moe_ep/_types.py
+  s_3a0daadfdd8c38::t_8933f306a27f0a 426-429
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "d4b29c3b18894bfdd221a157498dd04ce9a67a9b",
+  "prompts": {},
+  "sessions": {
+    "s_3a0daadfdd8c38": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2873f-8872-7001-8742-7f62233d1a27",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_8933f306a27f0a": 25
+  }
+}

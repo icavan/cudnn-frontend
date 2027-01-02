@@ -1,0 +1,22 @@
+test/python/determinism_goldens/README.md
+  s_b89dc13f563428::t_fc667758ca4a04 403-426
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "027c55ded0c8e370138b93d4f7f17888f0b1beac",
+  "prompts": {},
+  "sessions": {
+    "s_b89dc13f563428": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "a186f951-e630-40a4-915a-ef6d93cabab9",
+        "model": "gemini-4-hydrogen-tiered-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_fc667758ca4a04": 1
+  }
+}

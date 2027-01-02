@@ -1,0 +1,52 @@
+python/cudnn/moe_ep/_nvfp4_pack.py
+  s_ff250c780e8116::t_5398fceceab130 1016-1017,1019-1020,1023,1025,1034-1057,1062-1069
+docs/operations/moe_ep.md
+  s_ff250c780e8116::t_4d4f7a78223a2d 1148,1151-1154,1168-1186,1225,1265,1280-1290,1299-1304,1332
+python/cudnn/moe_ep/_types.py
+  s_ff250c780e8116::t_4d4f7a78223a2d 1464-1466
+python/cudnn/moe_ep/api.py
+  s_ff250c780e8116::t_4d4f7a78223a2d 1339-1342,1534-1537
+python/cudnn/moe_ep/_nvfp4_forward.py
+  s_ff250c780e8116::t_5398fceceab130 476-478
+python/cudnn/moe_ep/_nvfp4_fused.py
+  s_ff250c780e8116::t_5398fceceab130 27
+python/cudnn/moe_ep/_nvfp4_autograd.py
+  s_ff250c780e8116::t_4d4f7a78223a2d 439-440
+  s_ff250c780e8116::t_5398fceceab130 238-243
+test/python/determinism_goldens/README.md
+  s_ff250c780e8116::t_5ce9c18833fb00 981-993
+test/python/moe_ep/test_nvfp4_megamoe_forward.py
+  s_ff250c780e8116::t_ae27b604876378 1322-1379,1382-1401,1404-1417
+  s_ff250c780e8116::t_5ce9c18833fb00 1380-1381
+  s_ff250c780e8116::t_bcdb3c8e00080e 1402-1403
+docs/operations/determinism.md
+  s_ff250c780e8116::t_5ce9c18833fb00 177
+python/cudnn/moe_ep/_config.py
+  s_ff250c780e8116::t_5ce9c18833fb00 136
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_ff250c780e8116::t_5398fceceab130 226,232,1244-1246,1640,1915
+  s_ff250c780e8116::t_4d4f7a78223a2d 174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "5b4470401f0045231a9162f0c385e71035335eb8",
+  "prompts": {},
+  "sessions": {
+    "s_ff250c780e8116": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cf97-c28b-7141-879f-76a63c9a2c4f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4d4f7a78223a2d": 3,
+    "t_5398fceceab130": 3,
+    "t_5ce9c18833fb00": 3,
+    "t_ae27b604876378": 3,
+    "t_bcdb3c8e00080e": 3
+  }
+}

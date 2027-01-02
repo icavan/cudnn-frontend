@@ -1,0 +1,68 @@
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_24a49a30c566ee::t_12e19ad911d5a9 7144
+  s_24a49a30c566ee::t_4e916a4bd9cd93 7271,7275-7337
+  s_24a49a30c566ee::t_c277604f80ec58 6823,6825-6835,6906,6908-6918
+  s_24a49a30c566ee::t_79b9e3197b7aa5 7269-7270
+  s_24a49a30c566ee::t_5407fa96cb55c4 7272-7274
+docs/operations/sparse_attention/dsa.md
+  s_24a49a30c566ee::t_d5cb0d2077679c 348-351
+  s_24a49a30c566ee::t_d4553cea09ba4c 365
+  s_24a49a30c566ee::t_dc93e2f9b205b7 321-339,341-347,352-354,356,364,366-368
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_sm90_relay.py
+  s_24a49a30c566ee::t_1014ff88e3b4b6 47-55,57-64
+  s_24a49a30c566ee::t_e3a677e1452f3b 13,21,28-36
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm90.py
+  s_24a49a30c566ee::t_b7994662773ee6 218-231
+  s_24a49a30c566ee::t_3f4e26a274dcf8 145-146,151-152
+  s_24a49a30c566ee::t_25a71157f332ce 63-64,67,77,89,114,217,238,241,260,379,395,437,471
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/api.py
+  s_24a49a30c566ee::t_d5cb0d2077679c 81-85
+  s_24a49a30c566ee::t_bd0680b74a020e 560-562
+  s_24a49a30c566ee::t_b6224757b6eb0b 587,752
+  s_24a49a30c566ee::t_dc241faaa007e8 422
+  s_24a49a30c566ee::t_3f4e26a274dcf8 831-835
+  s_24a49a30c566ee::t_a60ba8b949bcaf 280-281,619-621
+  s_24a49a30c566ee::t_03bd132e774343 79-80,88-89,99-101,114-116,270-271,299
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm90.py
+  s_24a49a30c566ee::t_61979589b834ea 1904-1906,1951-1960
+  s_24a49a30c566ee::t_e314e72b993149 1100,1168,1668,2301
+  s_24a49a30c566ee::t_4fa378e17e6669 2542-2544
+  s_24a49a30c566ee::t_e4a11b50a4fc37 2570-2572
+  s_24a49a30c566ee::t_21fec2f7a98d6c 1667,1669-1672,2205,2300,2302-2305,2346,2695
+  s_24a49a30c566ee::t_2877678af2d763 2444-2446
+  s_24a49a30c566ee::t_fe1290bcf7bd4b 2598-2600
+  s_24a49a30c566ee::t_e71504d19c6b0f 1288
+  s_24a49a30c566ee::t_238cc3ff3196d2 1362
+  s_24a49a30c566ee::t_e820b65ed4d365 2408-2410
+  s_24a49a30c566ee::t_b5ec209ea1577e 2480-2482
+  s_24a49a30c566ee::t_af3f6156975d7d 2631-2633,2645-2647,2674-2676
+  s_24a49a30c566ee::t_ee8daf84a0311c 1340-1361,1363-1386,1399,1404-1414,1416-1441,1472,1477-1488,1490-1491
+  s_24a49a30c566ee::t_d5f2b5e94816e0 513,520,557-565,593-594,598,603-608
+  s_24a49a30c566ee::t_dc40d0958ab974 635,670,886,897,1167,1169-1172,1193
+  s_24a49a30c566ee::t_7eaa2c4888c852 2322-2326
+  s_24a49a30c566ee::t_9c50baac8b059e 690-693,1415,1489
+  s_24a49a30c566ee::t_b7994662773ee6 673-682
+  s_24a49a30c566ee::t_f34aa84a3aacc0 2514-2516
+benchmark/dsa/README.md
+  s_24a49a30c566ee::t_c5cc57c380201c 365-366,374-378
+  s_24a49a30c566ee::t_2ce5c1b0ea559f 406-418,420
+  s_24a49a30c566ee::t_2b24c234644376 451-452
+  s_24a49a30c566ee::t_d5cb0d2077679c 367,372-373
+  s_24a49a30c566ee::t_d4553cea09ba4c 419
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "414166946be1dbcbb539a9e5029cb3df4a7b3cce",
+  "prompts": {},
+  "sessions": {
+    "s_24a49a30c566ee": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e87e-9ef7-7b32-92c3-855f240b165c",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

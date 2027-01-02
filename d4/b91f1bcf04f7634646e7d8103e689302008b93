@@ -1,0 +1,22 @@
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_2cta_rank_shard.py
+  s_b89dc13f563428::t_17476de137df95 1365-1366
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "d4b91f1bcf04f7634646e7d8103e689302008b93",
+  "prompts": {},
+  "sessions": {
+    "s_b89dc13f563428": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "a186f951-e630-40a4-915a-ef6d93cabab9",
+        "model": "gemini-4-hydrogen-tiered-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_17476de137df95": 1
+  }
+}

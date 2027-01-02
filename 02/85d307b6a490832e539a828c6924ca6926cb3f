@@ -1,0 +1,20 @@
+docs/operations/determinism.md
+  s_931425e575d0cb::t_36b0d62c51e7f0 176,859-861,865-866,889-891
+  s_931425e575d0cb::t_d2bcef1ac72f39 892-894
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "0285d307b6a490832e539a828c6924ca6926cb3f",
+  "prompts": {},
+  "sessions": {
+    "s_931425e575d0cb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ba82-75e4-7400-865a-44f8014e07c0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

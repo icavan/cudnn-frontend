@@ -1,0 +1,53 @@
+python/cudnn/AGENTS.md
+  s_931425e575d0cb::t_3edf2b9dc8bd93 280
+python/cudnn/moe_ep/_nvfp4_batch.py
+  s_931425e575d0cb::t_e349e01c1ea142 143,277-279
+python/cudnn/quantize/nvfp4_training/primitives.py
+  s_931425e575d0cb::t_e349e01c1ea142 365-366
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_931425e575d0cb::t_ad1e8a489ab533 1806,1810,1812-1827,1833-1835,1841,1845-1856,1858-1861,1863-1864,1866-1877,1879-1885,1887-1914,1918,1921,1923,1926,1939-1940,1960-1962,1965,1982-1984
+  s_931425e575d0cb::t_b6f68aca79608a 10,1746,1803-1804,1811,1828-1832,1886,2010-2039
+  s_931425e575d0cb::t_9f09619a1caebb 1986-2009
+  s_931425e575d0cb::t_93ef3b5f05e468 1915-1917,1919-1920,1922,1924-1925,1927-1938,1941-1959,1963-1964,1966-1981,1985
+  s_931425e575d0cb::t_1508ed8c6c52dd 1708,1713,1759-1766,1768-1802,1805,1808-1809,1838-1840,1843-1844
+python/cudnn/moe_ep/_nvfp4_pack.py
+  s_931425e575d0cb::t_96161489ea9adf 159-164,185-186,287,396-397,568,794
+  s_931425e575d0cb::t_e349e01c1ea142 1721-1722,1735-1745,1761,1774-1780
+  s_931425e575d0cb::t_af4f46d129f56f 158
+python/cudnn/moe_ep/_nvfp4_peer.py
+  s_931425e575d0cb::t_96161489ea9adf 39,51,133,135
+test/python/determinism_goldens/README.md
+  s_931425e575d0cb::t_9b2fe9282ccae5 16356-16380
+docs/operations/determinism.md
+  s_931425e575d0cb::t_624421bbccb6a1 176-177,866-867,887-890
+python/cudnn/moe_ep/api.py
+  s_931425e575d0cb::t_624421bbccb6a1 1626-1627,1637-1638
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "4b7bc531572fcb8031dc8a1f0e5bf4cd1c03b845",
+  "prompts": {},
+  "sessions": {
+    "s_931425e575d0cb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ba82-75e4-7400-865a-44f8014e07c0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_050e4cd92b88b7": 1,
+    "t_1508ed8c6c52dd": 1,
+    "t_3edf2b9dc8bd93": 1,
+    "t_624421bbccb6a1": 1,
+    "t_93ef3b5f05e468": 1,
+    "t_96161489ea9adf": 1,
+    "t_9f09619a1caebb": 1,
+    "t_ad1e8a489ab533": 1,
+    "t_b6f68aca79608a": 1,
+    "t_e349e01c1ea142": 1
+  }
+}

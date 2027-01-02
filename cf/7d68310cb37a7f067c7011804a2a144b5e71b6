@@ -1,0 +1,16 @@
+python/cudnn/linear_attention/frost/common/piece_chain.py
+  h_68893c29d2db26 198-203,205-206
+test/python/linear_attention/frost/test_kda_piece_selection.py
+  h_68893c29d2db26 45-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "cf7d68310cb37a7f067c7011804a2a144b5e71b6",
+  "prompts": {},
+  "humans": {
+    "h_68893c29d2db26": {
+      "author": "huanxian <yz262713@antgroup.com>"
+    }
+  }
+}

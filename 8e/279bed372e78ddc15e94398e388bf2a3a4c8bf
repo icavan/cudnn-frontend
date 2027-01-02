@@ -1,0 +1,38 @@
+python/cudnn/moe_ep/_nvfp4_training.py
+  s_dacd5798d50957::t_a597fd01dd6eab 33-34,1125-1126,1393-1394,1396,1399-1406
+docs/operations/moe_ep.md
+  s_dacd5798d50957::t_a56c7395ef9468 1183-1208,1227,1240-1242
+python/cudnn/moe_ep/_config.py
+  s_dacd5798d50957::t_a56c7395ef9468 128-129
+python/cudnn/moe_ep/_types.py
+  s_dacd5798d50957::t_a56c7395ef9468 871-874
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_dacd5798d50957::t_91e17f5c03eaf0 1941-1971,1987-2003
+  s_dacd5798d50957::t_a56c7395ef9468 1806-1808,1843-1847
+  s_dacd5798d50957::t_c177906eb692db 1972-1986
+  s_dacd5798d50957::t_a597fd01dd6eab 1775-1776,1781-1782,1793-1794,1804-1805,1809-1816,1819-1820,1864-1867,1890,1893,1912
+python/cudnn/moe_ep/api.py
+  s_dacd5798d50957::t_a56c7395ef9468 1622-1625
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "8e279bed372e78ddc15e94398e388bf2a3a4c8bf",
+  "prompts": {},
+  "sessions": {
+    "s_dacd5798d50957": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b67f-a067-7980-8ed7-e449d966911b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_91e17f5c03eaf0": 5,
+    "t_a56c7395ef9468": 5,
+    "t_a597fd01dd6eab": 5,
+    "t_c177906eb692db": 5
+  }
+}

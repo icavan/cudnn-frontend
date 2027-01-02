@@ -1,0 +1,22 @@
+test/python/moe_ep/test_nvfp4_megamoe_forward.py
+  s_dacd5798d50957::t_eb325e104ca208 793,801,854-858,860,865-868,871-872,877,879
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "d24019c84159b44eab6878d72f6b14ed7e224b52",
+  "prompts": {},
+  "sessions": {
+    "s_dacd5798d50957": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b67f-a067-7980-8ed7-e449d966911b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_eb325e104ca208": 2
+  }
+}

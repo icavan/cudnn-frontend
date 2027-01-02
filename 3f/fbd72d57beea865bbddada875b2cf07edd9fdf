@@ -1,0 +1,50 @@
+docs/operations/sparse_attention/dsa.md
+  s_9ffa22a9a65f2b::t_b0eddefdf498f0 278-306,474-475,783-786
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_compiled_cache.py
+  s_9ffa22a9a65f2b::t_722e25f403f3f8 1-185,188-196
+  s_9ffa22a9a65f2b::t_b0eddefdf498f0 186-187
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100.py
+  s_9ffa22a9a65f2b::t_e1acc1d0f3d75a 12,14,338-349,384,402-417,802,823,863-864,883-884
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100_d576.py
+  s_9ffa22a9a65f2b::t_ad0839326e38ed 13,150,167,260,280-294,440
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm90.py
+  s_9ffa22a9a65f2b::t_b1b0d1f08b610f 5,17-18,52,155-461,484,522,580-594,596-599,653,668,670,684,706,709
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_qcluster_sm100.py
+  s_9ffa22a9a65f2b::t_2a621a5e68663c 14,84,86-95,252,275-279,289-290,299-304,308,333-334,346,359
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/api.py
+  s_9ffa22a9a65f2b::t_350acace04c4c8 438-440,467,552-566,709-710,724-725,801,864-866
+python/cudnn/deepseek_sparse_attention/sparse_attention_forward/_interface_sm100.py
+  s_9ffa22a9a65f2b::t_b66f782514c642 20-21,113-130,138-149,298,306,351-354,357
+python/cudnn/deepseek_sparse_attention/sparse_attention_forward/_interface_sm90.py
+  s_9ffa22a9a65f2b::t_f36508ce013cc9 17,73,86-87
+python/cudnn/deepseek_sparse_attention/sparse_attention_forward/api.py
+  s_9ffa22a9a65f2b::t_192bbedf7dba71 23,29-31,275,289-302,363-364,387-396,410
+python/cudnn/deepseek_sparse_attention/utils/compiler.py
+  s_9ffa22a9a65f2b::t_85b1566ef1be30 4,77-89
+python/cudnn/deepseek_sparse_attention/utils/tensor_conversion.py
+  s_9ffa22a9a65f2b::t_d0515f962a5f8e 19,25-26,28-29
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_9ffa22a9a65f2b::t_1531565f530f0b 541,544,566,576,595,3702,3706,3709,3714,3720-3721,3728-3731,3735-3736,3850-3853,5094,5107-5108,8029
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_forward.py
+  s_9ffa22a9a65f2b::t_3eb0a5397d255c 261-263,270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "3ffbd72d57beea865bbddada875b2cf07edd9fdf",
+  "prompts": {},
+  "sessions": {
+    "s_9ffa22a9a65f2b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a286ff-4422-7d41-bde3-7f4a7e29e3a1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_722e25f403f3f8": 15,
+    "t_b0eddefdf498f0": 15
+  }
+}

@@ -1,0 +1,38 @@
+test/python/moe_ep/test_moe_ep_w4a8_training.py
+  s_f2d75390bf7fd4::t_40128807f6e498 1133,1141-1144,1146
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_resources.py
+  s_f2d75390bf7fd4::t_bd21d57299acdf 1051-1057
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_backend.py
+  s_f2d75390bf7fd4::t_a13813e3c58261 418-424
+python/cudnn/moe_ep/_megamoe_backend/_workspace.py
+  s_f2d75390bf7fd4::t_55c3c53f1dd4f0 404-410
+python/cudnn/moe_ep/_megamoe_backend/_comm.py
+  s_f2d75390bf7fd4::t_b27fc0861ba9d0 79-81
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/VENDOR.md
+  s_f2d75390bf7fd4::t_740ef58973ee92 156-158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "756cee9ef2f17f6f340d695aae1af42ef0d0a680",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1171122af7b0e3": 18,
+    "t_40128807f6e498": 18,
+    "t_55c3c53f1dd4f0": 18,
+    "t_740ef58973ee92": 18,
+    "t_a13813e3c58261": 18,
+    "t_b27fc0861ba9d0": 18,
+    "t_bd21d57299acdf": 18
+  }
+}

@@ -1,0 +1,30 @@
+python/cudnn/moe_ep/api.py
+  s_dacd5798d50957::t_4470b0242eb397 1633-1636,1909-1911,1919-1922
+test/python/moe_ep/test_nvfp4_megamoe_backward.py
+  s_dacd5798d50957::t_affb642987907d 1915-1924,1926
+python/cudnn/moe_ep/_types.py
+  s_dacd5798d50957::t_4470b0242eb397 484-487,695,940-941
+python/cudnn/moe_ep/_nvfp4_autograd.py
+  s_dacd5798d50957::t_4470b0242eb397 418-419
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "65ba458f26e8b857ef48df1ea6c983859672f2d2",
+  "prompts": {},
+  "sessions": {
+    "s_dacd5798d50957": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b67f-a067-7980-8ed7-e449d966911b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4470b0242eb397": 2,
+    "t_affb642987907d": 2,
+    "t_bed3458d6b5d05": 2
+  }
+}

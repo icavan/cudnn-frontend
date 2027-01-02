@@ -1,0 +1,164 @@
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_schedule.py
+  s_f2d75390bf7fd4::t_bc982e3e106128 12,63-70,76
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_stage_kernel.py
+  s_f2d75390bf7fd4::t_048c055d0632ed 72-73,76,94,104,121,123-140,149-179,181-206
+  s_f2d75390bf7fd4::t_16a2eba936907c 207-208
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_compile_common.py
+  s_f2d75390bf7fd4::t_56e45d526950aa 27
+  s_f2d75390bf7fd4::t_42a2f2581b80bf 38-40
+  s_f2d75390bf7fd4::t_a1f22e4b073be5 28-30
+  s_f2d75390bf7fd4::t_9be02020121395 35-37
+  s_f2d75390bf7fd4::t_519f9b8e23bc21 31-34
+  s_f2d75390bf7fd4::t_fd14ecb66a4e6a 41-43
+python/cudnn/moe_ep/_megamoe_backend/_comm.py
+  s_f2d75390bf7fd4::t_3375993456dcb7 13,47-92,348,354-357
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_arch.py
+  s_f2d75390bf7fd4::t_b1e0eae94c0888 31-34,60-61,63-66,78,99-101,111-116,126,136,141,174
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/VENDOR.md
+  s_f2d75390bf7fd4::t_bcc6ea625dc2dc 35,343-352,359-380
+python/cudnn/moe_ep/_megamoe_backend/_capability.py
+  s_f2d75390bf7fd4::t_f500bb5fe9777f 193-195
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_w4a8_quantize_kernel.py
+  s_f2d75390bf7fd4::t_9c23bf31c7ff21 1-328
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_formats.py
+  s_f2d75390bf7fd4::t_be11c254888396 25-28,32-43,50
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_mega_moe_kernel.py
+  s_f2d75390bf7fd4::t_789e4f4a0e0a09 309-310
+  s_f2d75390bf7fd4::t_f89d3b5e0603aa 305-307
+  s_f2d75390bf7fd4::t_8d5d612099acd4 308,823-824,839-842,844,913-924,931-936,974,987-996,1073,1085,1089-1094,1120,1143,1146,1181-1182,1190-1191,1200-1202,1322-1324,1327-1337,1341,1478-1480,1820,1945,1947-1948,1958
+  s_f2d75390bf7fd4::t_042f89daf5f52a 302-304
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_execute.py
+  s_f2d75390bf7fd4::t_b2ab8c87542b75 324-326
+  s_f2d75390bf7fd4::t_0a072807a02abc 145-146,150-152,156,161-192,202-203,205-216,230,250-251,257-259,263,284-286,297,315-316,318-323
+  s_f2d75390bf7fd4::t_b459e754a73257 327-328
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/schedulers/fc12_scheduler.py
+  s_f2d75390bf7fd4::t_8e8b41c0377424 75,87,90-91,93-94,98-105,994,1022,1071-1088,1317,1350-1351,1354,1378-1381,1395,1397-1402,1410-1414,1416-1434,1497-1507,1615-1617
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_fc12_kernel.py
+  s_f2d75390bf7fd4::t_a6f745b1deebb0 37-39,108-109,286-298,300-304,306-307,605,669,692,728-729,731,746,768,846-852,1075-1108,1175-1177,1179-1191,1193-1206,1213,1232,1305-1317,1319-1332,1341,1464,1536,1577,1622,1629,1643-1652,1875-1882,2100,2441-2442,2481-2484,2736,2745,2811,2820,3065-3066,3073,3149-3156
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/schedulers/non_clc_mixed_cga.py
+  s_f2d75390bf7fd4::t_eda8f73a3a93b4 21,415-435,443-444,464-465
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_extension.py
+  s_f2d75390bf7fd4::t_dcb021299086bf 35,56-58,119-121,133-142,200-211,223-228,285
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_epilogue.py
+  s_f2d75390bf7fd4::t_1fc2e1cec8f2be 862,1049-1058,1078-1080,1103-1105,1107,1203-1228,1244-1246,1316-1335,1356-1361,1502-1503,1508-1512,1514-1523,1528-1559,1561-1569,1804,1806-1833,1878-1880,1929-1932,2038-2039,2092-2106,2108-2139,2141-2143,2145,2149,2157
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_backward_compile.py
+  s_f2d75390bf7fd4::t_26861e71fdc2e5 10,218,221-222,228-255,290-294,301,455-466
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_cutedsl.py
+  s_f2d75390bf7fd4::t_c7a43ecb77ece4 50
+  s_f2d75390bf7fd4::t_19100c8ec24464 51
+python/cudnn/moe_ep/_megamoe_backend/_runtime.py
+  s_f2d75390bf7fd4::t_0e80ad89975910 430,447-451,454,472-473
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/helpers/discrete_weight.py
+  s_f2d75390bf7fd4::t_961a7a8b60be8f 165,214,250,259,291,301
+python/cudnn/moe_ep/_megamoe_backend/_workspace.py
+  s_f2d75390bf7fd4::t_ed676cca44b1c8 398,404-410
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_w4a8_pack_kernel.py
+  s_f2d75390bf7fd4::t_05476d171a2749 1-93
+python/cudnn/gemm/cutedsl/grouped/wgrad/_blockscaled_api.py
+  s_f2d75390bf7fd4::t_b1e920fb08f236 107-108,140,237-241,435-436,478-493,518-520
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_compile.py
+  s_f2d75390bf7fd4::t_64f3ea2cec0b8b 170,173-174,199-203,213-216,225-276,285-286,467,475
+  s_f2d75390bf7fd4::t_5f65543fa6e9bb 464-466
+  s_f2d75390bf7fd4::t_4978786c5ba31e 468-474
+  s_f2d75390bf7fd4::t_b5822cf46620a3 461-463
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_resources.py
+  s_f2d75390bf7fd4::t_366fd521eeee78 207,429,450,457-458,619,662,683-684
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_backend.py
+  s_f2d75390bf7fd4::t_d4f8ca7874405d 280-376,390-397
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/fwd_glu/glu_mxfp8_fc12_kernel.py
+  s_f2d75390bf7fd4::t_83fad27c1b7007 207-209
+  s_f2d75390bf7fd4::t_66320f50a26a30 513-515
+  s_f2d75390bf7fd4::t_a0ebf57dbab05b 251-253
+  s_f2d75390bf7fd4::t_591a640dc36c45 194-201,335
+  s_f2d75390bf7fd4::t_a291bb2c2d4b7d 203-205
+  s_f2d75390bf7fd4::t_f4aaa83c9b5bbd 190-192
+  s_f2d75390bf7fd4::t_800a203c2cedcd 516-518
+  s_f2d75390bf7fd4::t_5e81c0be9e79a0 189,193,202,206,247,250,254,519-554,591-599,652,680-683,748,766,973-976,1002,1004,1172-1211,1259-1261,1264-1279,1281-1294,1303,1323,1374-1376,1379-1394,1396-1409,1418,1549,1622,1646,1694,1701,1715-1723,1840,1967,1996-2003,2172-2175,2194,2216,2226,2285-2287,2292-2295,2297-2352,2354-2357,2434-2435,2589,2636-2639,2694-2695,2838,2847,2929,2938,2951-2953,3146-3147,3160-3162,3224,3280
+  s_f2d75390bf7fd4::t_3b66ee91cfc4cc 244-246
+  s_f2d75390bf7fd4::t_91110b26883258 248-249
+  s_f2d75390bf7fd4::t_77e96d7d7547c3 186-188
+  s_f2d75390bf7fd4::t_9f36f080298ae9 210-212
+  s_f2d75390bf7fd4::t_ce0e1b9c7b2ed5 242-243
+  s_f2d75390bf7fd4::t_cb0fc5b1e88674 332-334
+  s_f2d75390bf7fd4::t_540ce947af3b04 336-338
+  s_f2d75390bf7fd4::t_15098eaf37b20f 510-512
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/communication/nvlink_domain/token_comm_deterministic.py
+  s_f2d75390bf7fd4::t_502d7c0ec3c320 52,1803-1804
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_fc12_extension.py
+  s_f2d75390bf7fd4::t_e4e57d4dc767b9 69-71
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_fc12_epilogue.py
+  s_f2d75390bf7fd4::t_e3547df271010d 1378-1380
+  s_f2d75390bf7fd4::t_da96056e52effd 1381-1413,1416
+  s_f2d75390bf7fd4::t_d3f9c0c2c91dcc 1276,1279,1287,1308,1361,1367,1375-1377,1779
+  s_f2d75390bf7fd4::t_be5e61ee6f23df 1417-1419
+  s_f2d75390bf7fd4::t_84b65c066c5acf 1292,1420-1422,1425
+  s_f2d75390bf7fd4::t_e30410479afbb1 1273-1275
+  s_f2d75390bf7fd4::t_8475b9a965bb09 1277-1278
+  s_f2d75390bf7fd4::t_8d5d5a6ff82ac8 1280-1282,1284-1286
+  s_f2d75390bf7fd4::t_c45295b054559e 1288-1291
+  s_f2d75390bf7fd4::t_fa16b709131699 1293-1295
+  s_f2d75390bf7fd4::t_2b3781e3a50931 1305-1307
+  s_f2d75390bf7fd4::t_9eb387bffdc114 1309
+  s_f2d75390bf7fd4::t_d9cfd8a33a5642 1358-1360
+  s_f2d75390bf7fd4::t_c716dc744265a2 1362-1366
+  s_f2d75390bf7fd4::t_a0306d9a5daf44 1368-1370
+  s_f2d75390bf7fd4::t_8622b6f5a8784c 1373-1374
+  s_f2d75390bf7fd4::t_e26ed6edefb5f8 1423-1424
+  s_f2d75390bf7fd4::t_1526e0684ea83e 1426-1427
+  s_f2d75390bf7fd4::t_a00315314664c6 1776-1778
+  s_f2d75390bf7fd4::t_7fdb691ee37a72 1780
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/helpers/topk_reduce.py
+  s_f2d75390bf7fd4::t_913048e78352ca 450,462-463
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_weights.py
+  s_f2d75390bf7fd4::t_a189bdbf4850e2 8,252-253,257-365,385-387,392-428,459-467,472,477,499-500,504-538,549-550,572-580,585,590-594
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/blackwell/training/mega/bwd_dglu/dglu_mxfp8_mega_moe_kernel.py
+  s_f2d75390bf7fd4::t_0d4861b104e440 760,821-826,855-859
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_training_stage.py
+  s_f2d75390bf7fd4::t_16bbdf72313853 106-108,153
+  s_f2d75390bf7fd4::t_06649db393015c 112-115,117-118,167-198
+  s_f2d75390bf7fd4::t_51a8ed53f615d3 110-111
+  s_f2d75390bf7fd4::t_ccd1f8eccfe1dd 161-163
+  s_f2d75390bf7fd4::t_1b77a96d55036b 125
+  s_f2d75390bf7fd4::t_ac254d3aa9b006 116
+  s_f2d75390bf7fd4::t_35a5cc0741be94 119-122
+  s_f2d75390bf7fd4::t_8f5389c23e8cd7 123-124,199-201
+  s_f2d75390bf7fd4::t_5433e308df577c 109,164-166
+  s_f2d75390bf7fd4::t_4ebdb56ef6a28b 103-105
+  s_f2d75390bf7fd4::t_252f87f3250c0a 152
+  s_f2d75390bf7fd4::t_be66a4e326cddb 154-156,158-160
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_wgrad_compile.py
+  s_f2d75390bf7fd4::t_2e14d2f41622ec 391-404,418,494,510,578,589
+  s_f2d75390bf7fd4::t_ee5de7b9107f9f 144-146
+  s_f2d75390bf7fd4::t_ef21692f8ea0e4 406-408
+  s_f2d75390bf7fd4::t_d589e671a0a906 148-149
+  s_f2d75390bf7fd4::t_9200f8094052b3 147,180-181,183,185-195,272-280,284-360,378-382,387,390,405,441-446
+  s_f2d75390bf7fd4::t_ba48dedf580112 409-410
+  s_f2d75390bf7fd4::t_41aa43622900c0 415-417
+  s_f2d75390bf7fd4::t_eb0fbc06565283 419-421
+  s_f2d75390bf7fd4::t_f2a0119d53d67f 491-493
+  s_f2d75390bf7fd4::t_d073b87948fbf2 495-497,507-509
+  s_f2d75390bf7fd4::t_6f46b7fcec7e93 511-513
+  s_f2d75390bf7fd4::t_97b9e86dfc9f26 575-577
+  s_f2d75390bf7fd4::t_6ae4afa9437c89 579-581,586-588
+  s_f2d75390bf7fd4::t_edf7137ac0461b 590
+python/cudnn/moe_ep/_megamoe_backend/mxfp8/_w4a8_quantize.py
+  s_f2d75390bf7fd4::t_e602b01e9f758b 1-139
+python/cudnn/moe_ep/_megamoe_backend/cutedsl_src/kernel_src/schedulers/work_id_claim.py
+  s_f2d75390bf7fd4::t_2335a3bbea1df4 4,530-613,621-622,629-633,666-668,680-698,1018
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "07acac20268397383fc530178353dff71620b91e",
+  "prompts": {},
+  "sessions": {
+    "s_f2d75390bf7fd4": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "faca8484-8705-44f3-ae5b-1446b607d686",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  }
+}

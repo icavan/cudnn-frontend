@@ -1,0 +1,68 @@
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h128_d576_2cta.py
+  s_0438aaaf8074fd::t_8ae49eceb7745a 6335-6336,6338,6363,6372-6376,6378-6404,6485,6489-6502
+  s_0438aaaf8074fd::t_5f7c884714d335 6076,6082-6083,6087
+  s_0438aaaf8074fd::t_d7188f8948e08e 50
+  s_0438aaaf8074fd::t_23087cf9e45423 860-861,863,1048,1055,1057,1605,2722,2748-2749,4099-4100,4539-4540,4544-4548,4550
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_sparse_attention_backward.py
+  s_0438aaaf8074fd::t_10e85bb756d897 327,334,339,1813-1852
+  s_0438aaaf8074fd::t_1d7770b487836d 2129-2207,2214-2217
+  s_0438aaaf8074fd::t_4837ddc0272c72 2128,2208-2213,2218
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100_common.py
+  s_0438aaaf8074fd::t_7f9f3b118585c0 169-174
+  s_0438aaaf8074fd::t_815f5f69092507 133-135,291-302
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/api.py
+  s_0438aaaf8074fd::t_895c890f155a2b 489
+  s_0438aaaf8074fd::t_ec304354553860 91-92,101-104,569-572
+test/python/deepseek_sparse_attention/cutedsl/test_DSA_determinism.py
+  s_0438aaaf8074fd::t_e60294f3f68afb 219-220,231,253,323
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/dsa_bwd_sm100_h128_d576_2cta_rank_shard.py
+  s_0438aaaf8074fd::t_7f9abfbcdbcdff 1924-1925
+  s_0438aaaf8074fd::t_4c3cdce847e9ba 1921-1923
+  s_0438aaaf8074fd::t_2fcf66026c1c5c 366-375,388-390,393,798-800,802,1274
+  s_0438aaaf8074fd::t_db61c663326a44 4,27-31
+  s_0438aaaf8074fd::t_50519e76513b4e 244-247,249-254,376-383,391,402,427,429-433,460,810-814,822-823,826,840-841,856-857,961-962
+  s_0438aaaf8074fd::t_69056dc0bea067 1275,1301-1305,1397,1399-1401,1483-1484,1538,1567,1615-1619,1624-1630
+  s_0438aaaf8074fd::t_2790217d79d916 461-462,804-805,963-964,1037,1251,1276,1296,1631,1650,1720,1754,1842,1926-1927
+python/cudnn/deepseek_sparse_attention/sparse_attention_backward/_interface_sm100_d576.py
+  s_0438aaaf8074fd::t_80d9fe5081463c 16,97-103,170,264,455
+  s_0438aaaf8074fd::t_e8cf0a96a49a5c 87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "0b19c3c6605b876f0982ef026938fdd05034234a",
+  "prompts": {},
+  "sessions": {
+    "s_0438aaaf8074fd": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "668df7e9-12de-408e-aa59-4abc5de15973",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "shuyan.ycf <shuyan.ycf@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_10e85bb756d897": 2,
+    "t_1d7770b487836d": 2,
+    "t_23087cf9e45423": 2,
+    "t_2fcf66026c1c5c": 2,
+    "t_4c3cdce847e9ba": 2,
+    "t_50519e76513b4e": 2,
+    "t_50dbe27a4255a9": 2,
+    "t_5f7c884714d335": 2,
+    "t_69056dc0bea067": 2,
+    "t_7f9abfbcdbcdff": 2,
+    "t_7f9f3b118585c0": 2,
+    "t_80d9fe5081463c": 2,
+    "t_815f5f69092507": 2,
+    "t_895c890f155a2b": 2,
+    "t_8ae49eceb7745a": 2,
+    "t_98edb4269612f1": 2,
+    "t_d7188f8948e08e": 2,
+    "t_db61c663326a44": 2,
+    "t_e60294f3f68afb": 2,
+    "t_e8cf0a96a49a5c": 2,
+    "t_ec304354553860": 2
+  }
+}
